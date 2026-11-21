@@ -318,3 +318,39 @@ UREB does not kill it instantly, but applies a negative rate on it.
 So that is mission-kill
 
 Also, crew can escape?
+
+
+
+
+What’s yours to decide
+
+These are the open items 2–4 (shares by kind, the damage figures, and what damaged, disabled and destroyed each mean):
+
+Should “damaged” degrade instead of switching off? For example a battery firing slower or less accurately, a mast with shorter reach, and a radiator shedding less heat, with only disabled or destroyed meaning out.
+Should a channel hit one stack of a battery, rather than the whole battery?
+Where a hit lands: by her silhouette and the layout of her class, rather than flat shares.
+The hit-point figures, and the crew points from your notes: UREB wearing a crew down over time as a mission kill, and the crew possibly escaping.
+
+
+
+
+VETERNENCY:
+Greater detection threshold (not range, but can ascertain the MW threshhold lower)
+Better damage control. (damaged systems come back faster)
+Better aim (what we have)
+Morale (how much the ship can hold on before surrendering, ie; a 60% disabled green ship will just surrender)
+
+RADIATOR.
+Every ship has them.
+
+Some are much more resilient than others.
+
+Damaged is different that degraded.
+Some systems are repairable, or degraded. Some are not.
+
+
+REGUALAR TARGET SILHOUTTE SPREAD
+So these are the standard tables for each ship, what a hit % does.
+
+Some ships like Imoogi, have the HERE DAMAGE SPREAD.
+Where they have very high accuracy on drives/engines.
