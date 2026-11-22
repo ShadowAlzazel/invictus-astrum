@@ -1,4 +1,4 @@
-# Source: SHIPS OF THE CLASSIS §6; RATE AND ROLE §8.6.
+# Source: CLASS COCCINELLA MOLLITRIX, first pattern (docs/canon); SHIPS OF THE CLASSIS §6; RATE AND ROLE §8.6.
 [class]
 id = "coccinella"
 name = "COCCINELLA MOLLITRIX"
@@ -14,6 +14,9 @@ in_classis = { range = [12, 16] }
 [hull]
 length_m = 210
 width_m = { closed = 180, expanded = 350 }
+depth_m = { expanded = 90, note = "the expanded wing envelope, controllable to that maximum" }
+covers = "two domed shells over the body, opening like a ladybug's; under them many layered hindwings of ELYTRA panels"
+coolant = "lithium, variable flow (each layer its own)"
 # With her tanks full: her hull and her own propellant alone (light), with the formation's stores,
 # ammunition and propellant aboard (loaded), and overfilled with 20,000 t more fuel (carried as
 # stores for now: the simulation burns only her own propellant).
@@ -38,13 +41,30 @@ count = 20
 at_km = 100
 kills_per_s = { value = 8, approx = true }
 
+[[point_defence]]
+at_km = 300
+kills_per_s = { value = 0.9, approx = true }
+
+[[point_defence]]
+at_km = 1000
+kills_per_s = { value = 0.08, approx = true }
+
 [endurance]
 quiet_mw = { value = 560, approx = true, note = "her dimmest: covers closed, grade I" }   # she never runs cold
 
 [tending]
-radiating_gw = { "fully expanded" = 23, "covers open" = 5.8, closed = 3.4 }
-cold_carried_tj = { value = 76, est = true, note = "up to, in her loaded mass" }
+radiating_gw = { "fully expanded" = 23, "covers open" = 5.8, closed = 3.4, note = "grade III; fully expanded ~21.2 at ε 0.9, ~23 with the layered envelope near 0.98" }
+radiating_gw_grade_ii = { "fully expanded" = 12.7, "covers open" = 3.5, closed = 2.0 }
+radiating_gw_grade_i = { "fully expanded" = 3.5, "covers open" = 0.96, closed = 0.56 }
+radiating_m2 = { "fully expanded" = 247800, "covers open" = 68000, closed = 40000, est = true, note = "a 45 m dome rise assumed" }
+grade = "III"                       # her working grade: the grade of the ship she tends (her hot end is what she takes in)
+lithium_t_per_tj = 397              # grade III: 2.52 MJ a kg (1,500 to 900 K)
+cold_carried_tj = { value = 76, est = true, note = "up to, in her loaded mass swing (~30,000 t), if all of it were cold lithium" }
 work = "latches on top; swaps coolant and ELYTRA panels; replaces whiskers"
+docking = "latches on top of the tended ship, on a dorsal latch zone clear of its turrets, domes and wings"
+swaps_per_h = "—"                   # how many ships she can latch and swap an hour: not yet stated
+elytra_carried = "—"                # how many ELYTRA of each grade: not yet stated
+thermal_store_tj = "—"              # her own thermal store: not yet stated
 
 # ---- damage: what a hit does to her (data for the simulation to come, but her radiators' count, which it
 # reads; else it still reads data/ships/rules.toml [damage]). est. throughout, TEMPORARY until the owner's; docs/COMBAT.md.
@@ -90,11 +110,11 @@ degraded_share = { value = 0.5, est = true }
 repairable = ["damaged"]
 repair_s = { value = 7200, est = true }
 
-[damage.systems.radiator]
-count = 2
-fluence = { damaged = 1.2, destroyed = 25.0, est = true }
-hits = { value = 2, est = true }
+[damage.systems.radiator]     # her layered ELYTRA hindwings: a hit takes a layer, not a wing (graceful), and she carries spares
+count = { value = 2, est = true, note = "the covers' two wings of layers; how many layers, not yet stated" }
+fluence = { damaged = 1.2, disabled = 25.0, destroyed = 82.7, est = true }
+hits = { value = 12, est = true, note = "many layers: a hit takes one" }
 damaged = "degraded"
-degraded_share = { value = 0.5, est = true }
-repairable = ["damaged"]
-repair_s = { value = 3600, est = true }
+degraded_share = { value = 0.85, est = true }
+repairable = ["damaged", "disabled"]
+repair_s = { value = 900, est = true, note = "a layer swapped for one of her own cold ELYTRA" }

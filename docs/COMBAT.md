@@ -318,6 +318,36 @@ on a day of sol-demo: quiet 15 ms a game hour against 8 without it; TF-3 hunting
 A pass is dear: half the way at her cruise g is about 367 km/s against GHOST 1 from 27 Gm. Kept
 for now; how hard she burns into a pass is to be a setting of her profile's.
 
+## After the fight: repair, the tender, salvage, the tug (to come)
+
+What a ship's own crew does is built (damage control, `astrum/systems.py`): what her class says is
+repairable comes back in its time; destroyed, and anything of a wreck's, does not. The rest is the
+design, from CLASS COCCINELLA MOLLITRIX (first pattern) and TUG AND FUEL (docs/canon):
+
+| | Damaged | Disabled | Destroyed | A wreck |
+|---|---|---|---|---|
+| Her crew (built) | repaired, or degraded meanwhile | repaired where her class says (ARCVS radiators) | no | no |
+| A tender | her ELYTRA swapped, her store taken | her ELYTRA swapped | radiators: new ELYTRA from the tender's stock | heat taken, radiators replaced; the rest to a base |
+| Salvage (a tug) | | | | towed to a tender or a base |
+
+**The tender** (COCCINELLA): a *tend* order latches her on top of a ship that is not fighting; the
+two fly as one (her drive carries both; the tended ship's dorsal batteries and wings are covered).
+While latched: the tended ship's thermal store drains at what the tender radiates (23 GW fully
+expanded, grade III), out of the tender's cold stock (76 TJ, est.: lithium at 397 t a TJ); her
+radiators out (destroyed or disabled) are swapped for the tender's cold ELYTRA, as many an hour as
+she can swap (not yet stated), from her stock (not yet stated). Tending and fighting are exclusive:
+a latched ship's batteries hold.
+
+**The tug** (civilian, TAIYOMI drives: ~15.5 t of propellant a km/s against the APD's ~5.77; ~5,000 t
+dry, ~1,500 t of fuel, ~100 km/s): a *tow* order takes a ship short of propellant, or a wreck, in
+tow, on a tether (long tensile spindles) or pushing from her bow's notches (the skeleton laced
+through her). The two fly as one: the tug's thrust on both masses, her drives angled 0 to 30° off
+the payload (the thrust along the line, times the cosine).
+
+Open: the tug's class (name, thrust, her drive's exhaust velocity: 100 km/s on 1,500 of 6,500 t
+gives ~380 km/s, est.), the tender's swap rate and stock, whether a wreck can be brought back in
+the field or only at a base, and what a towed ship's own drive may do.
+
 ## Open
 
 The owner's to give (each also in `docs/OPEN-ITEMS.md`, with the answers given):
