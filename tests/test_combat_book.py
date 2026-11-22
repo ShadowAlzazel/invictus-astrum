@@ -150,13 +150,13 @@ def _shot(f, by, at, result, weapon="spinal", t=None):
 def test_a_hit_takes_off_what_it_put_on_her_at_the_share_that_opens_a_hull():
     """The damage model's hit points: a salvo's channels each their pulse, at the share of the
     opening fluence (82.7 MJ/m²) their spot reaches, a citadel hit twice; light the energy held on
-    her hull, at its open-loop share. At her hit points (her rate's) she is destroyed, and every
+    her hull, at its open-loop share. At her hit points (her class's) she is destroyed, and every
     system of hers with her."""
     _, f = _fleet()
     j = f.c.row["tf3-lf4-ls-1"]                                       # a PHALAENA: a frigate
     H = f.combat.harm
     H.share = {}                                                      # (the hit points alone: no system in the way)
-    assert H.hp[j] == 5000 and H.open_mjm2 == 82.7 and H.citadel == 2.0
+    assert H.hp[j] == 5000 and H.open_mjm2 == 82.7 and H.citadel[j] == 2.0                   # (her class's)
     salvo = lambda hits, cit, F: {"hits": hits, "citadel": cit, "pulse_mj": 91.2, "fluence_mjm2": F}
     got = H.hit(f, _shot(f, "tf3-lf4-bs-1", "tf3-lf4-ls-1", salvo(8, 3, 833.0)), j, 0.0)
     assert got["lost_mj"] == pytest.approx(91.2 * (5 + 2 * 3)) and not got["destroyed"]
@@ -233,3 +233,18 @@ def test_her_systems_go_out_by_what_lands_on_them_and_a_re_fly_brings_them_back(
     S.forget(t - 1)
     assert S.drive[j] and len(f.combat.weapons[j]) == 3 and not S.lists[DESTROYED] and not S.disabled(j)
     assert np.isin(f.sensors.view(k + 1).row, [j]).any()
+
+
+def test_hit_points_and_the_citadel_are_her_classs():
+    """A class's own [damage] hp_mj and citadel_factor are what the damage model weighs her by; a
+    class without them takes her rate's and the rules'."""
+    from astrum.damage import citadel_of, hp_of
+    from astrum.ships import ShipRegistry
+    from conftest import ROOT
+    reg = ShipRegistry.load(ROOT / "data" / "ships")
+    sc = reg.classes["phalaena"]
+    assert hp_of(reg.rules, sc) == 5000 and citadel_of(reg.rules, sc) == 2.0
+    own = type(sc)(sc.id, sc.name, sc.lineage, sc.rate, {**sc.doc, "damage": {**sc.doc["damage"], "hp_mj": 7000, "citadel_factor": 3.0}})
+    assert hp_of(reg.rules, own) == 7000 and citadel_of(reg.rules, own) == 3.0
+    bare = type(sc)(sc.id, sc.name, sc.lineage, sc.rate, {k: v for k, v in sc.doc.items() if k != "damage"})
+    assert hp_of(reg.rules, bare) == 5000 and citadel_of(reg.rules, bare) == 2.0

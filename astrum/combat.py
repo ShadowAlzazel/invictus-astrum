@@ -32,7 +32,7 @@ import numpy as np
 
 from . import optics, salvo
 from .constants import C
-from .damage import Damage, _num, hp_of, salvo_lost
+from .damage import Damage, _num, citadel_of, hp_of, salvo_lost
 from .systems import OPERATIONAL, OUT, RADIATORS, Systems
 from .orders import QUARTERS as QUARTERS_ORDER
 
@@ -171,7 +171,7 @@ def gunnery(registry, cid: str, target: str, tier: str = "rated", hp: float | No
         return {"battery": None, "batteries": [], "rows": []}
     srules = dict(getattr(rules, "salvo", {}) or {})
     d = dict(getattr(rules, "damage", {}) or {})
-    open_mjm2, cit = _num(d.get("open_mjm2"), 82.7), _num(d.get("citadel_factor"), 2.0)
+    open_mjm2, cit = _num(d.get("open_mjm2"), 82.7), citadel_of(rules, tc)
     k = srules.get("size_k", 0.479)
     k = float(k["value"] if isinstance(k, dict) else k)
     los = np.array([1.0, 0.0, 0.0])

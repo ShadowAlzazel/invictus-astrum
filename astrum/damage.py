@@ -43,9 +43,18 @@ def _num(x, default: float) -> float:
 
 
 def hp_of(rules, sc) -> float:
-    """A class's hit points (MJ), by her rate ([damage] hp_mj)."""
+    """A class's hit points (MJ): her own ([damage] hp_mj in her class), else her rate's (rules.toml)."""
+    own = (sc.doc.get("damage") or {}).get("hp_mj") if sc is not None else None
+    if own is not None:
+        return _num(own, 5000.0)
     hp = (dict(getattr(rules, "damage", {}) or {}).get("hp_mj")) or {}
     return _num(hp.get(sc.rate or ""), _num(hp.get("default"), 5000.0))
+
+
+def citadel_of(rules, sc) -> float:
+    """How many times a channel on her citadel counts: her class's ([damage] citadel_factor), else the rules'."""
+    own = (sc.doc.get("damage") or {}).get("citadel_factor") if sc is not None else None
+    return _num(own if own is not None else (dict(getattr(rules, "damage", {}) or {})).get("citadel_factor"), 2.0)
 
 
 def salvo_lost(r: dict, open_mjm2: float, citadel: float) -> float:
@@ -64,7 +73,7 @@ class Damage:
         classes = getattr(registry, "classes", {}) or {}
         self.systems = systems
         self.open_mjm2 = _num(d.get("open_mjm2"), 82.7)
-        self.citadel = _num(d.get("citadel_factor"), 2.0)
+        self.citadel = np.full(len(fleet.c.ids), _num(d.get("citadel_factor"), 2.0))    # by row: her class's
         self.tiers = {k: {s: _num(v, np.inf) for s, v in (t or {}).items() if s in TIERS}
                       for k, t in (d.get("systems") or {}).items()}
         self.share = {part: {k: _num(v, 0.0) for k, v in (sh or {}).items() if k in self.tiers}
@@ -76,7 +85,7 @@ class Damage:
         for i, spec in enumerate(fleet.c.spec[: fleet.c.n]):
             sc = classes.get(getattr(spec, "class_id", None))
             if sc is not None:
-                self.hp[i] = hp_of(rules, sc)
+                self.hp[i], self.citadel[i] = hp_of(rules, sc), citadel_of(rules, sc)
 
     def aim_factor(self, i: int, t: float) -> float:
         """What her aim error is multiplied by at t: dazzled, a quarter worse (§6.7.4)."""
@@ -102,7 +111,7 @@ class Damage:
         lost = 0.0
         if "hits" in r:                                   # a salvo: each channel on her, the citadel's more
             F = r["fluence_mjm2"]
-            lost = salvo_lost(r, self.open_mjm2, self.citadel)
+            lost = salvo_lost(r, self.open_mjm2, self.citadel[j])
             for part, n in (("hull", r["hits"] - r["citadel"]), ("citadel", r["citadel"])):
                 for kind in self._lands(part, n, rng, bool(c.cold[j])):
                     state = self.tier(kind, F)

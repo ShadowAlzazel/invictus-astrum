@@ -77,7 +77,8 @@ notable = ["AVC Mount Vernon: a line-rate flagship in the last stages of the Noi
 
 # ---- damage: what a hit does to her (data for the simulation to come, but her radiators' count, which it
 # reads; else it still reads data/ships/rules.toml [damage]). est. throughout, TEMPORARY until the owner's; docs/COMBAT.md.
-#   hp_mj       her hull points: hull-opening energy she takes before she is destroyed
+#   hp_mj       her hull points: hull-opening energy she takes before she is destroyed (read by the simulation)
+#   citadel_factor  how many times a channel on her citadel counts (read by the simulation)
 #   spread      where her own hits land among a target's systems (rules.toml [damage.spread]; a ship may name another)
 #   [damage.share]  her silhouette: of the channels on her hull, and on her citadel, the share each kind takes
 #   [damage.systems.KIND]  weapon (each battery), sensor (each mast), drive, radiator:
@@ -88,6 +89,7 @@ notable = ["AVC Mount Vernon: a line-rate flagship in the last stages of the Noi
 #       repairable    the states her damage control brings back, and repair_s how long (a rated crew; rules [crew] repair_k)
 [damage]
 hp_mj = { value = 15000, est = true, note = "TEMPORARY: the line rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [damage.share]

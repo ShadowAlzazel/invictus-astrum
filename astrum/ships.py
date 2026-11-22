@@ -727,9 +727,10 @@ def _damage(d: dict, rules: ShipRules, where: str, f: list[Finding]) -> None:
     """A class's [damage], checked: her hull points, her spread, her silhouette's shares, and each kind
     of her systems (data for the simulation to come; docs/COMBAT.md)."""
     w = f"{where} [damage]"
-    for k in set(d) - {"hp_mj", "spread", "share", "systems"}:
+    for k in set(d) - {"hp_mj", "citadel_factor", "spread", "share", "systems"}:
         f.append(Finding("error", w, f"unknown key {k!r}"))
     quantity(d.get("hp_mj"), f"{w} hp_mj", f)
+    quantity(d.get("citadel_factor"), f"{w} citadel_factor", f)
     spreads = (rules.damage.get("spread") or {})
     if d.get("spread", "regular") not in spreads:
         f.append(Finding("error", w, f"spread is one of {list(spreads)} (rules.toml [damage.spread])"))

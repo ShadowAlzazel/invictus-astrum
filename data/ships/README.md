@@ -110,7 +110,8 @@ pairs = 1
 [combat]  [tending]  [[sensor]]  [history]
 
 [damage]                              # what a hit does to her: every class, the same shape (est. till the owner's)
-hp_mj = 5000                          # her hull points
+hp_mj = 5000                          # her hull points (read by the simulation; else her rate's)
+citadel_factor = 2.0                  # how many times a channel on her citadel counts (read; else the rules')
 spread = "regular"                    # where her hits land among a target's systems (rules.toml [damage.spread]);
                                       # a fleet's unit may name her own (spread = "incapacitator")
 [damage.share]                        # her silhouette: the share of channels on each part each kind takes
