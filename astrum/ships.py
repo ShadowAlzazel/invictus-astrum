@@ -36,6 +36,7 @@ from .drives import Catalogue, block_figures, store_figures
 from .model import Finding
 
 BLANK = "—"
+PROTOTYPE = "prototype.toml"      # figures to play with, not canon: laid under the class files and the rules
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 TIER_ORDER = ("green", "rated", "experienced", "veteran", "exceptional")       # worst aim to best
 
@@ -156,9 +157,10 @@ class ShipRules:
     damage: dict = field(default_factory=dict)
 
     @staticmethod
-    def load(path: Path) -> "ShipRules":
+    def load(path: Path, proto: dict | None = None, taken: list | None = None) -> "ShipRules":
         with path.open("rb") as f:
             d = tomllib.load(f)
+        d = _under(proto or {}, d, "", taken if taken is not None else [])
         effects = dict(sorted(d.get("effect", {}).items(), key=lambda kv: kv[1].get("order", 99)))
         return ShipRules(d.get("rate", {}), d.get("lineage", {}), d.get("crew", {}), d.get("wall", {}), effects,
                          d.get("drive", {}), d.get("signature", {}), d.get("detection", {}), d.get("relay", {}),
@@ -732,7 +734,7 @@ def _damage(d: dict, rules: ShipRules, where: str, f: list[Finding]) -> None:
     quantity(d.get("hp_mj"), f"{w} hp_mj", f)
     quantity(d.get("citadel_factor"), f"{w} citadel_factor", f)
     spreads = (rules.damage.get("spread") or {})
-    if d.get("spread", "regular") not in spreads:
+    if "spread" in d and d["spread"] not in spreads:
         f.append(Finding("error", w, f"spread is one of {list(spreads)} (rules.toml [damage.spread])"))
     num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
     for part, sh in (d.get("share") or {}).items():
@@ -750,7 +752,7 @@ def _damage(d: dict, rules: ShipRules, where: str, f: list[Finding]) -> None:
         for k in set(s) - DAMAGE_SYSTEM_KEYS:
             f.append(Finding("error", at, f"unknown key {k!r} (one of {sorted(DAMAGE_SYSTEM_KEYS)})"))
         fl = {k: v for k, v in (s.get("fluence") or {}).items() if k not in META}
-        if not fl or set(fl) - set(DAMAGE_STATES) or not all(num(v) and v > 0 for v in fl.values()):
+        if "fluence" in s and (not fl or set(fl) - set(DAMAGE_STATES)) or not all(num(v) and v > 0 for v in fl.values()):
             f.append(Finding("error", at, f"fluence: MJ/m² above zero for some of {list(DAMAGE_STATES)}"))
         elif [fl[x] for x in DAMAGE_STATES if x in fl] != sorted(fl.values()):
             f.append(Finding("error", at, "fluence: each worse state at no less than the one before"))
@@ -920,12 +922,23 @@ class ShipRegistry:
     drives: Catalogue
     classes: dict[str, ShipClass]
     findings: list[Finding]
+    prototype: dict = field(default_factory=dict)   # what came from PROTOTYPE: {file, rules: [paths], classes: {id: [paths]}}
 
     @staticmethod
     def load(folder: str | Path) -> "ShipRegistry":
         folder = Path(folder)
-        rules = ShipRules.load(folder / "rules.toml")
         findings: list[Finding] = []
+        proto = {}
+        if (folder / PROTOTYPE).exists():
+            try:
+                with (folder / PROTOTYPE).open("rb") as f:
+                    proto = tomllib.load(f)
+            except tomllib.TOMLDecodeError as e:
+                findings.append(Finding("error", PROTOTYPE, str(e)))
+        for k in set(proto) - {"rules", "class"}:
+            findings.append(Finding("error", PROTOTYPE, f"unknown section [{k}]: [rules...] or [class.ID...]"))
+        taken = {"file": f"data/ships/{PROTOTYPE}" if proto else None, "rules": [], "classes": {}}
+        rules = ShipRules.load(folder / "rules.toml", proto.get("rules"), taken["rules"])
         try:
             armoury = Armoury.load(folder)
         except tomllib.TOMLDecodeError as e:
@@ -946,6 +959,10 @@ class ShipRegistry:
             except tomllib.TOMLDecodeError as e:
                 findings.append(Finding("error", p.name, str(e)))
                 continue
+            got: list = []
+            doc = _under((proto.get("class") or {}).get(p.stem, {}), doc, "", got)
+            if got:
+                taken["classes"][p.stem] = got
             sc = build_class(doc, rules, armoury, p.name, drives)
             if sc.id and sc.id != p.stem:
                 sc.findings.append(Finding("error", sc.id, f"id must match its file name, {p.stem!r}"))
@@ -957,11 +974,26 @@ class ShipRegistry:
             if succ and succ not in classes:
                 sc.findings.append(Finding("error", sc.id, f"successor_of names unknown class {succ!r}"))
             findings += sc.findings
-        return ShipRegistry(rules, armoury, drives, classes, findings)
+        for cid in set(proto.get("class") or {}) - set(classes):
+            findings.append(Finding("error", PROTOTYPE, f"[class.{cid}]: no such class"))
+        return ShipRegistry(rules, armoury, drives, classes, findings, taken)
 
     @property
     def ok(self) -> bool:
         return not any(f.level == "error" for f in self.findings)
+
+
+def _under(proto: dict, canon: dict, at: str, taken: list) -> dict:
+    """canon laid over proto (PROTOTYPE): a figure canon states wins, key by key; taken gets the
+    dotted path of each one that came from proto."""
+    out = dict(canon)
+    for k, v in proto.items():
+        if k not in canon:
+            out[k] = v
+            taken.append(f"{at}{k}")
+        elif isinstance(v, dict) and isinstance(canon[k], dict) and not ({"value", "range"} & set(v)):
+            out[k] = _under(v, canon[k], f"{at}{k}.", taken)
+    return out
 
 
 # ---- what the map is sent ----------------------------------------------------------------------
@@ -1062,6 +1094,7 @@ def class_detail(reg: ShipRegistry, sc: ShipClass) -> dict:
         "endurance": figures(sc.doc.get("endurance", {}), sc.id),
         "combat": figures(sc.doc.get("combat", {}), sc.id),
         "damage": sc.doc.get("damage"),
+        "prototype": reg.prototype.get("classes", {}).get(sc.id, []),
         "tending": figures(sc.doc.get("tending", {}), sc.id),
         "sensors": sc.doc.get("sensor", []),
         "history": sc.doc.get("history", {}),
@@ -1075,7 +1108,8 @@ def rules_dict(reg: ShipRegistry) -> dict:
     r = reg.rules
     return {"rates": r.rates, "lineages": r.lineages, "crew": r.crew, "walls": r.walls, "effects": r.effects,
             "drive": r.drive, "drives": catalogue_dict(reg.drives), "tiers": list(TIER_ORDER),
-            "armoury": {"parts": reg.armoury.parts, "assemblies": reg.armoury.assemblies, "constants": reg.armoury.k}}
+            "armoury": {"parts": reg.armoury.parts, "assemblies": reg.armoury.assemblies, "constants": reg.armoury.k},
+            "prototype": {"file": reg.prototype.get("file"), "rules": reg.prototype.get("rules", [])}}
 
 
 def catalogue_dict(cat: Catalogue) -> dict:

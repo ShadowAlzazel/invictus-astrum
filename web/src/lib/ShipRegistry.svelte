@@ -321,6 +321,7 @@
             <div class="chips">
               <span>{cls.lineage_rules.label ?? cls.lineage}</span>
               {#each called as term, i}<span class:blank={!term} class:hl={i === 0 && cls.rate}>{term || 'Not yet rated'}</span>{/each}
+              {#if cls.prototype?.length}<span class="proto" title="Not canon: {cls.prototype.join(', ')} ({reg.rules.prototype?.file})">Prototype</span>{/if}
             </div>
             {#if cls.summary}<p class="summary">{cls.summary}</p>{/if}
             {#if cls.in_classis || cls.places.length}
@@ -727,6 +728,10 @@
         {#if cls.blanks.length}
           {#each cls.blanks as b, i}<div class="oth" class:band={i % 2}><span class="lb">{b}</span><b class="blank">—</b></div>{/each}
         {:else}<p class="empty">Nothing left open.</p>{/if}
+        {#if cls.prototype?.length}
+          <h2 class="caps">Prototype <span class="sub">not canon: {reg.rules.prototype?.file}, under her class file</span></h2>
+          {#each cls.prototype as p, i}<div class="oth" class:band={i % 2}><span class="lb">{p}</span></div>{/each}
+        {/if}
         {#if cls.findings.length}
           <h2 class="caps">Findings</h2>
           {#each cls.findings as f}<p class="find {f.level}"><b>{f.level}</b> {f.where}: {f.message}</p>{/each}
@@ -837,6 +842,7 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
   .chips span { padding: 4px 12px; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); font-size: 13px; }
   .chips span.hl { background: var(--c); color: var(--c-ink); border-color: var(--c); font-weight: 600; }
+  .chips span.proto { border-style: dashed; border-color: #e8c35a; color: #e8c35a; }
   .bar { display: flex; justify-content: space-between; align-items: center; margin: 20px 0 10px; padding: 6px 12px; background: rgba(255, 255, 255, 0.1); border-left: 3px solid var(--t); }
   .bar span { font-size: 16px; font-weight: 600; }
   .bar button { color: var(--t2); letter-spacing: 0.1em; }

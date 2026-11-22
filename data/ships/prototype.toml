@@ -1,0 +1,649 @@
+# Prototype figures: not canon, there to play with. The registry and the simulation read them laid
+# under the canon (astrum/ships.py PROTOTYPE): a figure a class file or rules.toml states wins, key by
+# key. The registry marks each class's prototype figures; delete this file and only canon is left.
+#
+#   [rules...]          laid under rules.toml
+#   [class.ID...]       laid under data/ships/classes/ID.toml
+#
+# A class's [damage] (what a hit does to her):
+#   hp_mj           her hull points: hull-opening energy she takes before she is destroyed
+#   citadel_factor  how many times a channel on her citadel counts
+#   spread          where her own hits land among a target's systems ([rules.damage.spread]; a ship may name another)
+#   [damage.share]  her silhouette: of the channels on her hull, and on her citadel, the share each kind takes
+#   [damage.systems.KIND]  weapon, sensor, drive, radiator: count; fluence (MJ/m² one channel takes one to
+#       each state); hits (channels at that fluence before it goes); damaged ("out", or "degraded": working
+#       at degraded_share); repairable (what her damage control brings back) and repair_s (a rated crew's)
+
+# ---- the crew tiers: detect_k (her sensors' threshold, times this), repair_k (repair times, times this),
+# surrender_at (the share of her systems out at which she strikes; 1.0: never) -------------------------
+[rules.crew.green]
+detect_k = { value = 1.25, est = true }
+repair_k = { value = 1.5, est = true }
+surrender_at = { value = 0.6, est = true }
+
+[rules.crew.rated]
+detect_k = { value = 1.0, est = true }
+repair_k = { value = 1.0, est = true }
+surrender_at = { value = 0.75, est = true }
+
+[rules.crew.experienced]
+detect_k = { value = 0.9, est = true }
+repair_k = { value = 0.85, est = true }
+surrender_at = { value = 0.85, est = true }
+
+[rules.crew.veteran]
+detect_k = { value = 0.8, est = true }
+repair_k = { value = 0.7, est = true }
+surrender_at = { value = 0.95, est = true }
+
+[rules.crew.exceptional]
+detect_k = { value = 0.7, est = true }
+repair_k = { value = 0.6, est = true }
+surrender_at = { value = 1.0, est = true }
+
+# ---- damage, the rules' (each class's own wins) ---------------------------------------------------
+[rules.damage]
+hp_mj = { line = 15000, frigate = 5000, auxiliary = 3000, unrated = 2000, default = 5000, est = true, note = "TEMPORARY: hit points by rate, MJ of hull-opening energy, until survivability is the owner's (docs/COMBAT.md)" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+
+# The share of the channels on her that land on each kind (the rest on her hull and crew alone):
+# on her hull, and on her citadel (her stack and her drive's). TEMPORARY, until a class's silhouette
+# says where each lies.
+[rules.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15 }
+citadel = { weapon = 0.2, drive = 0.2 }
+
+# Where a shooter's hits land among a target's systems: her silhouette's shares (each class's
+# [damage.share]) times her spread's weights, by kind (a kind not named: 1). A class names its own
+# ([damage] spread), a ship may name another (a fleet's unit: spread). Data, not yet read; est.
+[rules.damage.spread.regular]
+label = "Regular: as the silhouette lies"
+
+[rules.damage.spread.incapacitator]
+label = "Incapacitator: laid on the engines"
+drive = { value = 4.0, est = true, note = "TEMPORARY: very high accuracy on drives: she takes out enemy drives (Imoogi's)" }
+
+# ---- AESHNA --------------------------------------------------------------------------------------
+[class.aeshna.damage]
+hp_mj = { value = 15000, est = true, note = "TEMPORARY: the line rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.aeshna.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.aeshna.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.aeshna.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.aeshna.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.aeshna.damage.systems.radiator]     # liquid lithium in fractal copper fins: large, and hard to put out
+fluence = { damaged = 1.2, disabled = 25.0, destroyed = 82.7, est = true }
+hits = { value = 8, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.75, est = true }
+repairable = ["damaged", "disabled"]
+repair_s = { value = 1800, est = true }
+
+# ---- BACILLUS ------------------------------------------------------------------------------------
+[class.bacillus.damage]
+hp_mj = { value = 2000, est = true, note = "TEMPORARY: the unrated rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.bacillus.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.bacillus.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.bacillus.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.bacillus.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.bacillus.damage.systems.radiator]     # liquid lithium in fractal copper fins: large, and hard to put out
+fluence = { damaged = 1.2, disabled = 25.0, destroyed = 82.7, est = true }
+hits = { value = 8, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.75, est = true }
+repairable = ["damaged", "disabled"]
+repair_s = { value = 1800, est = true }
+
+# ---- CARABIDAE -----------------------------------------------------------------------------------
+[class.carabidae.damage]
+hp_mj = { value = 2000, est = true, note = "TEMPORARY: the unrated rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.carabidae.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.carabidae.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.carabidae.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.carabidae.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.carabidae.damage.systems.radiator]
+count = 2
+fluence = { damaged = 1.2, destroyed = 25.0, est = true }
+hits = { value = 2, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 3600, est = true }
+
+# ---- COCCINELLA ----------------------------------------------------------------------------------
+[class.coccinella.damage]
+hp_mj = { value = 3000, est = true, note = "TEMPORARY: the auxiliary rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.coccinella.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.coccinella.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.coccinella.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.coccinella.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.coccinella.damage.systems.radiator]     # her layered ELYTRA hindwings: a hit takes a layer, not a wing (graceful), and she carries spares
+count = { value = 2, est = true, note = "the covers' two wings of layers; how many layers, not yet stated" }
+fluence = { damaged = 1.2, disabled = 25.0, destroyed = 82.7, est = true }
+hits = { value = 12, est = true, note = "many layers: a hit takes one" }
+damaged = "degraded"
+degraded_share = { value = 0.85, est = true }
+repairable = ["damaged", "disabled"]
+repair_s = { value = 900, est = true, note = "a layer swapped for one of her own cold ELYTRA" }
+
+# ---- DRYAD ---------------------------------------------------------------------------------------
+[class.dryad.damage]
+hp_mj = { value = 5000, est = true, note = "TEMPORARY: the frigate rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.dryad.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.dryad.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.dryad.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.dryad.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.dryad.damage.systems.radiator]
+count = 2
+fluence = { damaged = 1.2, destroyed = 25.0, est = true }
+hits = { value = 2, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 3600, est = true }
+
+# ---- FORMICINAE ----------------------------------------------------------------------------------
+[class.formicinae.damage]
+hp_mj = { value = 2000, est = true, note = "TEMPORARY: the unrated rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.formicinae.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.formicinae.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.formicinae.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.formicinae.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.formicinae.damage.systems.radiator]
+count = 2
+fluence = { damaged = 1.2, destroyed = 25.0, est = true }
+hits = { value = 2, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 3600, est = true }
+
+# ---- HOLZWEIBER ----------------------------------------------------------------------------------
+[class.holzweiber.damage]
+hp_mj = { value = 15000, est = true, note = "TEMPORARY: the line rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.holzweiber.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.holzweiber.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.holzweiber.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.holzweiber.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.holzweiber.damage.systems.radiator]
+count = 2
+fluence = { damaged = 1.2, destroyed = 25.0, est = true }
+hits = { value = 2, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 3600, est = true }
+
+# ---- KODAMA --------------------------------------------------------------------------------------
+[class.kodama.damage]
+hp_mj = { value = 5000, est = true, note = "TEMPORARY: the frigate rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.kodama.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.kodama.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.kodama.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.kodama.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.kodama.damage.systems.radiator]
+count = 2
+fluence = { damaged = 1.2, destroyed = 25.0, est = true }
+hits = { value = 2, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 3600, est = true }
+
+# ---- PAPILION ------------------------------------------------------------------------------------
+[class.papilion.damage]
+hp_mj = { value = 15000, est = true, note = "TEMPORARY: the line rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.papilion.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.papilion.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.papilion.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.papilion.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.papilion.damage.systems.radiator]     # liquid lithium in fractal copper fins: large, and hard to put out
+count = 2
+fluence = { damaged = 1.2, disabled = 25.0, destroyed = 82.7, est = true }
+hits = { value = 8, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.75, est = true }
+repairable = ["damaged", "disabled"]
+repair_s = { value = 1800, est = true }
+
+# ---- PHALAENA ------------------------------------------------------------------------------------
+[class.phalaena.damage]
+hp_mj = { value = 5000, est = true, note = "TEMPORARY: the frigate rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.phalaena.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.phalaena.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.phalaena.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.phalaena.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.phalaena.damage.systems.radiator]     # liquid lithium in fractal copper fins: large, and hard to put out
+count = 2
+fluence = { damaged = 1.2, disabled = 25.0, destroyed = 82.7, est = true }
+hits = { value = 8, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.75, est = true }
+repairable = ["damaged", "disabled"]
+repair_s = { value = 1800, est = true }
+
+# ---- POPOCATEPETL --------------------------------------------------------------------------------
+[class.popocatepetl.damage]
+hp_mj = { value = 2000, est = true, note = "TEMPORARY: the unrated rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.popocatepetl.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.popocatepetl.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.popocatepetl.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.popocatepetl.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.popocatepetl.damage.systems.radiator]
+count = 2
+fluence = { damaged = 1.2, destroyed = 25.0, est = true }
+hits = { value = 2, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 3600, est = true }
+
+# ---- SALTICIDAE ----------------------------------------------------------------------------------
+[class.salticidae.damage]
+hp_mj = { value = 5000, est = true, note = "TEMPORARY: the frigate rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.salticidae.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.salticidae.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.salticidae.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.salticidae.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.salticidae.damage.systems.radiator]     # liquid lithium in fractal copper fins: large, and hard to put out
+fluence = { damaged = 1.2, disabled = 25.0, destroyed = 82.7, est = true }
+hits = { value = 8, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.75, est = true }
+repairable = ["damaged", "disabled"]
+repair_s = { value = 1800, est = true }
+
+# ---- TARANTULAE ----------------------------------------------------------------------------------
+[class.tarantulae.damage]
+hp_mj = { value = 3000, est = true, note = "TEMPORARY: the auxiliary rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.tarantulae.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.tarantulae.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.tarantulae.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.tarantulae.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.tarantulae.damage.systems.radiator]
+count = 2
+fluence = { damaged = 1.2, destroyed = 25.0, est = true }
+hits = { value = 2, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 3600, est = true }
+
+# ---- YGGDRASIL -----------------------------------------------------------------------------------
+[class.yggdrasil.damage]
+hp_mj = { value = 15000, est = true, note = "TEMPORARY: the line rate's" }
+citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
+spread = "regular"
+
+[class.yggdrasil.damage.share]
+hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
+citadel = { weapon = 0.2, drive = 0.2, est = true }
+
+[class.yggdrasil.damage.systems.weapon]
+fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
+hits = { value = 1, est = true }
+damaged = "out"
+repairable = ["damaged"]
+repair_s = { value = 1800, est = true }
+
+[class.yggdrasil.damage.systems.sensor]
+fluence = { damaged = 0.075, destroyed = 2.91 }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 900, est = true }
+
+[class.yggdrasil.damage.systems.drive]
+fluence = { damaged = 25.0, disabled = 82.7, destroyed = 165.4, est = true }
+hits = { value = 1, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 7200, est = true }
+
+[class.yggdrasil.damage.systems.radiator]
+count = 2
+fluence = { damaged = 1.2, destroyed = 25.0, est = true }
+hits = { value = 2, est = true }
+damaged = "degraded"
+degraded_share = { value = 0.5, est = true }
+repairable = ["damaged"]
+repair_s = { value = 3600, est = true }

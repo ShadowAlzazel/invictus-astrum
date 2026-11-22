@@ -109,28 +109,14 @@ pairs = 1
 [endurance]                           # thermal_store_tj, cold_h = {...}, notes
 [combat]  [tending]  [[sensor]]  [history]
 
-[damage]                              # what a hit does to her: every class, the same shape (est. till the owner's)
-hp_mj = 5000                          # her hull points (read by the simulation; else her rate's)
-citadel_factor = 2.0                  # how many times a channel on her citadel counts (read; else the rules')
-spread = "regular"                    # where her hits land among a target's systems (rules.toml [damage.spread]);
-                                      # a fleet's unit may name her own (spread = "incapacitator")
-[damage.share]                        # her silhouette: the share of channels on each part each kind takes
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15 }
-citadel = { weapon = 0.2, drive = 0.2 }
-[damage.systems.radiator]             # and weapon, sensor, drive
-count = 2                             # how many (weapons, sensors: her batteries, her masts)
-fluence = { damaged = 1.2, disabled = 25.0, destroyed = 82.7 }   # MJ/m² one channel takes one to each state
-hits = 8                              # channels at that fluence before it goes (1: one shot, one kill)
-damaged = "degraded"                  # "out", or "degraded": working at degraded_share
-degraded_share = 0.75
-repairable = ["damaged", "disabled"]  # what damage control brings back, and how long (a rated crew)
-repair_s = 1800
+[damage]                              # what a hit does to her: hp_mj, citadel_factor, spread, [damage.share],
+                                      # [damage.systems.KIND]; stated here only where canon (a radiator count)
 ```
 
-Her crew is `[hull] complement`. `[damage]` is data for the simulation to come: it still reads
-`rules.toml [damage]` (hit points by rate, one table of shares and fluences for all). The crew tiers
-carry `detect_k` (her sensors' threshold, times it), `repair_k` (repair times, times it) and
-`surrender_at` (the share of her systems out at which she strikes) for the same.
+Her crew is `[hull] complement`. Figures not yet canon live in `prototype.toml`, laid under the class
+files and `rules.toml` (`[class.ID...]`, `[rules...]`): whatever a class file states wins, the
+registry marks the rest *Prototype* (and lists it on the Open tab), and deleting the file leaves
+canon only. Its own header says what each `[damage]` key is.
 
 ## What the registry derives
 

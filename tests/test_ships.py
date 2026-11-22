@@ -353,8 +353,8 @@ def test_every_class_states_what_a_hit_does_to_her(reg):
 
 
 def test_a_bad_damage_table_is_found(reg):
-    import tomllib
-    doc = tomllib.loads((ROOT / "data" / "ships" / "classes" / "phalaena.toml").read_text())
+    import copy
+    doc = copy.deepcopy(reg.classes["phalaena"].doc)                # (her file and her prototype figures, as built)
     doc["damage"]["spread"] = "nowhere"
     doc["damage"]["systems"]["radiator"]["fluence"] = {"damaged": 5.0, "destroyed": 1.0}
     doc["damage"]["systems"]["hull"] = {"fluence": {"damaged": 1.0}}
@@ -362,3 +362,22 @@ def test_a_bad_damage_table_is_found(reg):
     got = " ".join(str(f) for f in build_class(doc, reg.rules, reg.armoury, drives=reg.drives).findings)
     for x in ("spread is one of", "each worse state", "not one of", "together at most 1"):
         assert x in got, x
+
+
+def test_prototype_figures_lie_under_the_canon(tmp_path):
+    """data/ships/prototype.toml: figures to play with, laid under the canon. A class takes what her
+    file does not state (and the registry says which); what her file states wins; without the file
+    only canon is left, and the ships still load."""
+    import shutil
+    from astrum.ships import PROTOTYPE, class_detail
+    reg = ShipRegistry.load(ROOT / "data" / "ships")
+    assert reg.prototype["file"] == f"data/ships/{PROTOTYPE}" and "damage.hp_mj" in reg.prototype["rules"]
+    assert reg.classes["salticidae"].doc["damage"]["systems"]["radiator"]["count"] == 8          # her file's
+    assert "damage.systems.radiator.hits" in reg.prototype["classes"]["salticidae"]
+    assert "damage.systems.radiator.count" not in reg.prototype["classes"]["salticidae"]
+    assert class_detail(reg, reg.classes["phalaena"])["prototype"] == ["damage"]
+    shutil.copytree(ROOT / "data" / "ships", tmp_path / "ships")
+    (tmp_path / "ships" / PROTOTYPE).unlink()
+    bare = ShipRegistry.load(tmp_path / "ships")
+    assert bare.ok and bare.prototype["file"] is None and "damage" not in bare.classes["phalaena"].doc
+    assert bare.classes["salticidae"].doc["damage"]["systems"]["radiator"]["count"] == 8
