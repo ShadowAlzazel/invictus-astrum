@@ -978,8 +978,10 @@ class Fleet:
             self._ahead = None
 
     def _combat_step(self, T0: float, T1: float, scope: np.ndarray | None = None) -> None:
-        """The combat step (astrum/combat.py) for every ship engaging (among scope, if given)."""
+        """Damage control by T1 (among scope, if given), and the combat step (astrum/combat.py) for
+        every ship engaging."""
         c, B = self.c, self.book
+        self.combat.mend(self, T1, scope)
         rows = np.flatnonzero(c.goal[: c.n] & (c.order[: c.n] >= 0))
         if scope is not None:
             rows = rows[np.isin(rows, scope)]

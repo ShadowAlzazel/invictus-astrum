@@ -31,7 +31,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import salvo
-from .systems import DAMAGED, DESTROYED, DISABLED
+from .systems import DAMAGED, DESTROYED, DISABLED, Care
 
 TIERS = (DESTROYED, DISABLED, DAMAGED)
 
@@ -57,6 +57,24 @@ def citadel_of(rules, sc) -> float:
     return _num(own if own is not None else (dict(getattr(rules, "damage", {}) or {})).get("citadel_factor"), 2.0)
 
 
+def care_of(sc, rules, repair_k: float = 1.0) -> tuple[dict, dict]:
+    """Her class's [damage.systems]: each kind's Care (how many hits, out or degraded, what her crew
+    repairs and in how long, at her crew's repair_k), and the fluence each state is reached at
+    (else the rules')."""
+    d = dict(getattr(rules, "damage", {}) or {})
+    rules_t = {k: {s: _num(v, np.inf) for s, v in (t or {}).items() if s in TIERS} for k, t in (d.get("systems") or {}).items()}
+    own = ((sc.doc.get("damage") or {}).get("systems") or {}) if sc is not None else {}
+    care, tiers = {}, {}
+    for kind in set(rules_t) | set(own):
+        s = own.get(kind) or {}
+        fl = {k: _num(v, np.inf) for k, v in (s.get("fluence") or {}).items() if k in TIERS}
+        tiers[kind] = fl or rules_t.get(kind, {})
+        fix = _num(s.get("repair_s"), np.inf) * repair_k
+        care[kind] = Care(max(1, int(_num(s.get("hits"), 1))), s.get("damaged") == "degraded", _num(s.get("degraded_share"), 1.0),
+                          tuple(s.get("repairable") or ()), fix)
+    return care, tiers
+
+
 def salvo_lost(r: dict, open_mjm2: float, citadel: float) -> float:
     """What a salvo (astrum/salvo.fire) takes off her (MJ): each channel on her its pulse at the share of
     what opens a woven hull its fluence reaches, one on her citadel counting citadel times."""
@@ -76,6 +94,7 @@ class Damage:
         self.citadel = np.full(len(fleet.c.ids), _num(d.get("citadel_factor"), 2.0))    # by row: her class's
         self.tiers = {k: {s: _num(v, np.inf) for s, v in (t or {}).items() if s in TIERS}
                       for k, t in (d.get("systems") or {}).items()}
+        self.tiers_of = getattr(systems, "tiers", None) or []        # each row's (her class's), else these
         self.share = {part: {k: _num(v, 0.0) for k, v in (sh or {}).items() if k in self.tiers}
                       for part, sh in (d.get("share") or {}).items()}
         light = d.get("light") or {}
@@ -94,9 +113,11 @@ class Damage:
     def destroyed(self, fleet, j: int) -> bool:
         return bool(j < len(self.hp) and fleet.c.damage[j] >= self.hp[j])
 
-    def tier(self, kind: str, F: float) -> str | None:
-        """The state a fluence F (MJ/m²) puts a system of a kind in: the worst it reaches, if any."""
-        t = self.tiers.get(kind, {})
+    def tier(self, kind: str, F: float, j: int = -1) -> str | None:
+        """The state a fluence F (MJ/m²) puts a system of a kind of hers in: the worst it reaches,
+        if any (her class's fluences, else the rules')."""
+        own = self.tiers_of[j] if 0 <= j < len(self.tiers_of) else None
+        t = (own or {}).get(kind) or self.tiers.get(kind, {})
         return next((s for s in TIERS if F >= t.get(s, np.inf)), None)
 
     def hit(self, fleet, ev, j: int, t: float) -> dict:
@@ -114,7 +135,7 @@ class Damage:
             lost = salvo_lost(r, self.open_mjm2, self.citadel[j])
             for part, n in (("hull", r["hits"] - r["citadel"]), ("citadel", r["citadel"])):
                 for kind in self._lands(part, n, rng, bool(c.cold[j])):
-                    state = self.tier(kind, F)
+                    state = self.tier(kind, F, j)
                     if state:
                         took += self._take(fleet, j, kind, state, t, by, rng)
         elif "held_mjm2" in r:                            # light held on her: what looks back, else what is hot
@@ -124,9 +145,12 @@ class Damage:
                 S.dazzle(j, t, t + float(r["dwell_s"]))
             if "window-cracked" in fx and S.sensors[j]:
                 took += self._take(fleet, j, "sensor", DAMAGED, t, by, rng)
-            elif not c.cold[j] and S.radiators[j] and S.heat(j, t, t + float(r["dwell_s"]), r["held_mjm2"]) >= self.radiator_held:
-                took += self._take(fleet, j, "radiator", DESTROYED, t, by, rng)
-                S.cooled(j, t)
+            elif not c.cold[j] and S.radiators[j]:
+                held = S.heat(j, t, t + float(r["dwell_s"]), r["held_mjm2"])
+                state = self.tier("radiator", held, j) if held >= self.radiator_held else None
+                if state:                                 # (as her class's fins take it: her fluences, her hits)
+                    took += self._take(fleet, j, "radiator", state, t, by, rng)
+                    S.cooled(j, t)
         if lost > 0:
             c.damage[j] += lost
         destroyed = self.destroyed(fleet, j)
@@ -147,10 +171,15 @@ class Damage:
         return [kinds[g] for g in got if g < len(kinds)]
 
     def _take(self, fleet, j: int, kind: str, state: str, t: float, by: str, rng) -> list:
+        """A channel on one of her operational systems of a kind (drawn): it goes to the state once
+        it has taken as many as her class says it takes."""
         ops = self.systems.operational(j, kind)
         if not ops:
             return []
-        o = self.systems.take(fleet, j, kind, ops[int(rng.integers(len(ops)))], state, t, by)
+        key = ops[int(rng.integers(len(ops)))]
+        if not self.systems.wear(j, kind, key, t):
+            return []
+        o = self.systems.take(fleet, j, kind, key, state, t, by)
         return [o] if o is not None else []
 
 

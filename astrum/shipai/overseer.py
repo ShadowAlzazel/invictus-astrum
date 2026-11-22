@@ -95,7 +95,9 @@ class Overseer:
         self.passed_over.setdefault(self.view[i], {}).setdefault(j, t)
 
     def passed(self, i: int, j: int) -> bool:
-        return j in self.passed_over.get(self.view[i], ())
+        """Whether her side passes j over: left silenced, and silenced still (her crew may have her
+        batteries back: then she is a target again)."""
+        return j in self.passed_over.get(self.view[i], ()) and bool(self.fv.disarmed[j])
 
     def set_back(self, t: float) -> None:
         """Passed over from t on: not yet (it is decided again)."""
@@ -382,7 +384,7 @@ class Overseer:
         D = np.linalg.norm(sp.r[None] - sp.r[I][:, None], axis=2)
         reach = np.array([self.reach_m(it[0], it[1].id, prof[it[0]]) for it in items])
         near &= D <= reach[:, None]
-        skip = list(self.passed_over.get(side.view, ()))
+        skip = [j for j in self.passed_over.get(side.view, ()) if self.fv.disarmed[j]]     # (armed again: a target)
         if skip:
             near[np.ix_(~S, skip)] = False                   # (passed over: but not for destroy orders)
         on = np.zeros(near.shape[1])                     # how many of the side's ships are on each

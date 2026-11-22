@@ -62,8 +62,9 @@ def test_the_spinal_loop_closes_firing_and_passes_a_silenced_target_over(tmp_pat
     within its reach (turn-to-fire: her drive cut for a shot off her bow, burning on again the next
     tick), her optics held on the target within their dazzle range (each shot a WeaponEngageOrder in
     the book, resolved by the combat book). Once GHOST 1 is silenced (every battery of hers out), she
-    leaves her, though her drive and masts still work, and her side passes her over: none of it
-    takes her again, and she fires no more."""
+    leaves her, though her drive and masts still work, and her side passes her over while she is
+    silenced: she fires no more. GHOST 1's crew has her batteries back half an hour on (damage
+    control: damaged, not out for good), by when she has drifted out of reach."""
     fleet, cap, i, j, path, shots = _ghost(tmp_path, "root")
     assert path == ["ready", "close", "ready"]                               # (close: again each tick)
     kinds = [k for _, k in sorted({(o[0], o[2]) for o in _ai(fleet, ("coast", "goto")) if o[1] == "tf3-es-1"})]
@@ -71,11 +72,12 @@ def test_the_spinal_loop_closes_firing_and_passes_a_silenced_target_over(tmp_pat
     light = [e for e in shots if e.weapon != "spinal"]
     assert fleet.combat.weapon(i, "spinal").reach_km == 49800                # an AESHNA's PICKET stacks, at their farthest
     assert {e.weapon for e in light} == {"domes", "strips"} and max(e.result["range_km"] for e in light) <= 40000
-    S, n = fleet.combat.systems, fleet.c.n
-    assert fleet.combat.disarmed_rows(fleet, n)[j] and not fleet.combat.out(fleet, j)
-    assert S.state(j)["weapon"]["operational"] == 0 and S.state(j)["drive"]["operational"] == 1
+    S = fleet.combat.systems
     left = cap.passed_over["arcvs"][j]
-    assert cap.captains[i].m.at.node == "ready" and all(e.t <= left for e in shots)
+    assert cap.captains[i].m.at.node == "ready" and all(e.t <= left for e in shots) and not fleet.combat.out(fleet, j)
+    back = [o for o in S.log if o.of is not None and o.row == j and o.kind == "weapon"]
+    assert len(back) == 3 and all(o.t - o.of.t == pytest.approx(S.care_of(j, "weapon").fix_s) and o.of.t <= left + 1 for o in back)
+    assert S.state(j)["weapon"]["operational"] == 3 and not fleet.combat.disarmed_rows(fleet, len(fleet.c.row))[j]
     assert len(_ai(fleet, ("fire",))) == len(shots)
 
 

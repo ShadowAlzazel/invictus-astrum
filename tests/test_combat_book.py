@@ -175,7 +175,9 @@ def test_light_dazzles_what_looks_back_and_spoils_her_aim_while_it_is_held():
     """A sensor looking back at light within the battery's dazzle range is dazzled while it is held
     (a shutter closes in microseconds: light does not de-mast her, TORMENTA §6.5.3): an entry in
     the dazzled list, nothing taken off what runs, and her own aim a quarter worse meanwhile
-    (§6.7.4). Light held fiercely enough still ruins a radiator; a re-fly forgets the dazzle."""
+    (§6.7.4). Light held fiercely on her radiators wears one: an ARCVS radiator (liquid lithium,
+    fractal copper fins: her class's [damage.systems.radiator]) takes eight such holds before it
+    goes, here disabled (50 MJ/m²); a re-fly forgets the dazzle."""
     _, f = _fleet()
     j = f.c.row["tf3-lf4-ls-1"]
     H, S, t = f.combat.harm, f.combat.systems, f.t0 + 3600
@@ -185,21 +187,30 @@ def test_light_dazzles_what_looks_back_and_spoils_her_aim_while_it_is_held():
     got = H.hit(f, _shot(f, "tf3-lf4-bs-1", "tf3-lf4-ls-1", lit, "optical", t=t), j, t)
     assert S.sensors[j] == mounts and S.dazzled_at(j, t + 10) and not S.dazzled_at(j, t + 31)
     assert H.aim_factor(j, t + 10) == 1.25 and H.aim_factor(j, t + 31) == 1.0
-    assert [k for k, _, st in got["systems"] if st == "destroyed"] == ["radiator"]
+    assert not got["systems"] and S.care_of(j, "radiator").hits == 8
+    k = 1                                             # (each hold on one of her two, drawn: the first goes at 8 to 15)
+    while not got["systems"] and k < 20:
+        got = H.hit(f, _shot(f, "tf3-lf4-bs-1", "tf3-lf4-ls-1", lit, "optical", t=t + 100 * k), j, t + 100 * k)
+        k += 1
+    assert 8 <= k <= 15 and [(x, st) for x, _, st in got["systems"]] == [("radiator", "disabled")]
     S.forget(t - 1)
     assert not S.dazzled_at(j, t + 10)
 
 
 def test_light_held_tick_after_tick_is_one_hold_on_her_radiators():
-    """Light on her radiators adds up while it is held on, tick after tick (1.2 MJ/m² ruins one,
-    §6.7: two 10 s holds at 0.7 do), and starts again after a gap; a re-fly forgets it."""
+    """Light on her radiators adds up while it is held on, tick after tick (1.2 MJ/m² damages one,
+    §6.7: two 10 s holds at 0.7 do), and starts again after a gap; a re-fly forgets it. Damaged, an
+    ARCVS radiator is degraded: still shedding, at three quarters (here one hit is made to take it)."""
+    from dataclasses import replace
     _, f = _fleet()
     j = f.c.row["tf3-lf4-ls-1"]
     H, S, t = f.combat.harm, f.combat.systems, f.t0 + 3600
+    S.care[j]["radiator"] = replace(S.care_of(j, "radiator"), hits=1)
     lit = {"hull_mjm2": 0.0, "hull_wm2": 0.0, "energy_mj": 1.0, "held_mjm2": 0.7, "held_wm2": 7e4, "dwell_s": 10.0, "effects": []}
     hit = lambda at: H.hit(f, _shot(f, "tf3-lf4-bs-1", "tf3-lf4-ls-1", lit, "optical", t=at), j, at)["systems"]
     assert not hit(t) and not hit(t + 60)                                       # (a gap: each alone)
-    assert [k for k, _, _ in hit(t + 70)] == ["radiator"]                       # held on from t + 60
+    assert [(k, st) for k, _, st in hit(t + 70)] == [("radiator", "damaged")]   # held on from t + 60
+    assert len(S.radiators[j]) == 2 and f.c.shed[j] == pytest.approx((1 + 0.75) / 2)
     S.forget(t + 65)
     assert not hit(t + 120)
 
@@ -248,3 +259,44 @@ def test_hit_points_and_the_citadel_are_her_classs():
     assert hp_of(reg.rules, own) == 7000 and citadel_of(reg.rules, own) == 3.0
     bare = type(sc)(sc.id, sc.name, sc.lineage, sc.rate, {k: v for k, v in sc.doc.items() if k != "damage"})
     assert hp_of(reg.rules, bare) == 5000 and citadel_of(reg.rules, bare) == 2.0
+
+
+def test_damage_control_brings_back_what_her_crew_repairs():
+    """Damaged is not out for good: a battery damaged (out, her class says) comes back once her
+    crew's repair time is up (her class's repair_s, times her crew's repair_k); her drive damaged is
+    degraded (half her thrust) and whole again after its time; destroyed is not hers to repair, nor
+    is anything of a wreck's. A re-fly from before a repair takes it back."""
+    _, f = _fleet()
+    j = f.c.row["tf3-lf4-ls-1"]                                       # a PHALAENA, rated
+    S, c, t = f.combat.systems, f.c, f.t0 + 3600
+    w = S.weapons[j][0]
+    fmax = c.fmax[j]
+    assert S.care_of(j, "weapon").fix_s == 1800 and S.care_of(j, "drive").fix_s == 7200
+    S.take(f, j, "weapon", w, "damaged", t, "test")
+    S.take(f, j, "drive", "drive", "damaged", t, "test")
+    assert w not in S.weapons[j] and S.drive[j] and c.fmax[j] == pytest.approx(fmax / 2)
+    assert S.state(j)["drive"] == {"operational": 0, "damaged": 1, "disabled": 0, "destroyed": 0}
+    S.take(f, j, "sensor", S.sensors[j][0], "destroyed", t, "test")
+    f.combat.mend(f, t + 1799)
+    assert w not in S.weapons[j]
+    f.combat.mend(f, t + 1800)
+    assert w in S.weapons[j] and c.fmax[j] == pytest.approx(fmax / 2)
+    f.combat.mend(f, t + 7200)
+    assert c.fmax[j] == pytest.approx(fmax) and not S.lists["damaged"] and len(S.lists["destroyed"]) == 1
+    assert S.harm_at(len(c.row), t + 10)[j] == 1 and S.harm_at(len(c.row), t + 8000)[j] == 1      # (the mast: still out)
+    S.forget(t + 1000)
+    assert w not in S.weapons[j] and S.lists["damaged"]                # (the repairs at 1,800 and 7,200 s: undone)
+    v = S.weapons[j][0]
+    S.take_all(f, j, "disabled", t + 1100, "test")
+    f.combat.mend(f, t + 99999)
+    assert v not in S.weapons[j] and not S.drive[j]                    # a wreck's: salvage, a tender's
+
+
+def test_a_better_crew_repairs_sooner():
+    from astrum.damage import care_of
+    from astrum.ships import ShipRegistry
+    from conftest import ROOT
+    reg = ShipRegistry.load(ROOT / "data" / "ships")
+    k = lambda tier: float(reg.rules.crew[tier]["repair_k"]["value"])
+    fix = lambda tier: care_of(reg.classes["phalaena"], reg.rules, k(tier))[0]["weapon"].fix_s
+    assert fix("green") == pytest.approx(2700) and fix("rated") == 1800 and fix("veteran") == pytest.approx(1260)

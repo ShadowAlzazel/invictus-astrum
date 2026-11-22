@@ -32,7 +32,7 @@ import numpy as np
 
 from . import optics, salvo
 from .constants import C
-from .damage import Damage, _num, citadel_of, hp_of, salvo_lost
+from .damage import Damage, _num, care_of, citadel_of, hp_of, salvo_lost
 from .systems import OPERATIONAL, OUT, RADIATORS, Systems
 from .orders import QUARTERS as QUARTERS_ORDER
 
@@ -235,7 +235,12 @@ class CombatBook:
             a = (sc.aim.get(tier) or sc.aim.get("rated")) if sc is not None and sc.aim else None
             self.aim.append(float(a.value) if a is not None and a.value else 6.5)
         rads = [_radiators(classes.get(getattr(spec, "class_id", None))) for spec in fleet.c.spec[: fleet.c.n]]
-        self.systems = Systems(fleet, self.weapons, rads)
+        crew = getattr(rules, "crew", {}) or {}
+        cares = [care_of(classes.get(getattr(spec, "class_id", None)), rules,
+                         _num((crew.get(getattr(contacts.get(sid), "veterancy", None) or "rated") or {}).get("repair_k"), 1.0))
+                 for sid, spec in zip(fleet.c.ids[: fleet.c.n], fleet.c.spec[: fleet.c.n])]
+        self.systems = Systems(fleet, self.weapons, rads, [c for c, _ in cares])
+        self.systems.tiers = [t for _, t in cares]
         self.harm = Damage(fleet, registry, self.systems)
         self.log: list[Event] = []                       # by time
         self._mine: dict[int, list[Event]] = {}          # each ship's shots, by time
@@ -385,6 +390,11 @@ class CombatBook:
                 out.add(e.ship)
                 out.update(e.targets)
         return out - rows
+
+    def mend(self, fleet, t: float, rows=None) -> None:
+        """Her damage control by t (Systems.mend): every ship's, or the given rows'."""
+        if self.systems.mend(fleet, t, None if rows is None else set(int(x) for x in rows)):
+            self.changed()
 
     def forget(self, t: float, rows=None) -> None:
         """What happened from t on goes (it is flown again): every shot, or those of the given rows

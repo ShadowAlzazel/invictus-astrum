@@ -326,14 +326,17 @@ The owner's to give (each also in `docs/OPEN-ITEMS.md`, with the answers given):
   them), in place of the shares by kind; her crew (§8.2: a beam kills the people it crosses long
   before it opens the hull) and prompt upset (§8.5). The hit points, the shares, the citadel's
   factor are TEMPORARY; radiators are her class's ([damage.systems.radiator] count).
-- What a hit does, class by class, is in the data and not yet read (data/ships/README.md, `[damage]`):
-  hull points, a shooter's spread (regular; incapacitator, on the drives: Imoogi's), the silhouette's shares, and
-  per kind of system how many hits take it, whether damaged is out or degraded, what damage control
-  repairs and how long; the crew tiers' detection threshold, repair times and morale. ARCVS radiators
-  (liquid lithium, fractal copper fins) take eight hits and come back from disabled.
-- Damaged, disabled and destroyed are alike in the simulation (all out), told apart on the map:
-  what repair, salvage and a tender make of each is to come. A system out stays in the state it
-  went out at.
+- What a hit does is her class's (data/ships/README.md, `[damage]`), read by the simulation: her
+  hit points and citadel factor; per kind of system, the fluence each state is reached at, how many
+  channels take it (hits), whether damaged is out or degraded (her drive at half thrust, a radiator
+  shedding its share; a degraded sensor still sweeps at full reach for now: its reach is to come),
+  and what her damage control repairs and in how long (her class's repair_s, times her crew's
+  repair_k: a rated PHALAENA's battery 30 min, a green crew's 45). ARCVS radiators (liquid lithium,
+  fractal copper fins) take eight hits, and their crews bring them back even from disabled.
+  Destroyed is not hers to repair, nor anything of a wreck's: salvage and a tender's, to come. A
+  silenced ship her side passed over is a target again once her crew has a battery back. Still in
+  the data and not yet read: the shooter's spread and the silhouette's shares (the rules' stand),
+  the crew tiers' detection threshold and morale.
 - The wreck rule (blind and no radiators is out) with a heated window counting as blind.
 - An attack-move flies one of two profiles. Standing orders (keep station): turn-to-fire, the drive
   cut for a shot off the aim and her burn taken up again the next tick (Reckless Ahead: the stack held
