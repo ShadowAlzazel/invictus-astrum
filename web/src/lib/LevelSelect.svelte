@@ -33,16 +33,16 @@
 
 <svelte:window on:keydown={key} />
 
-<aside class="glass" data-ui>
-  <button class="back" on:click={onback}>◂ Menu</button>
-  <h1>{purpose === 'build' ? 'Build from a system' : 'Select a system'}</h1>
+<aside class="glass framed rail" data-ui>
+<div class="scroll">
+  <p class="strip"><button on:click={onback} title="Esc">◂ Menu</button><b>//</b>{purpose === 'build' ? 'Workshop' : 'Systems'}<span>data/systems/</span></p>
   {#if purpose === 'build'}
     <button class="new top" on:click={() => onworkshop(null, false)}>+ New system</button>
   {/if}
   <ul>
     {#each levels as l (l.id)}
       <li class:on={l.id === current}>
-        <button class="lvl" on:click={() => onpreview(l.id)} on:dblclick={() => primary(l)}>
+        <button class="lvl" on:click={() => onpreview(l.id)} on:dblclick={() => primary(l)} title={l.file}>
           <span class="name">{l.name}</span>
           <span class="sub">{line(l)}</span>
           <span class="tags">
@@ -60,29 +60,27 @@
             {:else}
               <button class="enter" on:click={() => onenter(l.id)}>Enter ▸</button>
             {/if}
-            <span class="file">{l.file}</span>
           </div>
         {/if}
       </li>
     {/each}
   </ul>
-  <p class="keys">↑ ↓ choose · Enter {purpose === 'build' ? 'to build' : 'to take the map'} · Esc back · the list is data/systems/</p>
+  <p class="keys">↑ ↓ choose · Enter {purpose === 'build' ? 'builds' : 'takes the map'}</p>
+</div>
 </aside>
 
 <style>
-  aside {
-    position: fixed; top: 20px; left: 20px; bottom: 20px; width: 400px; overflow: auto; z-index: 25;
-    padding: 18px 20px; }
-  .back { font-family: var(--display); }
-  h1 { font-family: var(--display); font-weight: 600; font-size: 26px; margin: 10px 0 16px; }
+  .strip button { color: var(--ink-2); letter-spacing: inherit; text-transform: inherit; }
+  .strip button:hover { color: var(--fuchsia); }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
   li { border-left: 1px solid transparent; padding: 6px 0 6px 10px; }
   li.on { border-left-color: var(--fuchsia); background: color-mix(in srgb, var(--violet) 7%, transparent); }
   button { background: none; border: 0; color: var(--dim); font: inherit; padding: 0; text-align: left; }
   button:hover { color: var(--ink); }
-  .lvl { display: grid; gap: 3px; width: 100%; }
+  .lvl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; width: 100%; }
+  .tags { flex-basis: 100%; }
   .name { font-family: var(--display); font-size: 18px; color: var(--ink); }
-  .sub { color: var(--dim); }
+  .sub { color: var(--dim); font-size: 11px; }
   .tags { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 10px; }
   .tags i { font-style: normal; color: var(--dim); }
   .tags .jpl { color: var(--cyan); }
@@ -90,7 +88,6 @@
   .tags .warn { color: var(--warn); }
   .acts { display: flex; gap: 16px; align-items: baseline; margin-top: 8px; }
   .enter { color: var(--ink); font-family: var(--display); font-size: 14px; box-shadow: inset 0 -1px 0 var(--fuchsia); }
-  .file { margin-left: auto; color: var(--dim); font-size: 10px; }
   .new { margin: 0 0 14px; color: var(--violet); filter: brightness(1.5); font-family: var(--display); font-size: 14px; }
   .new:hover { color: var(--fuchsia); filter: none; }
   .keys { color: var(--dim); font-size: 10px; margin: 14px 0 0; }

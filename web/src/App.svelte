@@ -761,7 +761,7 @@
 {:else if mode === 'signin'}
   <SignIn onsigned={signedIn} {preview} onguest={asGuest} />
 {:else if mode === 'levels' && purpose === 'play' && authOn}
-  <Lobby {you} {lobbies} {levels} current={listed} note={levelNote} switches={meta?.picture ?? {}} onpreview={previewLevel} onenter={enter} onact={lobbyAct} onsignout={signOut} onback={toMenu} />
+  <Lobby {you} {lobbies} {levels} current={listed} note={levelNote} switches={meta?.picture ?? {}} ruling={meta?.rules ?? {}} onpreview={previewLevel} onenter={enter} onact={lobbyAct} onsignout={signOut} onback={toMenu} />
 {:else if mode === 'levels' && purpose === 'play'}
   <LevelList {levels} current={listed} note={levelNote} onpreview={previewLevel} onenter={enter} onrestart={restartLevel} onstop={stopLevel} onback={toMenu} />
 {:else if mode === 'levels'}
@@ -941,11 +941,6 @@
   select { background: var(--void); color: var(--ink); border: 1px solid var(--line-strong); font: inherit; padding: 2px 4px; flex: 1; }
   .frame { margin: 2px 0 0; color: var(--dim); font-size: 10px; }
 
-  .toggle { background: none; border: 0; padding: 3px 0; display: flex; align-items: center; gap: 8px; color: var(--dim); text-align: left; }
-  .toggle i { width: 8px; height: 8px; border: 1px solid var(--violet); }
-  .toggle.on { color: var(--ink); }
-  .toggle.on i { background: var(--violet); }
-  .toggle:hover { color: var(--ink); }
   .more { background: none; border: 0; color: var(--violet); filter: brightness(1.5); font: inherit; text-align: left; padding: 6px 0 0; }
   .more:hover { color: var(--fuchsia); filter: none; }
   .count { display: grid; grid-template-columns: 9em 1fr 2.6em; align-items: center; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line-strong); }

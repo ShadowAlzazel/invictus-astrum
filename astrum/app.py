@@ -39,7 +39,7 @@ from .entity import ShipSpec, SpecError
 from .sim import Fleet, Order
 from .level import Level, load_levels
 from .accounts import COOKIE, Accounts
-from .lobby import Lobbies, Lobby, LobbyError
+from .lobby import RULES, Lobbies, Lobby, LobbyError
 from .gate import Busy, OrderGate
 
 log = logging.getLogger("astrum.web")         # who connected, signed in, acted in a lobby, gave an order (serve.py: console and file)
@@ -1070,6 +1070,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
             "ship_classes": len(world.ships.classes) if world.ships else 0,
             "display": {"rules": world.display_rules, "settings": world.settings},
             "picture": switches.described(config["picture"]),
+            "rules": RULES,
         }
 
     def admin(user: str | None) -> bool:

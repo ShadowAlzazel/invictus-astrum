@@ -16,8 +16,8 @@
   $: games = levels.filter((l) => !l.own);
   $: alone = levels.filter((l) => l.own);
   $: order = [...games, ...alone];
-  const held = (l) => (l.own ? 'the system alone: no scenario'
-    : l.systems.map((s) => (s.scenario_name ? `${s.name} · ${s.scenario_name}` : s.name)).join('  /  '));
+  const held = (l) => l.systems.map((s) => (s.scenario_name && s.scenario_name.toLowerCase() !== l.name.toLowerCase()
+    ? `${s.name} · ${s.scenario_name}` : s.name)).join(' / ');
   const stands = (l) => !l.clock ? `starts ${l.start_utc.slice(0, 16).replace('T', ' ')} UTC · ${warpLabel(l.warp)}`
     : `${l.clock.paused ? 'paused' : `running · ${warpLabel(l.clock.warp)}`} · ${utcOf(l.clock.t)}`;
   function key(e) {
@@ -32,9 +32,9 @@
 
 <svelte:window on:keydown={key} />
 
-<aside class="glass" data-ui>
-  <button class="back" on:click={onback}>◂ Menu</button>
-  <h1>Select a level</h1>
+<aside class="glass framed rail" data-ui>
+<div class="scroll">
+  <p class="strip"><button on:click={onback} title="Esc">◂ Menu</button><b>//</b>Play<span>data/levels/</span></p>
   {#if note}<p class="note">{note}</p>{/if}
   {#each [[games, ''], [alone, 'Systems alone']] as [list, head]}
     {#if list.length}
@@ -43,8 +43,7 @@
         {#each list as l (l.id)}
           <li class:on={l.id === current}>
             <button class="lvl" on:click={() => onpreview(l.id)} on:dblclick={() => onenter(l.id)}>
-              <span class="name">{l.name}</span>
-              <span class="sub">{held(l)}</span>
+              <span class="name">{l.name}</span>{#if !l.own}<span class="sub">{held(l)}</span>{/if}
               <span class="tags"><i class:live={l.clock && !l.clock.paused} class:paused={l.clock?.paused}>{stands(l)}</i></span>
             </button>
             {#if l.id === current}
@@ -64,24 +63,23 @@
       </ul>
     {/if}
   {/each}
-  <p class="keys">↑ ↓ choose · Enter to start or resume · Esc back · the levels are data/levels/; a level runs on the server until it is stopped</p>
+  <p class="keys" title="A level runs on the server until it is stopped">↑ ↓ choose · Enter starts or resumes</p>
+</div>
 </aside>
 
 <style>
-  aside {
-    position: fixed; top: 20px; left: 20px; bottom: 20px; width: 400px; overflow: auto; z-index: 25;
-    padding: 18px 20px; }
-  .back { font-family: var(--display); }
-  h1 { font-family: var(--display); font-weight: 600; font-size: 26px; margin: 10px 0 16px; }
-  h2 { font-family: var(--mono); font-weight: 500; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); margin: 18px 0 6px; }
+  .strip button { color: var(--ink-2); letter-spacing: inherit; text-transform: inherit; }
+  .strip button:hover { color: var(--fuchsia); }
+  h2 { font-weight: 400; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); margin: 18px 0 6px; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
   li { border-left: 1px solid transparent; padding: 6px 0 6px 10px; }
   li.on { border-left-color: var(--fuchsia); background: color-mix(in srgb, var(--violet) 7%, transparent); }
   button { background: none; border: 0; color: var(--dim); font: inherit; padding: 0; text-align: left; }
   button:hover { color: var(--ink); }
-  .lvl { display: grid; gap: 3px; width: 100%; }
+  .lvl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; width: 100%; }
+  .tags { flex-basis: 100%; }
   .name { font-family: var(--display); font-size: 18px; color: var(--ink); }
-  .sub { color: var(--dim); }
+  .sub { color: var(--dim); font-size: 11px; }
   .tags { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 10px; }
   .tags i { font-style: normal; color: var(--dim); font-variant-numeric: tabular-nums; }
   .tags i.live { color: var(--cyan); }

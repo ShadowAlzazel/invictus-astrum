@@ -45,6 +45,12 @@ and is committed on its own.
      form's tooltip), name and password on two rows, the guest one line naming the preview level
      with its notes as the tooltip; the menu's lines cut to one each, Fleet command's line its
      items' names, the keys as keycaps, the foot gone (the strip has the counts).
+   - *Lobby and levels* (done): each list a framed `.rail` that scrolls inside; the strip is the
+     way back, the screen's name and who is signed in; a level is one line (its name, then its
+     system, the scenario only where its name differs); the host's level choice is the title
+     itself. The rules and switches are `.toggle`s with short names, the sentence each one's
+     title, both from the server (`astrum/lobby.py` RULES, `astrum/switches.py`: `short`); the
+     clock's controls on a row of their own, the warp in one place. The key hints cut to the keys.
 5. **Motion.** Reveals on the menus, needles that settle, nothing that moves for its own sake on
    the map; `prefers-reduced-motion` honoured everywhere.
 

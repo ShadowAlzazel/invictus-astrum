@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 SWITCHES = {
-    "detection":    {"default": True, "label": "Detection: others shown only once our sensors see them"},
-    "relay":        {"default": True, "label": "Relay: ... once the report reaches our fleet flagship"},
-    "light_delay":  {"default": True, "label": "Light delay (without detection): others as their light reaches us"},
-    "hide_private": {"default": True, "label": "Hide what only their ships know (tanks, orders, store)"},
-    "old_days":     {"default": 7.0, "min": 0.0, "max": 30.0, "step": 0.5,
+    "detection":    {"default": True, "short": "Detection", "label": "Detection: others shown only once our sensors see them"},
+    "relay":        {"default": True, "short": "Relay", "label": "Relay: others shown only once the report reaches our fleet flagship"},
+    "light_delay":  {"default": True, "short": "Light delay", "label": "Light delay (without detection): others as their light reaches us"},
+    "hide_private": {"default": True, "short": "Their secrets hidden", "label": "Hide what only their ships know (tanks, orders, store)"},
+    "old_days":     {"default": 7.0, "short": "Old tracks", "min": 0.0, "max": 30.0, "step": 0.5,
                      "label": "Old tracks kept, after a track is dropped (days)"},
 }
 

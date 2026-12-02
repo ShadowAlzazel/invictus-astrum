@@ -10,7 +10,8 @@
   export let onpreview = () => {};     // (level)
   export let onenter = () => {};       // take the map: your lobby's level, running
   export let onact = () => {};         // (msg): a lobby action
-  export let switches = {};            // the picture's switches (astrum/switches.py): { key: { label, default, ... } }
+  export let switches = {};            // the picture's switches (astrum/switches.py): { key: { short, label, default, ... } }
+  export let ruling = {};              // the lobby's rules (astrum/lobby.py RULES): { key: { short, label, default } }
   export let onsignout = () => {};
   export let onback = () => {};
 
@@ -25,18 +26,18 @@
   $: timer = host || rules.anyone_speed;
   $: fixed = running && !host && !rules.switch_sides && !!side;
   $: takenBy = (s) => (!rules.shared_sides && mine?.members.find((m) => m.side === s && m.user !== you)?.user) || null;
-  const RULES = [['anyone_speed', 'Anyone may pause and set the warp'], ['switch_sides', 'Anyone may switch sides while it runs'],
-                 ['shared_sides', 'A side may be played by several'], ['combat', 'Combat: ships engage (off: none does)']];
   $: lobbyOf = (lid) => lobbies.find((lb) => lb.level === lid);
   $: games = levels.filter((l) => !l.own);
   $: alone = levels.filter((l) => l.own);
   $: order = [...games, ...alone];
   const nameOf = (lid) => levels.find((l) => l.id === lid)?.name ?? lid;
   const sideName = (l, s) => l?.sides.find((x) => x.id === s)?.label ?? 'no side chosen';
-  const held = (l) => (l.own ? 'the system alone: no scenario'
-    : l.systems.map((s) => (s.scenario_name ? `${s.name} · ${s.scenario_name}` : s.name)).join('  /  '));
-  const stands = (l) => !l?.clock ? `not running · starts ${l.start_utc.slice(0, 16).replace('T', ' ')} UTC · ${warpLabel(l.warp)}`
-    : `${l.clock.paused ? 'paused' : `running · ${warpLabel(l.clock.warp)}`} · ${utcOf(l.clock.t)}`;
+  const held = (l) => (l.own ? 'the system alone'
+    : l.systems.map((s) => (s.scenario_name && s.scenario_name.toLowerCase() !== l.name.toLowerCase()
+      ? `${s.name} · ${s.scenario_name}` : s.name)).join(' / '));
+  const stands = (l, warp = true) => !l?.clock ? `from ${l.start_utc.slice(0, 16).replace('T', ' ')} UTC · ${warpLabel(l.warp)}`
+    : `${l.clock.paused ? 'paused' : warp ? `running · ${warpLabel(l.clock.warp)}` : 'running'} · ${utcOf(l.clock.t)}`;
+  const flags = (o) => Object.entries(o).filter(([, s]) => typeof s.default === 'boolean');
   function key(e) {
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
     if (e.key === 'Escape') { onback(); return; }
@@ -51,26 +52,20 @@
 
 <svelte:window on:keydown={key} />
 
-<aside class="glass" data-ui>
-  <div class="top">
-    <button class="back" on:click={onback}>◂ Menu</button>
-    <span class="who">{you} · <button class="small" on:click={onsignout}>sign out</button></span>
-  </div>
+<aside class="glass framed rail" data-ui>
+<div class="scroll">
+  <p class="strip"><button on:click={onback} title="Esc">◂ Menu</button><b>//</b>{mine ? 'Lobby' : 'Play'}
+    <span>{you} · <button on:click={onsignout}>sign out</button></span></p>
   {#if note}<p class="note">{note}</p>{/if}
 
   {#if mine && level}
-    <h1>{level.name}</h1>
-    <p class="sub">{held(level)}</p>
-    <p class="tags"><i class:live={running && !level.clock.paused} class:paused={level.clock?.paused}>{stands(level)}</i></p>
     {#if host && !running}
-      <label class="pick">Level
-        <select value={level.id} on:change={(e) => onact({ do: 'level', level: e.target.value })}>
-          {#each levels.filter((l) => l.id === level.id || !lobbyOf(l.id)) as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
-        </select>
-      </label>
-    {/if}
+      <select class="title" value={level.id} on:change={(e) => onact({ do: 'level', level: e.target.value })} title="The level: the host's to change before it starts">
+        {#each levels.filter((l) => l.id === level.id || !lobbyOf(l.id)) as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
+      </select>
+    {:else}<h1>{level.name}</h1>{/if}
+    <p class="sub">{held(level)} · <i class:live={running && !level.clock.paused} class:paused={level.clock?.paused}>{stands(level, !timer)}</i></p>
 
-    <h2>In this lobby</h2>
     <ul class="members">
       {#each mine.members as m (m.user)}
         <li><i class="dot" class:online={m.online} title={m.online ? 'connected' : 'not connected'}></i>
@@ -86,26 +81,25 @@
       {/each}
     </ul>
 
-    <h2>Rules <span class="by">the host's</span></h2>
-    <ul class="rules">
-      {#each RULES as [k, label] (k)}
-        <li><label><input id={`rule-${k}`} type="checkbox" checked={rules[k]} disabled={!host}
-          on:change={(e) => onact({ do: 'rules', rules: { [k]: e.target.checked } })} />{label}</label></li>
-      {/each}
-    </ul>
-
-    <h2>Picture <span class="by">the host's: every member is shown by it</span></h2>
-    <ul class="rules">
-      {#each Object.entries(switches).filter(([, s]) => typeof s.default === 'boolean') as [k, s] (k)}
-        <li><label><input id={`switch-${k}`} type="checkbox" checked={mine?.picture?.[k] ?? s.default} disabled={!host}
-          on:change={(e) => onact({ do: 'picture', picture: { [k]: e.target.checked } })} />{s.label}</label></li>
-      {/each}
-    </ul>
+    {#each [['Rules', ruling, rules, 'rules', 'rule'], ['Picture', switches, { ...Object.fromEntries(flags(switches).map(([k, s]) => [k, s.default])), ...(mine.picture ?? {}) }, 'picture', 'switch']] as [head, specs, now, act, id] (act)}
+      <h2 title={act === 'picture' ? 'What every member is shown' : ''}>{head}{#if !host}<span class="by">{mine.host}'s</span>{/if}</h2>
+      <div class="toggles">
+        {#each flags(specs) as [k, s] (k)}
+          <button id={`${id}-${k}`} class="toggle" class:on={now[k]} disabled={!host} title={s.label}
+            on:click={() => onact({ do: act, [act]: { [k]: !now[k] } })}><i></i>{s.short}</button>
+        {/each}
+      </div>
+    {/each}
 
     <div class="acts">
-      {#if running}<button class="enter" on:click={onenter} disabled={!side} title={side ? '' : 'Choose a side first'}>Take the map ▸</button>{/if}
+      {#if running}<button class="enter" on:click={onenter} disabled={!side} title={side ? 'Enter' : 'Choose a side first'}>Take the map ▸</button>{/if}
       {#if host && !running}<button class="enter" on:click={() => onact({ do: 'start' })}>Start ▸</button>
       {:else if !running}<span class="dim">waiting for {mine.host} to start it</span>{/if}
+      <button class="small leave" on:click={() => onact({ do: 'leave' })}
+        title={mine.members.length === 1 ? 'The last one out stops its level' : 'The level runs on the server, whoever watches'}>leave</button>
+    </div>
+    {#if running && (timer || host)}
+    <div class="clock">
       {#if running && timer}
         <button class="small" on:click={() => onact({ do: level.clock.paused ? 'run' : 'pause' })}>{level.clock.paused ? 'run' : 'pause'}</button>
         <span class="warp"><button class="small" on:click={() => onact({ do: 'warp', warp: stepWarp(level.clock.warp, false) })}>◀</button>
@@ -120,35 +114,31 @@
           title="Stop its clock and drop its fleets">{sure === 'stop' ? 'stop?' : 'stop'}</button>
       {/if}
     </div>
-    <p class="leave"><button class="small" on:click={() => onact({ do: 'leave' })}>Leave the lobby</button>
-      {#if mine.members.length === 1}<span class="dim"> · the last one out stops its level</span>{/if}</p>
+    {/if}
   {:else}
     {#if lobbies.length}
-      <h1>Lobbies</h1>
+      <h2>Lobbies</h2>
       <ul>
         {#each lobbies as lb (lb.id)}
           {@const l = levels.find((x) => x.id === lb.level)}
           <li class:on={lb.level === current}>
             <button class="lvl" on:click={() => onpreview(lb.level)} on:dblclick={() => onact({ do: 'join', lobby: lb.id })}>
               <span class="name">{nameOf(lb.level)}</span>
-              <span class="sub">host {lb.host} · {lb.members.map((m) => m.user).join(', ')}</span>
-              {#if l}<span class="tags"><i class:live={l.clock && !l.clock.paused} class:paused={l.clock?.paused}>{stands(l)}</i></span>{/if}
+              <span class="sub">{lb.members.map((m) => m.user + (m.user === lb.host ? ' (host)' : '')).join(', ')}{#if l} · <i class:live={l.clock && !l.clock.paused} class:paused={l.clock?.paused}>{stands(l)}</i>{/if}</span>
             </button>
             {#if lb.level === current}<div class="acts"><button class="enter" on:click={() => onact({ do: 'join', lobby: lb.id })}>Join ▸</button></div>{/if}
           </li>
         {/each}
       </ul>
     {/if}
-    <h1 class:second={lobbies.length}>New lobby</h1>
-    {#each [[games.filter((l) => !lobbyOf(l.id)), ''], [alone.filter((l) => !lobbyOf(l.id)), 'Systems alone']] as [list, head]}
+    {#each [[games.filter((l) => !lobbyOf(l.id)), lobbies.length ? 'New lobby' : ''], [alone.filter((l) => !lobbyOf(l.id)), 'Systems alone']] as [list, head]}
       {#if list.length}
         {#if head}<h2>{head}</h2>{/if}
         <ul>
           {#each list as l (l.id)}
             <li class:on={l.id === current}>
               <button class="lvl" on:click={() => onpreview(l.id)} on:dblclick={() => choose(l.id)}>
-                <span class="name">{l.name}</span>
-                <span class="sub">{held(l)}</span>
+                <span class="name">{l.name}</span>{#if !l.own}<span class="sub">{held(l)}</span>{/if}
               </button>
               {#if l.id === current}
                 {#if l.notes && !l.own}<p class="notes">{l.notes}</p>{/if}
@@ -159,54 +149,52 @@
         </ul>
       {/if}
     {/each}
+    <p class="keys">↑ ↓ choose · Enter makes its lobby, or joins it</p>
   {/if}
-  <p class="keys">{mine ? 'Enter takes the map once it runs · Esc back · the level runs on the server, whoever watches' : '↑ ↓ choose · Enter to make its lobby, or join it · Esc back'}</p>
+</div>
 </aside>
 
 <style>
-  aside {
-    position: fixed; top: 20px; left: 20px; bottom: 20px; width: 400px; overflow: auto; z-index: 25;
-    padding: 18px 20px; }
-  .top { display: flex; justify-content: space-between; align-items: baseline; }
-  .back { font-family: var(--display); }
-  .who { color: var(--ink); font-size: 12px; }
-  h1 { font-family: var(--display); font-weight: 600; font-size: 26px; margin: 10px 0 12px; }
-  h1.second { margin-top: 24px; }
-  h2 { font-family: var(--mono); font-weight: 500; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); margin: 18px 0 6px; }
-  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  h1, .title { font-family: var(--display); font-weight: 600; font-size: 24px; margin: 0; color: var(--ink); }
+  .title { background: none; border: 0; padding: 0; max-width: 100%; }
+  .title option { font: 14px var(--mono); background: var(--surface); }
+  h2 { display: flex; gap: 8px; align-items: baseline; font-weight: 400; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); margin: 16px 0 6px; }
+  .by { text-transform: none; letter-spacing: 0; margin-left: auto; }
+  .strip button { color: var(--ink-2); letter-spacing: inherit; text-transform: inherit; }
+  .strip button:hover { color: var(--fuchsia); }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   li { border-left: 1px solid transparent; padding: 6px 0 6px 10px; }
   li.on { border-left-color: var(--fuchsia); background: color-mix(in srgb, var(--violet) 7%, transparent); }
   button { background: none; border: 0; color: var(--dim); font: inherit; padding: 0; text-align: left; }
   button:hover { color: var(--ink); }
   button:disabled { color: var(--dim); box-shadow: none; cursor: default; }
-  select { background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line-strong); color: var(--ink); font: inherit; font-size: 12px; }
-  .lvl { display: grid; gap: 3px; width: 100%; }
+  select { background: color-mix(in srgb, var(--void) 50%, transparent); border: 1px solid var(--line-strong); color: var(--ink); font: inherit; font-size: 12px; }
+  .lvl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; width: 100%; }
   .name { font-family: var(--display); font-size: 18px; color: var(--ink); }
-  .sub { color: var(--dim); }
-  .tags { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 10px; margin: 4px 0 0; }
-  .tags i { font-style: normal; color: var(--dim); font-variant-numeric: tabular-nums; }
-  .tags i.live { color: var(--cyan); }
-  .tags i.paused { color: var(--warn); }
-  .pick { display: flex; gap: 10px; align-items: baseline; color: var(--dim); font-size: 11px; margin-top: 10px; }
-  .members li { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }
+  .sub { color: var(--dim); font-size: 11px; margin: 4px 0 0; }
+  .lvl .sub { margin: 0; }
+  .sub i { font-style: normal; }
+  .sub i.live { color: var(--cyan); }
+  .sub i.paused { color: var(--warn); }
+  .members { margin-top: 12px; }
+  .members li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; }
   .members .name { font-size: 16px; }
   .members .side { margin-left: auto; color: var(--dim); }
   .members select { margin-left: auto; }
   .hosttag { font-size: 10px; color: var(--fuchsia); letter-spacing: 0.1em; text-transform: uppercase; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); align-self: center; }
   .dot.online { background: var(--cyan); }
+  .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
   .notes { margin: 6px 0 0; color: var(--dim); font-size: 11px; line-height: 1.4; }
-  .note { margin: 10px 0 0; color: var(--warn); font-size: 12px; line-height: 1.4; }
+  .note { margin: 0 0 10px; color: var(--warn); font-size: 12px; line-height: 1.4; }
   .acts { display: flex; gap: 16px; align-items: baseline; margin-top: 12px; flex-wrap: wrap; }
+  .members + h2, .toggles + .acts { margin-top: 16px; }
   .enter { color: var(--ink); font-family: var(--display); font-size: 14px; box-shadow: inset 0 -1px 0 var(--fuchsia); }
   .small { font-size: 11px; }
   .small.sure { color: var(--warn); }
+  .leave { margin-left: auto; }
+  .clock { display: flex; gap: 14px; align-items: baseline; margin-top: 8px; flex-wrap: wrap; }
   .warp { color: var(--ink); font-size: 11px; display: inline-flex; gap: 6px; }
-  .leave { margin: 18px 0 0; font-size: 11px; }
-  .rules li { padding: 2px 0; }
-  .rules label { display: flex; gap: 8px; align-items: center; color: var(--ink); font-size: 12px; }
-  .rules input { accent-color: var(--fuchsia); }
-  h2 .by { text-transform: none; letter-spacing: 0; font-size: 10px; color: var(--dim); margin-left: 6px; }
   .dim { color: var(--dim); font-size: 11px; }
-  .keys { color: var(--dim); font-size: 10px; margin: 18px 0 0; }
+  .keys { color: var(--dim); font-size: 10px; margin: 14px 0 0; }
 </style>

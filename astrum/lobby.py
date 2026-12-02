@@ -12,11 +12,11 @@ class LobbyError(ValueError):
     pass
 
 
-RULES = {                             # the host's to set: (default, what it allows)
-    "anyone_speed": (False, "anyone may pause the level and set its warp"),
-    "switch_sides": (True, "anyone may switch sides while it runs"),
-    "shared_sides": (True, "a side may be played by more than one"),
-    "combat": (True, "ships engage (off: none enters an engagement; the level's, astrum/level.py Clock)"),
+RULES = {                             # the host's to set; combat is the level's (astrum/level.py Clock)
+    "anyone_speed": {"default": False, "short": "Anyone's clock", "label": "Anyone may pause the level and set its warp"},
+    "switch_sides": {"default": True, "short": "Sides switch", "label": "Anyone may switch sides while it runs"},
+    "shared_sides": {"default": True, "short": "Sides shared", "label": "A side may be played by more than one"},
+    "combat": {"default": True, "short": "Combat", "label": "Ships engage (off: none enters an engagement)"},
 }
 
 
@@ -26,7 +26,7 @@ class Lobby:
     level: str
     host: str
     members: dict[str, str | None] = field(default_factory=dict)    # user -> the side they play (None: not chosen)
-    rules: dict[str, bool] = field(default_factory=lambda: {k: d for k, (d, _) in RULES.items()})
+    rules: dict[str, bool] = field(default_factory=lambda: {k: r["default"] for k, r in RULES.items()})
     picture: dict = field(default_factory=dict)       # the host's choice of switches (the rest: the server's defaults)
 
     def as_dict(self, online: set[str]) -> dict:
