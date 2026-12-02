@@ -59,10 +59,7 @@
 <svelte:window on:keydown|capture={rebind} />
 
 <aside class="glass strong rise" data-ui>
-  <header>
-    <h1>Settings</h1>
-    <button class="x" on:click={onclose} title="Esc">✕</button>
-  </header>
+  <p class="strip"><b>//</b>Settings<span><button class="x" on:click={onclose} title="Esc">✕</button></span></p>
   <nav>
     {#each TABS as [id, name]}<button class:on={tab === id} on:click={() => (tab = id)}>{name}</button>{/each}
   </nav>
@@ -131,7 +128,7 @@
           <div class="checks">{#each profileRules.targets ?? [] as k}
             <button class="toggle" class:on={draft.targets.includes(k)}
               on:click={() => (draft.targets = draft.targets.includes(k) ? draft.targets.filter((x) => x !== k) : [...draft.targets, k])}><i></i>{k}</button>{/each}</div></div>
-        <h2>Ranges <span class="dim">how far out a target takes her into combat, at each stance</span></h2>
+        <h2 title="Read off each ship's own figures (sensor: her passive reach on a warm ship; dazzle; weapons: her focus battery's reach), or set in km">Ranges <span class="dim">how far out a target takes her into combat</span></h2>
         {#each Object.entries(profileRules.stances ?? {}).filter(([k]) => k !== 'hold-fire') as [k, label]}
           <label class="f rng" class:mod={draft.range[k] != null}><span title={label}>{short(label)}</span>
             <select value={draft.range[k] == null ? '' : fixed(draft.range[k]) ? 'km' : draft.range[k]}
@@ -159,9 +156,8 @@
       </section>
       <footer><span></span><button class="save" on:click={() => copy(shown)}>Make a copy of my own</button></footer>
     {/if}
-    <p class="hint">Kept by the server, for this commander. {shown?.root ? 'The root is every unit\'s fallback and is not changed here. ' : ''}A
-      profile is what she does in combat (its map: Fleet command, Combat profiles); her stance, ordered on the map, is where she stands out of it. A
-      range is read off each ship's own figures (sensor: her passive reach on a warm ship; dazzle; weapons: her focus battery's reach), or set in km.</p>
+    <p class="hint">Kept by the server, for this commander. {shown?.root ? 'The root is every unit\'s fallback and is not changed here. ' : ''}Each
+      profile drawn: Fleet command, Combat profiles.</p>
   {:else if tab === 'adjutant'}
     <section>
       <h2>Adjutant</h2>
@@ -187,8 +183,8 @@
       </section>
     {/each}
     <footer><button class="reset" on:click={() => onadjutant(DEFAULTS)}>Reset the adjutant</button></footer>
-    <p class="hint">Kept in this browser. She reads only what this map is sent, in a worker of her own: nothing of hers reaches the
-      server. Her heading estimates are positions as seen, differenced off the active bullseye. Tokens: {TOKENS.map((t) => `[${t}]`).join(' ')}</p>
+    <p class="hint" title="She reads only what this map is sent, in a worker of her own; her heading estimates are positions as seen, differenced off the active bullseye">Kept in this browser; nothing of hers reaches the
+      server. Tokens: {TOKENS.map((t) => `[${t}]`).join(' ')}</p>
   {:else}
     <section>
       <h2>Picture</h2>
@@ -199,15 +195,14 @@
             <output>{game[k] ?? spec.default}</output>
           </label>
         {:else}
-          <button class="toggle" class:on={game[k] ?? spec.default} class:mod={(game[k] ?? spec.default) !== spec.default}
-            on:click={() => ongame(k, !(game[k] ?? spec.default))}><i></i>{spec.label}</button>
+          <button class="toggle" class:on={game[k] ?? spec.default} class:mod={(game[k] ?? spec.default) !== spec.default} title={spec.label}
+            on:click={() => ongame(k, !(game[k] ?? spec.default))}><i></i>{spec.short ?? spec.label}</button>
         {/if}
       {/each}
     </section>
     {#if !gameBy || gameBy === 'host'}<footer><button class="reset" on:click={() => Object.keys(gameRules).forEach((k) => ongame(k, null))}>Back to config.toml</button></footer>{/if}
-    <p class="hint">{#if gameBy}The lobby's: {gameBy === 'host' ? 'yours to set, as its host' : `its host, ${gameBy}, sets them`}, and every member is
-      shown by them, whatever their map asks.{:else}Kept in this browser and sent with every picture asked for.{/if} The simulation keeps
-      everything either way; these only say what a map is shown. Defaults are config.toml [picture].</p>
+    <p class="hint">{#if gameBy}The lobby's: {gameBy === 'host' ? 'yours to set, as its host' : `its host, ${gameBy}, sets them`}, for every
+      member.{:else}Kept in this browser.{/if} What a map is shown; the simulation keeps everything. Defaults: config.toml [picture].</p>
   {/if}
 </aside>
 
@@ -215,14 +210,14 @@
   aside {
     position: fixed; top: 64px; right: 20px; width: 400px; max-height: calc(100vh - 84px); overflow: auto; z-index: 45;
     padding: 14px 16px; --accent: var(--fuchsia); }
-  header { display: flex; justify-content: space-between; align-items: baseline; }
-  h1 { font-family: var(--display); font-weight: 600; font-size: 22px; margin: 0; }
-  nav { display: flex; gap: 16px; margin-top: 10px; border-bottom: 1px solid var(--line-strong); }
-  nav button { padding: 4px 0; font-family: var(--mono); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase;
+  .strip { margin-bottom: 4px; }
+  nav { display: flex; gap: 16px; border-bottom: 1px solid var(--line); }
+  nav button { padding: 4px 0; font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
                border-bottom: 2px solid transparent; margin-bottom: -1px; }
   nav button.on { color: var(--ink); border-bottom-color: var(--fuchsia); }
-  h2 { font-family: var(--display); font-weight: 400; font-size: 14px; color: var(--dim); margin: 0 0 6px; display: flex; justify-content: space-between; }
-  section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-strong); display: grid; gap: 4px; }
+  h2 { font-weight: 400; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin: 0 0 6px; display: flex; justify-content: space-between; }
+  h2 .dim, h2 .reset { letter-spacing: 0; text-transform: none; }
+  section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
   nav + section { border-top: 0; }
   button { background: none; border: 0; color: var(--dim); font: inherit; padding: 0; text-align: left; }
   button:hover { color: var(--ink); }
@@ -233,15 +228,11 @@
   .f.mod span, .key.mod span, .toggle.mod { color: var(--ink); }
   output { text-align: right; font-variant-numeric: tabular-nums; }
   select { background: var(--void); color: var(--ink); border: 1px solid var(--line-strong); font: inherit; grid-column: span 2; }
-  .toggle { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
-  .toggle i { width: 8px; height: 8px; border: 1px solid var(--violet); flex: none; }
-  .toggle.on { color: var(--ink); }
-  .toggle.on i { background: var(--violet); }
   .key { display: grid; grid-template-columns: 1fr 7em; gap: 8px; align-items: center; padding: 2px 0; }
   .key span { color: var(--dim); }
   .key button { border: 1px solid var(--line-strong); padding: 1px 6px; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--ink); }
   .key button.listening { border-color: var(--fuchsia); color: var(--fuchsia); }
-  footer { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line-strong); display: flex; justify-content: space-between; }
+  footer { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; }
   .status { color: var(--dim); font-size: 11px; }
   .hint { color: var(--dim); font-size: 10px; margin: 8px 0 0; }
   .hint.bad { color: var(--fuchsia); }
