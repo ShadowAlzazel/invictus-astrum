@@ -4,6 +4,8 @@
   import { api } from './api.js';
 
   export let onsigned = () => {};      // (user)
+  export let preview = null;           // the server's preview level ({level, name, notes}), if it shows one to guests
+  export let onguest = () => {};
 
   let name = '', password = '', problem = '', busy = false;
   async function submit() {
@@ -25,6 +27,12 @@
     {#if problem}<p class="problem">{problem}</p>{/if}
     <button class="enter" type="submit" disabled={busy || !name}>Sign in ▸</button>
   </form>
+  {#if preview}
+    <div class="guest">
+      <button class="enter" on:click={onguest}>Look around as a guest ▸</button>
+      <p>{preview.notes}</p>
+    </div>
+  {/if}
   <p class="keys">The users are data/users.toml on the server. Add one with python -m astrum.accounts NAME PASSWORD</p>
 </aside>
 
@@ -43,5 +51,7 @@
   .problem { color: #ffd27a; font-size: 12px; margin: 0 0 6px; }
   .enter { justify-self: start; background: none; border: 0; padding: 0; color: var(--ink); font-family: var(--display); font-size: 15px; box-shadow: inset 0 -1px 0 var(--fuchsia); }
   .enter:disabled { color: var(--dim); box-shadow: none; }
+  .guest { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .guest p { color: var(--dim); font-size: 12px; margin: 8px 0 0; line-height: 1.45; }
   .keys { color: var(--dim); font-size: 10px; margin: 16px 0 0; line-height: 1.4; }
 </style>

@@ -26,6 +26,7 @@ CONFIG_SCHEMA = {
               "display": str, "settings": str, "bullseyes": str, "profiles": str, "levels": str, "users": str},
     "server": {"host": str, "port": int, "auth": bool, "pictures": str, "picture_hz": int, "orders_limit": int, "orders_span_s": float, "log": str},
     "dev": {"user": str, "level": str, "side": str, "pictures": str},
+    "preview": {"on": bool, "level": str, "side": str, "focus": str, "loop_days": float},
     "live": {"check_seconds": float},
     "sim": {"start": str, "orbit_samples": int, "table_days": float, "run_ahead": bool, "ai": bool},
     "picture": None,               # astrum/switches.py: every switch, its type and range
@@ -72,6 +73,8 @@ def load_config(path: str | Path = ROOT / "config.toml") -> dict:
             problems.append("[live] check_seconds must be positive")
         if not 0 <= doc["sim"]["table_days"] <= 3650:
             problems.append("[sim] table_days must be 0–3650")
+        if doc["preview"]["loop_days"] <= 0:
+            problems.append("[preview] loop_days must be positive")
         if not 32 <= doc["sim"]["orbit_samples"] <= 4096:
             problems.append("[sim] orbit_samples must be 32–4096")
     if problems:

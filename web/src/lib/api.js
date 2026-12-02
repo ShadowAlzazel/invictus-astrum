@@ -16,6 +16,7 @@ export const api = {
 
   signIn: (name, password) => post('/signin', { name, password }),
   signOut: () => post('/signout', {}),
+  guest: () => post('/guest', {}),                                    // a guest's session: the preview, read only
   level: (id, req) => post(`/level/${encodeURIComponent(id)}`, req),     // the host's hand on its clock: { do, warp }
   status: () => get('/status'),
   system: (id) => get(`/system/${id}`),

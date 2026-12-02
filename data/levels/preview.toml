@@ -1,0 +1,12 @@
+# The guests' level (config.toml [preview]): the server starts it as it starts, combat off, and
+# runs it on its own; a guest watches it as [preview] side, and gives nothing. No lobby may take it.
+
+[level]
+id = "preview"
+name = "Preview"
+notes = "Task Force 1 and the Classis's patrol and tenders on free orbits about Earth and the Moon. Read only: look around, nothing is given."
+warp = 300                # TEMPORARY: five game minutes a wall second, so the orbits are seen to turn
+
+[[system]]
+id = "sol"
+scenario = "preview"

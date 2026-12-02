@@ -30,6 +30,13 @@ Scipio, every password `1234`: test accounts for a local network; add one with
 orders cross the network. `auth = false` under `[server]` turns signing in off (one host, as
 before: Play lists the levels and starts them).
 
+Anyone may also **look around as a guest**, without an account: the server starts the `preview`
+level as it starts (a few ships of Luna Classis I on orbits about Earth and the Moon, combat off),
+and a guest watches it as ARCVS sees it, with the menus, the registry and the fleets to look
+through. A guest gives nothing: orders, the clock, lobbies and edits are refused on the server.
+`config.toml [preview]` sets the level, the side, where the map opens, and how long it runs before
+it starts again; `on = false` turns it off.
+
 `serve.py` says at start whether the simulation's hot loops are compiled (`kernels compiled
 (Numba …)`). If not, it says why: Numba could not be imported for this Python (often a Python too
 new for the Numba release), and the flight runs as plain Python, some 100× slower; the map's clock

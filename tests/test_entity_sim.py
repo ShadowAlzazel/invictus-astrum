@@ -168,7 +168,7 @@ def test_sol_demo_fleet(reg):
     assert len(f.ships) == 164 and not f.findings                   # (with the ten Venus Raiders)
     c = TestClient(app)
     meta = c.get("/api/meta").json()
-    kiki = next(u for u in meta["scenarios"][0]["contacts"] if u["id"] == "kiki-1")
+    kiki = next(u for u in next(s for s in meta["scenarios"] if s["id"] == "sol-demo")["contacts"] if u["id"] == "kiki-1")
     spec = meta["specs"][kiki["ship_class"]]                       # once per class, not with every ship
     assert spec["length_m"] == 390 and spec["has_drive"] and "ship" not in kiki
     with c.websocket_connect("/ws") as ws:

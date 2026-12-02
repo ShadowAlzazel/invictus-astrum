@@ -33,6 +33,13 @@ level = "sol-demo"     # started, and the map taken at once
 side = "arcvs"
 pictures = "ask"       # as [server] pictures, for --dev
 
+[preview]              # the guests' page: with auth (not --dev), anyone may look around without an account,
+on = true              # and give nothing. The server starts this level as it starts, combat off, and runs it on
+level = "preview"      # its own; no lobby may take it
+side = "arcvs"         # the side a guest is shown it as
+focus = "earth"        # the body their map opens on
+loop_days = 30.0       # game days it runs before it starts again from its start
+
 [live]
 check_seconds = 2      # how often the server looks for edits to data/ and style.toml
 

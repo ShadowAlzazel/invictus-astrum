@@ -1,0 +1,99 @@
+# The preview (data/levels/preview.toml): a few ships of Luna Classis I on free orbits about Earth
+# and the Moon, for guests to look around. No other side, no orders: nothing to engage. How units
+# and placements are written: data/fleets/README.md.
+
+[scenario]
+id = "preview"
+name = "Preview"
+system = "sol"
+player = "arcvs"
+factions = ["arcvs"]
+
+[[fleet]]
+id = "luna-classis-1"
+
+# ---- the Classis and Task Force 1 on the Classis flagship (Gene Kranz) ----
+
+[[contact]]
+fleet = "luna-classis-1"
+unit = "luna-classis-1"
+position = { unit = "paris-2" }
+
+[[contact]]
+fleet = "luna-classis-1"
+unit = "tf-1"
+position = { unit = "paris-2" }
+
+# ---- Paris flight, high: near the geostationary height ----
+
+[[contact]]
+fleet = "luna-classis-1"
+unit = "paris-2"
+position = { body = "earth", offset_km = [42164, 0, 0] }
+mode = "orbit"
+
+[[contact]]
+fleet = "luna-classis-1"
+unit = "paris-1"
+position = { body = "earth", offset_km = [42100, 900, 300] }
+mode = "orbit"
+
+# ---- Mimi flight, middle ----
+
+[[contact]]
+fleet = "luna-classis-1"
+unit = "kiki-1"
+position = { body = "earth", offset_km = [-26000, 4000, 0] }
+mode = "orbit"
+
+[[contact]]
+fleet = "luna-classis-1"
+unit = "kiki-2"
+position = { body = "earth", offset_km = [-25800, 4800, 400] }
+mode = "orbit"
+
+[[contact]]
+fleet = "luna-classis-1"
+unit = "kiki-3"
+position = { body = "earth", offset_km = [-26200, 3200, -400] }
+mode = "orbit"
+
+# ---- the patrol, low ----
+
+[[contact]]
+fleet = "luna-classis-1"
+unit = "luna-patrol-1"
+position = { body = "earth", offset_km = [0, 9000, 0] }
+mode = "orbit"
+
+[[contact]]
+fleet = "luna-classis-1"
+unit = "luna-patrol-2"
+position = { body = "earth", offset_km = [0, -9000, 600] }
+mode = "orbit"
+
+[[contact]]
+fleet = "luna-classis-1"
+unit = "luna-patrol-3"
+position = { body = "earth", offset_km = [8000, 0, -1500] }
+mode = "orbit"
+
+# ---- the escort and a tender about the Moon ----
+
+[[contact]]
+fleet = "luna-classis-1"
+unit = "escort-1-1"
+position = { body = "moon", offset_km = [4000, 0, 0] }
+mode = "orbit"
+
+[[contact]]
+fleet = "luna-classis-1"
+unit = "escort-1-2"
+position = { body = "moon", offset_km = [3900, 700, 200] }
+mode = "orbit"
+
+[[contact]]
+fleet = "luna-classis-1"
+unit = "luna-tenders-1"
+position = { body = "moon", offset_km = [0, -6500, 0] }
+mode = "orbit"

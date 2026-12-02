@@ -27,10 +27,12 @@ def trappist():
 @pytest.fixture(autouse=True)
 def open_server(monkeypatch):
     """Tests ask the server as tools do, each request saying its side and moment ([server] auth
-    off); the tests of signing in and lobbies turn it on for themselves (create_app(auth=True))."""
+    off); the tests of signing in and lobbies turn it on for themselves (create_app(auth=True)).
+    No preview started unless a test asks (create_app(preview=True))."""
     import astrum.app as app_module
     real = app_module.create_app
-    monkeypatch.setattr(app_module, "create_app", lambda *a, auth=False, **kw: real(*a, auth=auth, **kw))
+    monkeypatch.setattr(app_module, "create_app",
+                        lambda *a, auth=False, preview=False, **kw: real(*a, auth=auth, preview=preview, **kw))
 
 
 @pytest.fixture(autouse=True)

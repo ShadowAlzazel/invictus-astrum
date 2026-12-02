@@ -102,11 +102,12 @@
   // order is made, on the server, as the lobby grants (its level, your side). With the server's
   // auth off, none of it: Play lists the levels and starts them, as one host alone
   let you = null, authOn = false, lobbySock = null, lobbies = [];
+  let guest = false, preview = null;    // a guest (no account): the server's preview level, looked at, nothing given
   let devEnter = false;                 // serve.py --dev: onto the lobby's level as soon as it shows started
   $: mine = lobbies.find((lb) => lb.members.some((m) => m.user === you)) ?? null;
   $: amHost = mine?.host === you;
   $: amTimer = amHost || !!mine?.rules?.anyone_speed;      // may pause the level and set its warp (the host's rule)
-  $: sideFixed = !!mine && !amHost && !mine.rules?.switch_sides && !!levels.find((l) => l.id === mine.level)?.clock;
+  $: sideFixed = guest || !!mine && !amHost && !mine.rules?.switch_sides && !!levels.find((l) => l.id === mine.level)?.clock;
   $: mySide = mine?.members.find((m) => m.user === you)?.side ?? null;
   let metaSide;                         // the side the map's meta was asked as: again when the lobby changes it
   $: if (authOn && mySide !== metaSide) { metaSide = mySide; if (meta) loadMeta(); }
@@ -115,9 +116,14 @@
     lobbySock = new LobbySocket((m) => { lobbies = m.lobbies; levels = m.levels; }, (detail) => { levelNote = detail; say(detail); });
   }
   async function signedIn(user) { you = user; levelNote = ''; openLobby(); await loadMeta(); mode = 'menu'; }
+  async function asGuest() { you = (await api.guest()).user; guest = true; await enterPreview(); }
+  async function enterPreview() {
+    purpose = 'play'; await loadLevels(); await enter(preview.level);
+    if (mode === 'map' && def?.bodies.some((b) => b.id === preview.focus)) focusOn({ kind: 'body', id: preview.focus });
+  }
   async function signOut() {
     await api.signOut().catch(() => {});
-    lobbySock?.close(); lobbySock = null; you = null; lobbies = [];
+    lobbySock?.close(); lobbySock = null; you = null; lobbies = []; guest = false;
     leaveFor('signin');
   }
   function lobbyAct(msg) { levelNote = ''; lobbySock?.send(msg); }
@@ -587,6 +593,9 @@
     if (is(e, 'settings')) { showSettings = !showSettings; return; }
     if (e.key === 'Escape' && showSettings) { showSettings = false; return; }
     if (!inMap) return;                                  // menus have their own keys
+    if (guest && mode === 'map' && !ordering && [...Object.keys(MODES), 'stop', 'decel', 'ping', 'free', 'up', 'down'].some((a) => is(e, a))) {
+      say('A guest looks and gives nothing: sign in to give orders'); return;
+    }
     if (is(e, 'relay') && mode === 'map' && settings) {
       setSetting('layers', 'relay', !settings.layers.relay);
       say(`Relay ${settings.layers.relay ? 'shown' : 'hidden'}`);
@@ -648,7 +657,8 @@
 
   // ---- the menu, levels and the workshop --------------------------------------------------------
   function choose(what) {
-    if (what === 'play' || what === 'build') { purpose = what; toLevels(); }
+    if (what === 'play' && guest) enterPreview();
+    else if (what === 'play' || what === 'build') { purpose = what; toLevels(); }
     if (what === 'ships') mode = 'ships';
     if (what === 'fleets') mode = 'fleets';
     if (what === 'profiles') mode = 'profiles';
@@ -676,8 +686,8 @@
   async function enter(id) {
     if (purpose !== 'play') { await previewLevel(id); mode = 'map'; return; }
     if (authOn) {
-      const l = levels.find((x) => x.id === mine?.level);
-      if (!l?.clock) return;
+      const l = levels.find((x) => x.id === (guest ? preview?.level : mine?.level));
+      if (!l?.clock) { if (guest) { levelNote = 'The preview is not running on the server'; mode = 'menu'; } return; }
       levelId = l.id; levelNote = '';
       clockAt = { ...l.clock, wall: performance.now() }; t = l.clock.t;
       await openSystem(l.systems[0].id, true);
@@ -699,6 +709,7 @@
   async function restartLevel(id) { await api.level(id, { do: 'restart' }).catch(() => {}); await loadLevels(); previewLevel(id); }
   async function stopLevel(id) { await api.level(id, { do: 'stop' }).catch(() => {}); await loadLevels(); previewLevel(id); }
   async function toLevels() {
+    if (guest) { toMenu(); return; }
     const was = levelId;
     leaveFor('levels');
     if (purpose === 'play') {
@@ -770,8 +781,9 @@
       await loadMeta();
       await openSystem(meta.systems.find((s) => s.id === 'sol')?.id ?? meta.systems[0].id);   // behind the menu: still
       await loadLevels();
-      ({ auth: authOn, user: you, pictures: pictureMode = 'push', dev: devEnter = false } = await api.me());
+      ({ auth: authOn, user: you, pictures: pictureMode = 'push', dev: devEnter = false, guest = false, preview = null } = await api.me());
       if (authOn && !you) mode = 'signin';
+      else if (guest) await enterPreview();
       else if (authOn) openLobby();
     } catch (e) { error = 'Cannot reach the server. Start it with: python serve.py'; }
     raf = requestAnimationFrame(frame);
@@ -797,8 +809,8 @@
 {/if}
 
 {#if mode === 'menu'}
-  <MainMenu onchoose={choose} bind:group={menuGroup} counts={{ levels: levels.filter((l) => !l.own).length, systems: meta?.systems.length ?? 0, ships: meta?.ship_classes ?? 0 }} />
-  {#if you}<p class="whoami" data-ui>{you} · <button on:click={signOut}>sign out</button></p>{/if}
+  <MainMenu onchoose={choose} bind:group={menuGroup} {guest} {preview} counts={{ levels: levels.filter((l) => !l.own).length, systems: meta?.systems.length ?? 0, ships: meta?.ship_classes ?? 0 }} />
+  {#if you}<p class="whoami" data-ui>{guest ? 'Guest' : you} · <button on:click={signOut}>{guest ? 'sign in' : 'sign out'}</button></p>{/if}
 {:else if mode === 'ships'}
   <ShipRegistry bind:this={registry} {style} onback={toMenu} />
 {:else if mode === 'fleets'}
@@ -806,7 +818,7 @@
 {:else if mode === 'profiles'}
   <CombatProfiles player={playerId} onback={toMenu} />
 {:else if mode === 'signin'}
-  <SignIn onsigned={signedIn} />
+  <SignIn onsigned={signedIn} {preview} onguest={asGuest} />
 {:else if mode === 'levels' && purpose === 'play' && authOn}
   <Lobby {you} {lobbies} {levels} current={listed} note={levelNote} switches={meta?.picture ?? {}} onpreview={previewLevel} onenter={enter} onact={lobbyAct} onsignout={signOut} onback={toMenu} />
 {:else if mode === 'levels' && purpose === 'play'}
@@ -818,10 +830,11 @@
 {:else}
   <div class="bar" data-ui>
     <button on:click={toMenu}>◂ Menu</button>
-    <button on:click={toLevels} title={$keymap.levels ? cap($keymap.levels) : "Levels"}>Levels</button>
+    {#if !guest}<button on:click={toLevels} title={$keymap.levels ? cap($keymap.levels) : "Levels"}>Levels</button>{/if}
     <button on:click={() => (showSettings = !showSettings)} title={cap($keymap.settings)}>Settings</button>
     <span class="brand">INVICTUS <b>ASTRUM</b></span>
     <span class="here">{level ? `${level.name} · ` : ''}{def?.name ?? ''}</span>
+    {#if guest}<span class="guest" title="A guest's view: everything as the side sees it, and nothing given. Sign in from the menu to play.">guest · read only</span>{/if}
     {#if level?.systems.length > 1}
       <select class="systems" value={systemId} on:change={(e) => openSystem(e.target.value, true)} title="The level's systems: each its own bullseyes, fleet and orders, on the level's one clock">
         {#each level.systems as x}<option value={x.id}>{x.name}</option>{/each}
@@ -831,7 +844,7 @@
 {/if}
 
 {#if inMap}
-<div class="clock" class:locked={clockLocked} data-ui title={clockLocked ? `The level's clock is the host's, ${mine?.host}` : ''}>
+<div class="clock" class:locked={clockLocked} data-ui title={clockLocked ? (guest ? 'The preview runs on its own' : `The level's clock is the host's, ${mine?.host}`) : ''}>
   <span class="utc">{state?.utc?.replace('T', ' ').replace('Z', ' UTC') ?? '—'}</span>
   {#if kernels}<span class="lag" title={kernels}>flight not compiled</span>{/if}
   {#if state?.behind_s > 30}<span class="lag" title="The simulation is catching up with the clock: the map shows the moment it has reached">sim {hms(state.behind_s)} behind</span>{/if}
@@ -947,6 +960,7 @@
   .brand b { color: var(--ink); font-weight: 600; }
   .bar button { background: none; border: 0; padding: 2px 0; color: var(--dim); font-family: var(--display); font-size: 14px; }
   .bar button:hover { color: var(--ink); }
+  .bar .guest { color: var(--fuchsia); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
 
   .selbox { position: fixed; z-index: 15; pointer-events: none; border: 1px solid var(--fuchsia); background: rgba(250, 31, 153, 0.07); }
   .selbox.add { border-style: dashed; }

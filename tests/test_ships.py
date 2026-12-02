@@ -290,7 +290,7 @@ def test_api_and_scenario_classes():
     crew = next(r for r in d["reach"] if r["effect"] == "crew")
     assert round(crew["by_tier"]["exceptional"]["q"]["lo"]) == 16075
     assert c.get("/api/ships/nope").status_code == 404
-    units = {u["id"]: u for u in c.get("/api/meta").json()["scenarios"][0]["contacts"]}
+    units = {u["id"]: u for u in next(s for s in c.get("/api/meta").json()["scenarios"] if s["id"] == "sol-demo")["contacts"]}
     assert units["kiki-1"]["class_name"] == "PAPILION VENATRIX" and units["kiki-1"]["unit_type"] == "PAP"
 
 

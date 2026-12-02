@@ -12,6 +12,7 @@
                                          body at an acceleration; or cut her drive
     DELETE /api/order/{scenario}/{id}    take an order from the map back, as if never given
     POST /api/bullseyes                  a commander's new bullseye; DELETE /api/bullseyes/{player}/{id}
+    POST /api/guest                      a guest's session: the preview level, looked at, nothing given
     WS   /ws                             send {system, t, player, scenario}; receive the state at t,
                                          with the scenario's ships flown to t (astrum/sim.py)
 
@@ -57,7 +58,7 @@ from .entity import ShipSpec, SpecError
 from .sim import Fleet, Order
 from .level import Level, load_levels
 from .accounts import COOKIE, Accounts
-from .lobby import Lobbies, LobbyError
+from .lobby import Lobbies, Lobby, LobbyError
 from .gate import Busy, OrderGate
 
 log = logging.getLogger("astrum.web")         # who connected, signed in, acted in a lobby, gave an order (serve.py: console and file)
@@ -814,14 +815,16 @@ def level_dict_of(world: "World", lv: Level, clock: dict | None) -> dict:
 
 
 def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool = False, auth: bool | None = None,
-               dev: bool = False) -> FastAPI:
+               dev: bool = False, preview: bool | None = None) -> FastAPI:
     """The web server. The simulation answers its pictures and orders: in a process of its own
     (sim="process", as serve.py runs it), or in this one (sim="inline", sharing this world: for
     tests and tools). run_ahead: a worker keeps the fleet flown ahead of the map's clock (serve.py
     takes it from config.toml's [sim] run_ahead). auth (else [server] auth): users sign in, and
     every request is made as their lobby grants (its level, their side, its player), whatever it
     says; off, each request says its own (tests and tools). dev (serve.py --dev): no sign-in, every
-    browser [dev] user, host of a lobby of [dev] level on [dev] side, started as the server starts."""
+    browser [dev] user, host of a lobby of [dev] level on [dev] side, started as the server starts.
+    preview (else [preview] on; with auth, not dev): guests may look at the [preview] level, which
+    the server starts as it starts and runs on its own."""
     config = config or load_config()
     if dev:
         auth, config = True, {**config, "server": {**config["server"], "pictures": config["dev"]["pictures"]}}
@@ -834,11 +837,16 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         sim = InlineSim(world, run_ahead)
     @asynccontextmanager
     async def lifespan(_):
-        pumping = asyncio.create_task(pump())
+        pumping, looping = asyncio.create_task(pump()), None
         if dev:
             await dev_lobby()
+        if previewing:
+            await start_preview()
+            looping = asyncio.create_task(loop_preview())
         yield
         pumping.cancel()
+        if looping:
+            looping.cancel()
         sim.close()
 
     app = FastAPI(title="Invictus: Astrum", lifespan=lifespan)
@@ -853,6 +861,39 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
     gate = OrderGate(config["server"]["orders_limit"], config["server"]["orders_span_s"])
     started, pushed = time.monotonic(), [0, time.monotonic(), 0.0]   # (pictures pushed, since, the last rate a second)
     pushing = asyncio.Lock()                             # one push at a time: a socket is sent to by one sender
+
+    # ---- the guests' page: a level that runs on its own, shown to whoever asks, given nothing --------
+    P = config["preview"]
+    previewing = auth and not dev and (P["on"] if preview is None else preview)
+    shown = Lobby("preview", P["level"], "")          # the guests' lobby: no member, no host, none may join it
+    shown.rules["combat"] = False
+    guest_side = None
+
+    async def start_preview() -> None:
+        """The preview's level started, combat off (none: no guests)."""
+        nonlocal previewing, guest_side
+        lv = world.levels.get(P["level"])
+        out = await level_do({"id": lv.id, "do": "start", "combat": False}) if lv else {"ok": False, "detail": "no such level"}
+        if not out["ok"]:
+            log.warning("preview %r not started (%s): no guests", P["level"], out["detail"])
+            previewing = False
+            return
+        sides = [x["id"] for x in sides_of(lv)]
+        guest_side = P["side"] if P["side"] in sides else sides[0]
+        log.info("preview: %s runs, shown to guests as %s", lv.id, guest_side)
+
+    async def loop_preview() -> None:
+        """The preview from its start again once it has run [preview] loop_days (started, if it stopped)."""
+        while True:
+            await asyncio.sleep(60)
+            lv, clock = world.levels.get(P["level"]), (await sim.call("levels", None)).get(P["level"])
+            if lv is None:
+                continue
+            if clock is None:
+                await level_do({"id": lv.id, "do": "start", "combat": False})
+            elif clock["t"] - world.level_start(lv) > P["loop_days"] * 86400:
+                await level_do({"id": lv.id, "do": "restart"})
+                log.info("preview: %s from its start again", lv.id)
 
     async def level_do(req: dict) -> dict:
         """A level's clock worked by the simulation; started, restarted or stopped, this process's
@@ -890,12 +931,14 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
                 {"id": picture.MASTER, "label": "MASTER"}]
 
     def granted(user: str | None):
-        """What a member's lobby grants them: (the lobby, its level, their side, that side's player)."""
-        lb = lobbies.of(user) if user else None
+        """What a member's lobby grants them: (the lobby, its level, their side, that side's player).
+        A guest's: the preview's, as [preview] side."""
+        guest = previewing and accounts.is_guest(user)
+        lb = shown if guest else lobbies.of(user) if user else None
         lv = world.levels.get(lb.level) if lb else None
         if lv is None:
             return None
-        view = lb.members.get(user)
+        view = guest_side if guest else lb.members.get(user)
         sc = next((world.scenarios[x] for x in lv.scenarios if x in world.scenarios), None)
         return lb, lv, view, ((world.side_player(sc, view) if view else sc.player) if sc else None)
 
@@ -923,6 +966,15 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
             raise HTTPException(401, "sign in first")
         return user
 
+    def no_guest(request: Request) -> None:
+        if accounts.is_guest(user_of(request)):
+            raise HTTPException(403, "a guest looks and gives nothing: sign in for that")
+
+    def acting(request: Request) -> str | None:
+        """The user asking, to change something: signed in, and not a guest."""
+        no_guest(request)
+        return signed(request)
+
     def levels_now(clocks: dict) -> list[dict]:
         return sorted(({**level_dict_of(world, lv, clocks.get(lv.id)), "sides": sides_of(lv)} for lv in world.levels.values()),
                       key=lambda d: (d["own"], d["name"]))
@@ -932,7 +984,8 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         it is sent: pushes come one at a time)."""
         async with pushing:
             clocks = await sim.call("levels", None)
-            state = {"lobbies": lobbies.as_list(set(hub.values())), "levels": levels_now(clocks)}
+            listed = [d for d in levels_now(clocks) if not (previewing and d["id"] == P["level"])]   # (the guests')
+            state = {"lobbies": lobbies.as_list(set(hub.values())), "levels": listed}
             for sock, user in list(hub.items()):
                 try:
                     await sock.send_json({"kind": "lobby", "you": user, **state})
@@ -942,6 +995,8 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
     async def act(user: str, msg: dict) -> None:
         """One lobby action of a user's (astrum/lobby.py); LobbyError if it may not be."""
         do, closed = msg.get("do"), None
+        if msg.get("level") and previewing and msg["level"] == P["level"]:
+            raise LobbyError("the preview is the guests': it runs on its own")
         if do == "make":
             lv = world.levels.get(msg.get("level") or "")
             if lv is None:
@@ -999,6 +1054,16 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         response.set_cookie(COOKIE, got[1], httponly=True, samesite="lax")
         return {"user": got[0]}
 
+    @app.post("/api/guest")
+    async def guest(request: Request, response: Response):
+        """A guest's session (Accounts.guest): the preview, as [preview] side; nothing given."""
+        if not previewing:
+            raise HTTPException(404, "no preview on this server")
+        name, token = accounts.guest()
+        log.info("guest: %s from %s", name, where(request))
+        response.set_cookie(COOKIE, token, httponly=True, samesite="lax")
+        return {"user": name}
+
     @app.post("/api/signout")
     async def signout(request: Request, response: Response):
         user = user_of(request)
@@ -1016,15 +1081,18 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
     def me(request: Request):
         """Who this browser is signed in as (None), and whether the server asks."""
         user = user_of(request)
+        lv = world.levels.get(P["level"]) if previewing else None
         return {"user": user, "auth": auth, "dev": dev, "admin": admin(user), "lobby": (lb := lobbies.of(user)) and lb.id,
-                "pictures": "ask" if config["server"].get("pictures") == "ask" else "push"}
+                "pictures": "ask" if config["server"].get("pictures") == "ask" else "push",
+                "guest": previewing and accounts.is_guest(user),
+                "preview": lv and {"level": lv.id, "name": lv.name, "notes": lv.notes, "focus": P["focus"]}}
 
     @app.websocket("/ws/lobby")
     async def lobby_ws(sock: WebSocket):
         """The lobbies, pushed to every signed-in user as they change; their actions come back on it."""
         user = user_of(sock)
-        if user is None:
-            await sock.close(code=4401)
+        if user is None or accounts.is_guest(user):
+            await sock.close(code=4401 if user is None else 4403)
             return
         await sock.accept()
         hub[sock] = user
@@ -1145,7 +1213,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
     async def level(lid: str, request: Request, req: dict = Body(...)):
         """The host's hand on a level's clock (simhost.SimHost.level): start, run, pause, warp, tick
         (the battle tick), restart or stop. Answers how its clock stands. With auth, its lobby's host's alone."""
-        user = signed(request)
+        user = acting(request)
         lb = lobbies.holding(lid)
         if auth and not (lb and (lb.host == user or (req.get("do") in ("run", "pause", "warp", "tick") and lb.may_time(user)))):
             raise HTTPException(403, "only the host of the level's lobby works its clock (or anyone, by the host's rule)")
@@ -1215,7 +1283,8 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         return {"rules": world.display_rules, "settings": world.settings}
 
     @app.post("/api/display/settings")
-    def display_save(values: dict = Body(...)):
+    def display_save(request: Request, values: dict = Body(...)):
+        no_guest(request)
         try:
             merged = display.save_settings(world.display_rules, values, config["paths"]["settings"])
         except ValueError as e:
@@ -1274,14 +1343,16 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         return out
 
     @app.post("/api/workshop/check")
-    async def workshop_check_and_tell(doc: dict = Body(...)):
+    async def workshop_check_and_tell(request: Request, doc: dict = Body(...)):
+        no_guest(request)
         out = workshop_check_here(doc)
         if out["ok"]:
             await sim.call("draft", doc)                 # the simulation's side draws the draft too
         return out
 
     @app.post("/api/workshop/save")
-    def workshop_save(doc: dict = Body(...), overwrite: bool = False):
+    def workshop_save(request: Request, doc: dict = Body(...), overwrite: bool = False):
+        no_guest(request)
         try:
             path = workshop.save(doc, Path(config["paths"]["systems"]), overwrite=overwrite)
         except workshop.WorkshopError as e:
@@ -1293,7 +1364,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
     async def bullseye_make(request: Request, req: dict = Body(...)):
         """A commander's new bullseye (World.make_bullseye); the simulation's side reads it too.
         With auth, their side's player's."""
-        req = {**req, "player": bound(req, signed(request)).get("player")}
+        req = {**req, "player": bound(req, acting(request)).get("player")}
         try:
             b = world.make_bullseye(req.get("player") or "", req)
         except (BullseyeError, ValueError, TypeError) as e:
@@ -1304,7 +1375,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
     @app.delete("/api/bullseyes/{player}/{bid}")
     async def bullseye_drop(request: Request, player: str, bid: str):
         """Delete one: orders and stations given off it keep it (World.drop_bullseye)."""
-        if auth and player != bound({}, signed(request)).get("player"):
+        if auth and player != bound({}, acting(request)).get("player"):
             raise HTTPException(403, "not your side's bullseye")
         try:
             world.drop_bullseye(player, bid)
@@ -1330,7 +1401,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
     async def profile_make(request: Request, req: dict = Body(...)):
         """A commander's new profile, or one of theirs changed (World.make_profile); the simulation's
         side reads it too."""
-        req = {**req, "player": bound(req, signed(request)).get("player")}
+        req = {**req, "player": bound(req, acting(request)).get("player")}
         try:
             p = world.make_profile(req.get("player") or "", {k: v for k, v in req.items() if k != "player"})
         except ValueError as e:
@@ -1341,7 +1412,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
     @app.delete("/api/profiles/{player}/{pid}")
     async def profile_drop(request: Request, player: str, pid: str):
         """Delete one of a commander's profiles: their units on it read the root."""
-        if auth and player != bound({}, signed(request)).get("player"):
+        if auth and player != bound({}, acting(request)).get("player"):
             raise HTTPException(403, "not your side's profile")
         try:
             world.drop_profile(player, pid)
@@ -1365,7 +1436,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
     async def order_withdraw(request: Request, scenario: str, order_id: str, view: str | None = None, player: str | None = None):
         """Take back an order given from the map: as if it had never been given (Fleet.withdraw);
         MASTER's alone (a side stops or decelerates instead)."""
-        got = await sim.call("withdraw", bound({"scenario": scenario, "order_id": order_id, "view": view, "player": player}, signed(request)))
+        got = await sim.call("withdraw", bound({"scenario": scenario, "order_id": order_id, "view": view, "player": player}, acting(request)))
         if not got["ok"]:
             raise HTTPException(got.get("status", 404), got.get("detail") or f"no order {order_id!r} from the map in {scenario}")
         return {"ok": True}
@@ -1373,7 +1444,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
     @app.delete("/api/track/{scenario}/{track}")
     async def track_dismiss(request: Request, scenario: str, track: str, view: str | None = None, player: str | None = None):
         """Remove an old track from a side's picture (until she is seen again)."""
-        if not (await sim.call("dismiss", bound({"scenario": scenario, "track": track, "view": view, "player": player}, signed(request))))["ok"]:
+        if not (await sim.call("dismiss", bound({"scenario": scenario, "track": track, "view": view, "player": player}, acting(request))))["ok"]:
             raise HTTPException(404, f"no track {track!r} in {scenario}")
         return {"ok": True}
 
@@ -1382,7 +1453,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         """An order at the map's clock, for one ship or for every ship under a formation: given by
         the simulation's side (simhost.give_order), which flies again only what it touches. With
         auth: as the user's side, on their lobby's level, and only while it runs (at its moment)."""
-        user, oid = signed(request), req.get("id")
+        user, oid = acting(request), req.get("id")
         body = {k: v for k, v in req.items() if k != "id"}
         if auth:
             body = {k: v for k, v in bound(body, user).items() if k != "t"}

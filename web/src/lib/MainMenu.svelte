@@ -3,6 +3,8 @@
   export let onchoose = () => {};
   export let counts = { levels: 0, systems: 0, ships: 0 };
   export let group = null;              // the menu open within this one (its id), else the top
+  export let guest = false;             // a guest's menu: the preview, and what may be looked at
+  export let preview = null;
 
   const ITEMS = [
     { id: 'play', title: 'Simulation', text: 'Choose a level and start it: its clock runs on the server, true scale, tactical picture.' },
@@ -15,8 +17,10 @@
     ] },
     { id: 'settings', title: 'Settings', text: 'Text and icon sizes, folding, what a selection shows. Saved on this machine.' },
   ];
-  $: open = ITEMS.find((it) => it.id === group && it.items);
-  $: shown = open ? open.items : ITEMS;
+  $: items = guest ? [{ id: 'play', title: preview?.name ?? 'Preview', text: preview?.notes ?? '' },
+                      ...ITEMS.filter((it) => !['play', 'build'].includes(it.id))] : ITEMS;
+  $: open = items.find((it) => it.id === group && it.items);
+  $: shown = open ? open.items : items;
   function pick(it) {
     if (it.soon) return;
     if (it.items) group = it.id;

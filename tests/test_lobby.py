@@ -39,7 +39,8 @@ def _members(m):
 def test_signing_in(server):
     app, c = server
     assert c.post("/api/signin", json={"name": "halsey", "password": "nope"}).status_code == 401
-    assert c.get("/api/me").json() == {"user": None, "auth": True, "dev": False, "admin": False, "lobby": None, "pictures": "push"}
+    assert c.get("/api/me").json() == {"user": None, "auth": True, "dev": False, "admin": False, "lobby": None, "pictures": "push",
+                                       "guest": False, "preview": None}
     h = _signed(c, "halsey")                             # (any case)
     assert c.get("/api/me", headers=h).json()["user"] == "Halsey"
     assert c.post("/api/order", json={}, headers=h).status_code != 401
@@ -78,7 +79,7 @@ def test_a_lobby_plays_a_level_as_each_member_s_side(server):
             pa, pb = wa.receive_json(), wb.receive_json()
         assert pa["clock"]["level"] == pb["clock"]["level"] == "cislunar"
         assert "kiki-1" in pa["ships"] and "kiki-1" not in pb["ships"] and "ghost-1" in pb["ships"]
-        assert b.get("/api/meta", headers=hb).json()["scenarios"][0]["view"] == "ghost"
+        assert next(s for s in b.get("/api/meta", headers=hb).json()["scenarios"] if s["id"] == "sol-demo")["view"] == "ghost"
         # an order is the member's side's, at the level's moment
         o = {"scenario": "sol-demo", "unit": "kiki-1", "view": "master", "t": 0, "g": 0.3, "target": {"bullseye": "burn", "aer": [90, 0, 30000]}}
         assert b.post("/api/order", json=o, headers=hb).status_code == 403          # not GHOST's ship
@@ -92,6 +93,45 @@ def test_a_lobby_plays_a_level_as_each_member_s_side(server):
         lb.send_json({"do": "leave"})
         m = _until(lb, lambda m: not m["lobbies"])
         assert next(x for x in m["levels"] if x["id"] == "cislunar")["clock"] is None
+
+
+def test_a_guest_looks_at_the_preview_and_gives_nothing():
+    """A guest (no account) is shown the preview level, which the server started as it started
+    (combat off), as [preview] side; every order, clock, lobby and edit of theirs is refused, and no
+    lobby may take the preview."""
+    from fastapi.testclient import TestClient
+    from astrum.app import create_app
+    app = create_app(auth=True, preview=True)
+    with TestClient(app) as c:
+        me = c.get("/api/me").json()
+        assert me["user"] is None and me["preview"]["level"] == "preview" and me["preview"]["focus"] == "earth"
+        r = c.post("/api/guest")
+        c.cookies.clear()
+        g = {"cookie": f"astrum_session={r.cookies['astrum_session']}"}
+        me = c.get("/api/me", headers=g).json()
+        assert me["user"].startswith("guest-") and me["guest"] and not me["admin"]
+        clock = next(x for x in c.get("/api/levels").json() if x["id"] == "preview")["clock"]
+        assert clock and clock["combat"] is False and not clock["paused"]
+        with c.websocket_connect("/ws", headers=g) as ws:
+            ws.send_json({"level": "cislunar", "system": "sol", "view": "master", "lead": 0.05})
+            p = ws.receive_json()
+        assert p["clock"]["level"] == "preview" and "paris-2" in p["ships"] and len(p["ships"]) == 11
+        assert {s["id"]: s["view"] for s in c.get("/api/meta", headers=g).json()["scenarios"]} == {"sol-demo": None, "trappist-demo": None, "preview": "arcvs"}
+        o = {"scenario": "preview", "unit": "kiki-1", "g": 0.3, "target": {"body": "moon"}}
+        for refused in (c.post("/api/order", json=o, headers=g), c.post("/api/level/preview", json={"do": "pause"}, headers=g),
+                        c.post("/api/bullseyes", json={"name": "x"}, headers=g), c.post("/api/profiles", json={"name": "x"}, headers=g),
+                        c.post("/api/display/settings", json={}, headers=g), c.post("/api/workshop/save", json={}, headers=g),
+                        c.put("/api/fleets/luna-classis-1", json={"units": {}}, headers=g)):
+            assert refused.status_code == 403, refused.text
+        with pytest.raises(WebSocketDisconnect):
+            with c.websocket_connect("/ws/lobby", headers=g) as ws:
+                ws.receive_json()
+        h = _signed(c, "Halsey")                         # a member's lobby may not take it, nor list it
+        with c.websocket_connect("/ws/lobby", headers=h) as lobby:
+            assert all(x["id"] != "preview" for x in _until(lobby)["levels"])
+            lobby.send_json({"do": "make", "level": "preview"})
+            assert "guests'" in _until(lobby, lambda m: False)["detail"]
+    app.state.sim.close()
 
 
 def c_post_level(client, headers, do):
@@ -222,7 +262,7 @@ def test_dev_needs_no_sign_in():
         with c.websocket_connect("/ws/lobby") as lobby:
             m = _until(lobby, lambda m: _members(m).get("dev"))
         assert _members(m)["dev"] == "jadf" and next(x for x in m["levels"] if x["id"] == "cislunar")["clock"]
-        assert c.get("/api/meta?view=arcvs").json()["scenarios"][0]["view"] == "jadf"   # as the lobby grants, whatever it says
+        assert next(s for s in c.get("/api/meta?view=arcvs").json()["scenarios"] if s["id"] == "sol-demo")["view"] == "jadf"   # as the lobby grants, whatever it says
         with c.websocket_connect("/ws") as ws:
             ws.send_json({"level": "cislunar", "system": "sol"})
             assert ws.receive_json()["full"]                          # asked: answered
