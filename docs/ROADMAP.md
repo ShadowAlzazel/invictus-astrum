@@ -101,6 +101,19 @@ the run spends. Each keeps the same answers unless it says.
 | P3 | **The map's clustering on a grid** (7). | | S | 1000s of marks on screen. |
 | P4 | **A guest sees no order buttons.** The server refuses a guest's order and the keys say so; the panel still draws the telegraph, stop, ping and cold. | | S | |
 
+## The UI
+
+The browser's look and layout, in five stages (`docs/UI.md`): tokens, type, a panel, each screen
+compacted, motion. Nothing of the simulation moves; it runs beside the tracks above.
+
+| | Item | Needs | Size |
+|---|---|---|---|
+| U1 | **Tokens**: one source of colour, `style.toml [palette]`. | | M |
+| U2 | **Type**: Rajdhani and Share Tech Mono. | U1 | S |
+| U3 | **A panel**: glass, a header strip, corner brackets; the aurora behind the menus. | U2 | M |
+| U4 | **Each screen compacted**: each thing said once. | U3 | L |
+| U5 | **Motion**, reduced motion honoured. | U4 | S |
+
 ## Combat
 
 | | Item | Needs | Size | |
