@@ -1494,6 +1494,9 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         try:
             while True:
                 req = await sock.receive_json()
+                if auth and user_of(sock) != user:       # its session ended (signed out): the map opens another
+                    await sock.close(code=4401)
+                    return
                 if req.get("level") and not asking:      # a level's: watched, and sent PICTURE_HZ a second unasked
                     w.req = {**req, "lead": 2 / hz, "step": 1 / hz}      # two pushes ahead, on moments a push apart
                     watching[conn] = w
@@ -1528,6 +1531,10 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
             return
         w.busy = True
         try:
+            if auth and user_of(w.sock) != w.user:       # its session ended: closed, the map opens another as whoever it is now
+                watching.pop(w.conn, None)
+                await w.sock.close(code=4401)
+                return
             if auth and granted(w.user) is None:         # out of the lobby: back to it
                 text = json.dumps({"error": "you are in no lobby playing it", "stopped": req["level"], "system": req.get("system")})
             else:

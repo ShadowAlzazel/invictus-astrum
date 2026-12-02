@@ -115,15 +115,15 @@
     lobbySock?.close();
     lobbySock = new LobbySocket((m) => { lobbies = m.lobbies; levels = m.levels; }, (detail) => { levelNote = detail; say(detail); });
   }
-  async function signedIn(user) { you = user; levelNote = ''; openLobby(); await loadMeta(); mode = 'menu'; }
-  async function asGuest() { you = (await api.guest()).user; guest = true; await enterPreview(); }
+  async function signedIn(user) { you = user; levelNote = ''; stream.reopen(); openLobby(); await loadMeta(); mode = 'menu'; }
+  async function asGuest() { you = (await api.guest()).user; guest = true; stream.reopen(); await enterPreview(); }
   async function enterPreview() {
     purpose = 'play'; await loadLevels(); await enter(preview.level);
     if (mode === 'map' && def?.bodies.some((b) => b.id === preview.focus)) focusOn({ kind: 'body', id: preview.focus });
   }
   async function signOut() {
     await api.signOut().catch(() => {});
-    lobbySock?.close(); lobbySock = null; you = null; lobbies = []; guest = false;
+    lobbySock?.close(); lobbySock = null; you = null; lobbies = []; guest = false; stream.reopen();
     leaveFor('signin');
   }
   function lobbyAct(msg) { levelNote = ''; lobbySock?.send(msg); }

@@ -86,8 +86,10 @@ export class StateStream {
       }
       this.busy = false; this.tap?.(e.data); this.onstate(JSON.parse(e.data)); this._send();
     };
-    this.ws.onclose = () => { this.busy = false; setTimeout(() => this._open(), 1000); };
+    this.ws.onclose = () => { this.busy = false; this._retry = setTimeout(() => this._open(), 1000); };
   }
+  // again, as whoever this browser is now (signed in, out, or a guest): a socket is its opener's
+  reopen() { clearTimeout(this._retry); this.ws.onclose = null; this.ws.close(); this.busy = false; this._open(); }
   request(req) { this.watching = null; this.asking = null; this.want = req; this._send(); }
   // a level's pictures, asked for ([server] pictures = "ask"): asked again the moment each lands,
   // at most 60 a second, however fast the map draws (the server says the moment: its clock's)

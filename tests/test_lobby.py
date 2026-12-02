@@ -134,6 +134,20 @@ def test_a_guest_looks_at_the_preview_and_gives_nothing():
     app.state.sim.close()
 
 
+def test_a_picture_socket_is_its_session_s(server):
+    """Signed out (or another signed in on the same browser), a picture socket opened before is
+    closed, not answered as whoever opened it: the map opens another, as whoever it is now."""
+    app, c = server
+    h = _signed(c, "Halsey")
+    with c.websocket_connect("/ws", headers=h) as ws:
+        ws.send_json({"system": "sol", "t": 0})
+        assert "error" not in ws.receive_json()
+        c.post("/api/signout", headers=h)
+        ws.send_json({"system": "sol", "t": 0})
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_json()
+
+
 def c_post_level(client, headers, do):
     return client.post("/api/level/cislunar", json={"do": do}, headers=headers)
 
