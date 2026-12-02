@@ -79,11 +79,11 @@ button, input { font: inherit; color: inherit; cursor: none; }
 .strip b { color: var(--fuchsia); font-weight: 400; }
 .strip span:last-child { margin-left: auto; }
 /* a column down the left of a menu screen, framed: it scrolls inside, so the brackets stay */
-.rail {
+.menu-rail {
   position: fixed; top: 20px; left: 20px; width: 400px; z-index: 25;
   max-height: calc(100vh / var(--ui-scale, 1) - 40px); display: flex; flex-direction: column;
 }
-.rail > .scroll { overflow: auto; min-height: 0; padding: 16px 20px 18px; }
+.menu-rail > .scroll { overflow: auto; min-height: 0; padding: 16px 20px 18px; }
 /* a switch with a short name; what it does is its title */
 .toggle { background: none; border: 0; padding: 3px 0; display: flex; align-items: center; gap: 8px; color: var(--dim); text-align: left; }
 .toggle i { flex: none; width: 8px; height: 8px; border: 1px solid var(--violet); }

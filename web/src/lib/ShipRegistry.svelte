@@ -138,7 +138,7 @@
   ] : [];
   $: simGroups = cls ? [
     { title: 'Movement', rows: d ? [
-      ['Mass, tanks full / dry', heavy && heavyDry ? `${num(v(heavy.mass_t))} / ${num(v(heavyDry.mass_t))} t` : '—'],
+      ['Mass, tanks dry', heavyDry ? `${num(v(heavyDry.mass_t))} t` : '—'],
       ['Propellant', simValue(d.propellant_t, 't', 0)],
       ['Exhaust velocity', simValue(d.exhaust_kms, 'km/s', 0)],
       ['Most acceleration, light and dry', lightDry?.accel_g ? `${g3(lightDry.accel_g)} g` : '—'],
@@ -155,7 +155,6 @@
       ['Aim, rated crew', cls.aim.tiers.rated ? q(cls.aim.tiers.rated, 'µrad') : '—'],
       ['Walls, rated: citadel / silhouette', cls.walls.rated ? `${num(v(cls.walls.rated.citadel))} / ${num(v(cls.walls.rated.silhouette))} km` : '—'],
       ['Point defence', cls.point_defence.length ? pdSummary(cls.point_defence) || '—' : pdDerived(cls) || '—'],
-      ['Protection', hullRow('protection_kgm2') ? row(hullRow('protection_kgm2')) : '—'],
     ] },
   ] : [];
   let gTarget = 'phalaena', gAspect = 'broadside', gHp = '', gBattery = null, gun = null;
@@ -257,7 +256,7 @@
   <header class="top">
     <svg class="logo" viewBox="0 0 40 32" aria-hidden="true"><path d="M20 2l9 9-9 9-9-9zM6 18l7 7-7 7M34 18l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" /></svg>
     <div class="crumb">
-      <p><span class="sl">//</span> Ship registry <span class="sl">/</span> {cls?.name ?? '…'} <span class="sl">/</span> <b>{TABS.find((t) => t.id === tab).label}</b></p>
+      <p><span class="sl">//</span> Ship registry <span class="sl">/</span> {#if tab !== 'overview'}{cls?.name ?? '…'} <span class="sl">/</span> {/if} <b>{TABS.find((t) => t.id === tab).label}</b></p>
       <div class="code"><i class="bars"></i><span>{cls?.builder ?? 'Builder not stated'} · {cls?.lineage_rules?.label ?? 'CLASSIS'} · {cls?.file ?? ''}</span></div>
     </div>
     <button class="close" on:click={onback} title="Back to the menu (Esc)"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg></button>
@@ -307,7 +306,6 @@
               </div>
             </div>
             <div class="chips">
-              <span>{cls.lineage_rules.label ?? cls.lineage}</span>
               {#each called as term, i}<span class:blank={!term} class:hl={i === 0 && cls.rate}>{term || 'Not yet rated'}</span>{/each}
               {#if cls.prototype?.length}<span class="proto" title="Not canon: {cls.prototype.join(', ')} ({reg.rules.prototype?.file})">Prototype</span>{/if}
             </div>
@@ -885,7 +883,7 @@
   .card.main, .bat.focus header { background: var(--fuchsia); color: var(--ink); border-color: var(--fuchsia); }
   .card.main::after, .bat.focus header::after { content: ''; position: absolute; right: -10px; top: 0; bottom: 0; width: 46%; opacity: 0.28; pointer-events: none;
                       background: repeating-linear-gradient(-55deg, var(--ink) 0 6px, transparent 6px 16px); clip-path: polygon(30% 0, 100% 0, 100% 100%, 0 100%); }
-  .card.main .tag, .card.main .ft, .card.main .big small { color: color-mix(in srgb, var(--ink) 80%, transparent); }
+  .card.main .tag, .card.main .ft { color: color-mix(in srgb, var(--ink) 80%, transparent); }
   .prim { display: grid; grid-template-columns: 34px 1fr auto 28px; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 6px; background: var(--raised-2); }
   .prim svg { width: 26px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
   .prim .lb { font-size: 17px; font-weight: 500; }

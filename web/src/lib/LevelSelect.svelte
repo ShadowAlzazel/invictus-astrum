@@ -33,7 +33,7 @@
 
 <svelte:window on:keydown={key} />
 
-<aside class="glass framed rail" data-ui>
+<aside class="glass framed menu-rail" data-ui>
 <div class="scroll">
   <p class="strip"><button on:click={onback} title="Esc">◂ Menu</button><b>//</b>{purpose === 'build' ? 'Workshop' : 'Systems'}<span>data/systems/</span></p>
   {#if purpose === 'build'}
