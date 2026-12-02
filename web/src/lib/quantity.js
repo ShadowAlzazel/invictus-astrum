@@ -12,7 +12,7 @@ export function q(x, unit = '') {
 
 export const note = (x) => (x && x.lo != null && x.note ? x.note : '');
 
-// a figure row from the server: a value, named values, text, a list, or a blank
+// a figure row from the server.
 export function row(r) {
   if (r.blank) return '—';
   if (r.text != null) return r.text;

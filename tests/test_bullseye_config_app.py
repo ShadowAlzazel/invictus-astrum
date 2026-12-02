@@ -93,8 +93,7 @@ def test_api_round_trip():
 
 
 def test_bullseyes_resolve_at_many_moments_as_at_one():
-    """resolve_many gives what resolve gives, moment by moment, to the bit: every kind of origin and
-    axes (a station ship's place is worked out either way, and must be the same)."""
+    """resolve_many gives what resolve gives, moment by moment, to the bit."""
     from astrum.app import create_app
     from astrum.bullseye import resolve_many
     world = create_app().state.world
@@ -127,14 +126,13 @@ def test_commanders_make_and_delete_their_own_bullseyes(tmp_path):
     r = mk(name="Picket Line", origin={"point_km": (earth + [0, 0, 500000]).tolist(), "t": t}, up="ecliptic", ref="toward:moon")
     assert r.status_code == 200
     b = r.json()["bullseye"]
-    assert b["id"] == "picket-line" and b["origin"]["body"] == "earth-moon"     # carried with the Earth–Moon pair: inside its Hill sphere
-    assert mk(name="Picket Line").json()["bullseye"]["id"] == "picket-line-2"   # a name can repeat; an id never
+    assert b["id"] == "picket-line" and b["origin"]["body"] == "earth-moon"
+    assert mk(name="Picket Line").json()["bullseye"]["id"] == "picket-line-2"
     listed = {x["id"]: x for x in next(p for p in c.get("/api/meta").json()["players"] if p["id"] == "arcvs")["bullseyes"]}
     assert listed["picket-line"]["made"] and not listed["burn"]["made"]
-    with c.websocket_connect("/ws") as ws:                                     # the map reads from it at once
+    with c.websocket_connect("/ws") as ws:
         ws.send_json({"system": "sol", "t": t, "player": "arcvs"})
         assert "picket-line" in ws.receive_json()["bullseyes"]
-    # an order off it keeps flying after it is deleted; it is no longer listed
     req = {"scenario": "sol-demo", "player": "arcvs", "unit": "kiki-1", "t": t + 600, "g": 0.3,
            "target": {"bullseye": "picket-line", "aer": [90, 0, 20000]}}
     assert c.post("/api/order", json=req).status_code == 200
@@ -144,14 +142,12 @@ def test_commanders_make_and_delete_their_own_bullseyes(tmp_path):
     assert kiki.goal is not None and kiki.goal["target"]["bullseye"] == "picket-line"
     listed = [x["id"] for x in next(p for p in c.get("/api/meta").json()["players"] if p["id"] == "arcvs")["bullseyes"]]
     assert "picket-line" not in listed and "picket-line-2" in listed
-    assert c.post("/api/order", json={**req, "unit": "kiki-2"}).status_code == 400     # no new orders off it
-    assert mk(name="Picket Line").json()["bullseye"]["id"] == "picket-line-3"  # a deleted one's id is not given again
-    # the star centre and players.toml's stay; a bad one is refused with why
+    assert c.post("/api/order", json={**req, "unit": "kiki-2"}).status_code == 400
+    assert mk(name="Picket Line").json()["bullseye"]["id"] == "picket-line-3"
     assert c.delete("/api/bullseyes/arcvs/system").status_code == 400
     assert c.delete("/api/bullseyes/arcvs/burn").status_code == 400
     bad = mk(name="Flat", up="system", ref=[0, 0, 1])
     assert bad.status_code == 400 and "parallel" in bad.json()["detail"]
-    # kept on disk, read back by the next server; the data's own files untouched
     from astrum.app import World
     again = World(cfg)
     assert set(again.made["arcvs"]) == {"picket-line-2", "picket-line-3"} and "bullseyes.toml" not in again.errors

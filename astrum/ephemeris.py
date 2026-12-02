@@ -1,9 +1,4 @@
-"""Where everything is at time t.
-
-Positions are composed down the tree: a body's position is its parent's plus its own orbit.
-The root sits at the origin of the system frame. Barycentres have no extent and pull nothing;
-their components carry the mass.
-"""
+"""Where everything is at time t."""
 from __future__ import annotations
 
 import math
@@ -18,8 +13,7 @@ J2000_JD = 2451545.0
 
 
 class JplDe:
-    """A JPL DE kernel read through skyfield. Optional: if skyfield, the file, or the date is
-    missing, the caller falls back to orbits."""
+    """A JPL DE kernel read through skyfield."""
 
     def __init__(self, spec: dict, to_icrs: np.ndarray):
         import os
@@ -43,7 +37,7 @@ class JplDe:
         return self.span[0] <= jd <= self.span[1]
 
     def states_many(self, ts: np.ndarray) -> dict[str, tuple[np.ndarray, np.ndarray]]:
-        """states() at many times in one call: {id: (positions (n, 3), velocities (n, 3))}."""
+        """states() at many times in one call."""
         T = self.ts.tdb_jd(J2000_JD + np.asarray(ts, dtype=float) / 86_400.0)
         out = {}
         for bid, tgt in self.targets.items():
@@ -75,7 +69,7 @@ class Ephemeris:
         if numerical and system.ephemeris and T is not None:
             try:
                 self.numerical = JplDe(system.ephemeris, T)
-            except Exception as e:          # optional by design: missing package or file
+            except Exception as e:
                 self.numerical_error = f"{system.ephemeris['file']}: {e}"
 
     def source(self, t: float) -> str:
@@ -87,12 +81,12 @@ class Ephemeris:
         """{id: (position m, velocity m/s)} in the system frame, origin at the root."""
         num = self.numerical.states(t) if self.numerical and self.numerical.covers(t) else {}
         out: dict[str, tuple[np.ndarray, np.ndarray]] = {}
-        for b in self.system:                        # parents come first
+        for b in self.system:
             if b.parent is None:
                 out[b.id] = (np.zeros(3), np.zeros(3))
                 continue
             pr, pv = out[b.parent]
-            if b.id in num:                          # validated: the parent then has a target too
+            if b.id in num:
                 (br, bv), (qr, qv) = num[b.id], num[b.parent]
                 r, v = br - qr, bv - qv
             else:
@@ -104,8 +98,7 @@ class Ephemeris:
         return {k: s[0] for k, s in self.states(t).items()}
 
     def states_many(self, ts: np.ndarray) -> tuple[list[str], np.ndarray, np.ndarray]:
-        """Every body at many times in one pass: (ids, positions (n, M, 3), velocities (n, M, 3)).
-        JPL where it covers the times (one call for all of them), orbits elsewhere."""
+        """Every body at many times in one pass."""
         ts = np.asarray(ts, dtype=float)
         ids = [b.id for b in self.system]
         P, V = np.zeros((len(ts), len(ids), 3)), np.zeros((len(ts), len(ids), 3))
@@ -116,12 +109,12 @@ class Ephemeris:
             if cov.any():
                 num = self.numerical.states_many(ts[cov])
         col = {bid: j for j, bid in enumerate(ids)}
-        for j, b in enumerate(self.system):          # parents come first
+        for j, b in enumerate(self.system):
             if b.parent is None:
                 continue
             q = col[b.parent]
             r, v = b.orbit.states(ts) if b.orbit is not None else (np.zeros((len(ts), 3)), np.zeros((len(ts), 3)))
-            if b.id in num:                          # validated: the parent then has a target too
+            if b.id in num:
                 (br, bv), (qr, qv) = num[b.id], num[b.parent]
                 r, v = r.copy(), v.copy()
                 r[cov], v[cov] = br - qr, bv - qv
@@ -147,10 +140,7 @@ TABLE_STEP_S = (10.0, 600.0)   # bounds on the table step
 
 
 def table_step(system: StellarSystem) -> float:
-    """The table step for a system: a 400th of the shortest time any body takes to turn a full
-    circle at its fastest (its periapsis rate), within 10 s – 10 min. Cubic Hermite over a 400th
-    of a turn is wrong by about θ⁴/384 of the radius, θ = 2π/400: a couple of metres at most in
-    the systems here (Mercury, in Sol), well under the 2 km a go-to counts as arrived."""
+    """The table step for a system."""
     rates = [b.orbit.n * (1 + b.orbit.e) ** 2 / (1 - b.orbit.e ** 2) ** 1.5
              for b in system if b.orbit is not None and b.orbit.n > 0]
     if not rates:
@@ -159,13 +149,7 @@ def table_step(system: StellarSystem) -> float:
 
 
 class Tabled:
-    """An ephemeris read through a table: body states worked out exactly at nodes a step apart
-    and between them by cubic Hermite interpolation of position and velocity. Nodes are made a
-    block at a time (BLOCK steps, every body, one vectorized pass of the ephemeris: JPL in one
-    call), and the span a game starts in is filled once, up front (prefill); after that the
-    simulation and the map read bodies at a few multiplications a time. Blocks outside that span
-    are made when first asked for; the least recently used go past MAX_BLOCKS. Everything else is
-    the ephemeris's own."""
+    """An ephemeris read through a table."""
 
     BLOCK = 256
     MAX_BLOCKS = 160
@@ -184,7 +168,6 @@ class Tabled:
         return getattr(self.eph, name)
 
     def _block(self, b: int) -> tuple[np.ndarray, np.ndarray]:
-        """Nodes b·BLOCK … (b+1)·BLOCK inclusive: positions and velocities, (BLOCK+1, M, 3)."""
         got = self._blocks.get(b)
         if got is not None:
             return got
@@ -198,16 +181,14 @@ class Tabled:
             return self._blocks[b]
 
     def prefill(self, t0: float, t1: float) -> int:
-        """Make every block from t0 to t1 now. Returns how many there are."""
+        """Make every block from t0 to t1 now."""
         b0, b1 = math.floor(t0 / self.h / self.BLOCK), math.floor(t1 / self.h / self.BLOCK)
         for b in range(b0, b1 + 1):
             self._block(b)
         return b1 - b0 + 1
 
     def nodes(self, t0: float, t1: float, cols: np.ndarray | None = None) -> tuple[float, np.ndarray, np.ndarray]:
-        """The nodes from just before t0 to just after t1, in one piece: (time of the first,
-        positions (n, M, 3), velocities (n, M, 3)), bodies in self.ids order, or only the bodies
-        at cols (each block's own pick kept, for the next time it is asked)."""
+        """The nodes from just before t0 to just after t1, in one piece."""
         k0, k1 = math.floor(t0 / self.h), math.ceil(t1 / self.h) + 1
         Ps, Vs = [], []
         for b in range(k0 // self.BLOCK, k1 // self.BLOCK + 1):
@@ -251,11 +232,10 @@ class Tabled:
         return dict(zip(self.ids, P))
 
     def positions_many(self, ts, cols: np.ndarray | None = None) -> np.ndarray:
-        """Every body at many moments at once: T × M × 3, bodies in self.ids order (or only those
-        at cols)."""
+        """Every body at many moments at once."""
         ts = np.asarray(ts, dtype=float)
         node_t0, NP, NV = self.nodes(float(ts.min()), float(ts.max()), cols)
-        x = ts / self.h                              # as _at reads one moment: the same bits whatever else is asked
+        x = ts / self.h
         k = np.floor(x)
         u = (x - k)[:, None, None]
         k = np.minimum(k.astype(np.int64) - round(node_t0 / self.h), len(NP) - 2)

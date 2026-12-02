@@ -1,8 +1,4 @@
 // Tactical symbology, drawn on a 2D canvas at fixed screen size.
-//
-// Units use APP-6-style frames: affiliation is told by SHAPE first (friend rectangle, hostile
-// diamond, unknown quatrefoil, neutral square) and by colour second. Everything that varies
-// (shapes, colours, echelon marks, status modifiers, body display sizes) comes from style.toml.
 const FONT_MONO = '"Share Tech Mono", ui-monospace, monospace';
 const FONT_DISPLAY = '"Chakra Petch", "Share Tech Mono", sans-serif';
 
@@ -38,7 +34,7 @@ function framePath(ctx, shape, x, y, h) {
   }
 }
 
-// half-width and half-height of a frame, for placing marks around it
+// half-width and half-height of a frame, for placing marks around it.
 export function frameExtent(shape, h) {
   if (shape === 'rect') return [h * 0.75, h / 2];
   if (shape === 'diamond') return [h * 0.68, h * 0.68];
@@ -46,13 +42,9 @@ export function frameExtent(shape, h) {
   return [h / 2, h / 2];
 }
 
-// A formation's role, as the blocks it is made of (style.toml [formation_block]), each an APP-6 mark
-// drawn inside its frame: oval (armour), cross (infantry, corner to corner), slash (reconnaissance,
-// lower left to upper right), bar (supply, across the bottom), stroke (motorized, down the middle),
-// chevron (anti-armour, an inverted V), dome (air defence, an arc on the bottom edge), bolt (signal,
-// a lightning bolt from upper left to lower right, its jog in the middle). A frame that is not a box takes them in the box
-// inside it.
-function stars(ctx, n, x, y, r, color) {         // n five-pointed stars in a row, centred on x, their middles at y
+// A formation's role, as the blocks it is made of (style.toml [formation_block]), each an APP-6
+// mark drawn inside its frame.
+function stars(ctx, n, x, y, r, color) {
   ctx.fillStyle = color;
   for (let k = 0; k < n; k++) {
     const cx = x + (k - (n - 1) / 2) * r * 2.3;
@@ -85,8 +77,7 @@ function roleMarks(ctx, marks, x, y, shape, ew, eh, color) {
   ctx.stroke();
 }
 
-// what a unit's faction is called under it: its prefix (AVC, AAG, JADF), else its frame's tag
-// (style.toml [affiliation]: HOSTILE, UNKNOWN, CIVIL)
+// what a unit's faction is called under it.
 export const HARM = [null, 'damaged', 'crab', 'destroyed'];   // a ship's harm as the server says it (0 whole to 3), as a style.toml status
 export const designation = (style, c) => c.faction?.prefix || (style.affiliation[c.affiliation] ?? style.affiliation.unknown).tag || '';
 
@@ -103,7 +94,7 @@ export function unitSymbol(ctx, style, c, x, y, { h = 16, hot = false, label = t
   const shape = statuses.find((s) => s.shape?.[c.affiliation])?.shape[c.affiliation] ?? aff.shape, hollow = statuses.some((s) => s.hollow);
   const col = hot ? style.palette.fuchsia : aff.color;
 
-  if (statuses.some((s) => s.ellipse)) {                       // uncertainty: where it may be now
+  if (statuses.some((s) => s.ellipse)) {
     ctx.setLineDash([2, 4]); ctx.strokeStyle = rgba(aff.color, 0.45 * alpha); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.ellipse(x, y, h * 1.9, h * 1.3, 0, 0, Math.PI * 2); ctx.stroke();
   }
@@ -116,11 +107,11 @@ export function unitSymbol(ctx, style, c, x, y, { h = 16, hot = false, label = t
   ctx.setLineDash([]);
 
   const [ew, eh] = frameExtent(shape, h);
-  if (hq) {                                                    // APP-6 headquarters staff: down from the left edge
+  if (hq) {
     ctx.strokeStyle = rgba(col, 0.95 * alpha); ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(x - ew, y); ctx.lineTo(x - ew, y + eh + h * 0.9); ctx.stroke();
   }
-  if (lead) {                                                  // a pennant from her top-right corner: a formation's leader (hollow), the fleet flagship (filled)
+  if (lead) {
     const mx = x + ew, my = y - eh, top = my - h * 0.8;
     ctx.strokeStyle = rgba(col, 0.95 * alpha); ctx.fillStyle = rgba(col, 0.95 * alpha); ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx, top); ctx.stroke();
@@ -131,27 +122,27 @@ export function unitSymbol(ctx, style, c, x, y, { h = 16, hot = false, label = t
     ctx.strokeStyle = rgba(ring, 0.9); ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.arc(x, y, Math.max(ew, eh) + 6, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
   }
-  const reach = (k) => Math.max(0, ...statuses.map((s) => (s[k] === true ? 1 : +s[k] || 0)));    // past the frame, by its share (style.toml)
+  const reach = (k) => Math.max(0, ...statuses.map((s) => (s[k] === true ? 1 : +s[k] || 0)));
   const cross = reach('cross'), slash = reach('slash');
-  if (cross) {                                                 // out: corner to corner, both ways
+  if (cross) {
     const cx = ew * cross, cy = eh * cross;
     ctx.beginPath(); ctx.moveTo(x - cx, y - cy); ctx.lineTo(x + cx, y + cy); ctx.moveTo(x + cx, y - cy); ctx.lineTo(x - cx, y + cy); ctx.stroke();
-  } else if (slash) {                                         // damaged: lower left to upper right
+  } else if (slash) {
     ctx.beginPath(); ctx.moveTo(x - ew * slash, y + eh * slash); ctx.lineTo(x + ew * slash, y - eh * slash); ctx.stroke();
   }
   const ech = style.echelon[c.echelon] ?? '';
   if (ech) text(ctx, ech, x, y - eh - 3, rgba(col, alpha), 10, FONT_MONO, 'center');
-  const vet = c.echelon === 'ship' && !c.track ? style.veterancy?.[c.veterancy] : null;   // her crew's stars (style.toml [veterancy])
+  const vet = c.echelon === 'ship' && !c.track ? style.veterancy?.[c.veterancy] : null;
   if (vet?.stars) stars(ctx, vet.stars, x, y - eh - 6, Math.max(2.5, h * 0.2), rgba(style.palette[vet.color ?? 'silver'] ?? '#c9cfd8', 0.95 * alpha));
   const role = c.echelon !== 'ship' && c.role ? style.formation_role?.[c.role] : null;
   if (hollow) { /* the frame alone */ }
   else if (role) roleMarks(ctx, role.marks, x, y, shape, ew, eh, rgba(col, 0.9 * alpha));
   else if (c.unit_type) text(ctx, c.unit_type.slice(0, 3), x, y + 3.5, rgba(col, 0.9 * alpha), 9, FONT_MONO, 'center');
-  else if (c.echelon !== 'ship') {                               // a formation: a small fill of its own
+  else if (c.echelon !== 'ship') {
     ctx.fillStyle = rgba(col, 0.8 * alpha); ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
   }
   if (!label) return;
-  const lx = x + ew * Math.max(1, cross, slash) + 6;          // (past a cross or a slash)
+  const lx = x + ew * Math.max(1, cross, slash) + 6;
   display(ctx, c.callsign, lx, y - 1, rgba(hot ? style.palette.fuchsia : style.palette.ink, 0.92 * alpha), labelPx);
   const tags = [...new Set([faction ? designation(style, c) : null, c.pry ? `Pry-${c.pry}` : null,
                             c.brevity ? c.brevity.toUpperCase() : null].filter(Boolean))].join('  ');
@@ -183,7 +174,7 @@ export function bodyDisplay(ctx, style, b, x, y, r, hot = false) {
   else {
     ctx.fillStyle = col;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(7,5,15,0.28)';                          // a flat terminator: one hard shadow
+    ctx.fillStyle = 'rgba(7,5,15,0.28)';
     ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, Math.PI / 2); ctx.ellipse(x, y, r * 0.35, r, 0, Math.PI / 2, -Math.PI / 2, true); ctx.fill();
   }
   if (b.kind === 'star') {
@@ -193,7 +184,7 @@ export function bodyDisplay(ctx, style, b, x, y, r, hot = false) {
       ctx.beginPath(); ctx.moveTo(x + Math.cos(t) * r * 1.2, y + Math.sin(t) * r * 1.2); ctx.lineTo(x + Math.cos(t) * r * 1.55, y + Math.sin(t) * r * 1.55); ctx.stroke();
     }
   }
-  if (b.display.rings) {                                          // the near half of the ring crosses in front
+  if (b.display.rings) {
     ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = Math.max(1, r * 0.12);
     ctx.beginPath(); ctx.ellipse(x, y, r * 1.9, r * 0.5, -0.35, 0, Math.PI); ctx.stroke();
   }
@@ -202,7 +193,7 @@ export function bodyDisplay(ctx, style, b, x, y, r, hot = false) {
   ctx.beginPath(); ctx.arc(x, y, r + 2.5, 0, Math.PI * 2); ctx.stroke();
 }
 
-// the small mark every body keeps when its display is off or folded
+// the small mark every body keeps when its display is off or folded.
 export function bodyMark(ctx, style, b, x, y, s, hot = false) {
   ctx.strokeStyle = hot ? style.palette.fuchsia : b.display.color;
   ctx.lineWidth = 1.3;

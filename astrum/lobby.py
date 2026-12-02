@@ -1,16 +1,4 @@
-"""Lobbies: who plays which level, as which side, and who holds its clock. The web process's
-alone: the simulation runs levels and answers requests, and never knows a lobby or a user.
-
-A signed-in user makes a lobby for a level and is its host; others join it and each chooses a side
-(any of the level's factions, or MASTER). The host starts, restarts and stops the level, chooses
-another while it is not running, and sets the lobby's rules (RULES): whether anyone may pause it
-and set its warp (else the host alone), whether a member may switch sides while it runs,
-whether a side may be played by more than one member, and whether ships engage at all (combat); and the picture's switches (astrum/switches.py:
-detection, relay, light delay...), which every member is shown by, whatever their map asks. A
-user is in one lobby at most, and a level in one lobby. The host leaving, the next member is host;
-the last one leaving, the lobby closes (and its level stops: the caller says so to the
-simulation). What the lobby grants a member is what every request of theirs is made as: its level,
-their side, that side's player (app.py binds each request to it)."""
+"""Lobbies: who plays which level, as which side, and who holds its clock."""
 from __future__ import annotations
 
 import itertools
@@ -55,7 +43,8 @@ class Lobby:
         self.members[user] = side
 
     def set_picture(self, values: dict) -> None:
-        """The host's switches: each one set (true/false, or a number), or None for the server's default."""
+        """The host's switches: each one set (true/false, or a number), or None for the server's
+        default."""
         bad = [k for k, v in values.items() if k not in SWITCHES or not (v is None or isinstance(v, (bool, int, float)))]
         if bad:
             raise LobbyError(f"no switch {bad[0]!r}: the switches are {list(SWITCHES)}")
@@ -89,8 +78,7 @@ class Lobbies:
         return next((lb for lb in self.all.values() if lb.level == level), None)
 
     def make(self, user: str, level: str) -> tuple[Lobby, Lobby | None]:
-        """A new lobby for the level, the user its host (out of any other first). Returns it, and
-        the lobby the user's leaving closed, if it did."""
+        """A new lobby for the level, the user its host (out of any other first)."""
         with self.lock:
             if self.holding(level):
                 raise LobbyError(f"{level!r} already has a lobby: join it")
@@ -100,7 +88,7 @@ class Lobbies:
             return lb, closed
 
     def join(self, user: str, lid: str) -> Lobby | None:
-        """Into another lobby (out of any other first); the lobby the leaving closed, if it did."""
+        """Into another lobby (out of any other first)."""
         with self.lock:
             lb = self.all.get(lid)
             if lb is None:

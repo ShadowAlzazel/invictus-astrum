@@ -1,8 +1,4 @@
-"""Our orbits against JPL DE421: the accuracy of the mean elements, measured.
-
-Standish's table quotes errors up to ~10' for Jupiter and Saturn over 1800–2050; inner planets
-are good to tens of arcseconds. The Moon from mean elements is good to ~2°.
-"""
+"""Our orbits against JPL DE421."""
 import math
 import os
 

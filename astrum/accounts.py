@@ -1,14 +1,4 @@
-"""Who may sign in, and who is signed in. The web process's alone: the simulation never knows a
-user, only the side and level a request is made for (astrum/lobby.py says which).
-
-The users are a document (data/users.toml): a name, its password's hash, and a role ("admin" may
-edit the shared data from the map; none, look). A guest has no account: a session of its own, under
-a name made for it, that may look and give nothing (config.toml [preview]). A
-session is a random token in a cookie, kept in the web process's memory: the server started
-again, everyone signs in again. Basic on purpose, for a local network:
-
-    python -m astrum.accounts NAME PASSWORD      # a [[user]] entry for data/users.toml
-"""
+"""Who may sign in, and who is signed in."""
 from __future__ import annotations
 
 import hashlib
@@ -40,7 +30,7 @@ def matches(password: str, stored: str) -> bool:
 
 
 def load_users(path: str | Path) -> dict[str, str]:
-    """name -> its password's hash. Names are matched without case; shown as written."""
+    """name -> its password's hash."""
     path = Path(path)
     if not path.exists():
         return {}

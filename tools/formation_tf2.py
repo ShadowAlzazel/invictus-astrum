@@ -2,20 +2,6 @@
 data/scenarios/sol-demo.toml (where they start) (between its markers).
 
     python tools/formation_tf2.py
-
-A test of formation at scale, laid out in the Wedge Bullseye's frame: x is ahead (000), y is
-to port (270), z is Eve. Composition from THE CLASSIS at the low end of each range:
-
-    3 line flotillas, in a wedge ~500,000 km across: each a battle squadron (4 PAPILION),
-      a line squadron (3 PHALAENA) and two picket squadrons (2 PHALAENA each): one screening
-      ahead of the flotilla, one on its outer flank
-    the escort squadron (2 AESHNA) in the gap between the lead and port flotillas
-    the vanguard squadron (3 PAPILION) in the gap between the lead and starboard flotillas
-    two task-force line/picket squadrons (3 PHALAENA each) on long-range picket, to 2,000,000 km
-
-Task Force 2 itself sits on its flagship, the lead battle squadron's first hull.
-Ship callsigns are placeholders (flotilla, squadron, number) until the ships are named.
-Edit the numbers here and run it again; it rewrites only its own block.
 """
 from __future__ import annotations
 
@@ -41,8 +27,8 @@ def aer(x, y, z):
 
 
 def line(centre, n, across=True, gap=SHIP_GAP):
-    """n hulls in a line abreast (across) or in file, centred on a point, staggered in elevation
-    so no hull masks another's spine."""
+    """n hulls in a line abreast (across) or in file, centred on a point, staggered in elevation so
+    no hull masks another's spine."""
     cx, cy, cz = centre
     out = []
     for i in range(n):

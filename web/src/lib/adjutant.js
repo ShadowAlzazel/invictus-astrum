@@ -1,8 +1,5 @@
 // The tactical adjutant: reads the side's picture as the map was sent it, and says what changed in
-// it, by templates the commander can rewrite (Settings, Adjutant). She lives in a worker of her own
-// (adjutant.worker.js), fed every picture's text as it arrives: nothing she does touches the server,
-// and she knows only what the map was told. Her heading estimates are hers alone: positions as seen,
-// differenced off the active bullseye, so a ship parked at Earth holds rather than tracks east.
+// it, by templates the commander can rewrite (Settings, Adjutant).
 
 export const CALLS = {
   'on-picture': { label: 'The picture on taking over', text: '[role], [name]. Picture: [tracks].' },
@@ -19,9 +16,9 @@ export const DEFAULTS = {
   low_fuel_pct: 10, group_km: 100000, hold_s: 2,
   calls: Object.fromEntries(Object.entries(CALLS).map(([k, c]) => [k, { on: true, text: c.text }])),
 };
-export function config(saved) {             // what was kept, over the defaults
+export function config(saved) {
   const s = { ...(saved ?? {}) };
-  if (s.estimates === false && s.estimate_alpha == null) s.estimate_alpha = 0;   // (kept before the opacity: off)
+  if (s.estimates === false && s.estimate_alpha == null) s.estimate_alpha = 0;
   delete s.estimates;
   return { ...DEFAULTS, ...s, calls: Object.fromEntries(Object.keys(CALLS).map((k) => [k, { ...DEFAULTS.calls[k], ...(s.calls?.[k] ?? {}) }])) };
 }
@@ -32,7 +29,7 @@ const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'ei
               'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 export const digits = (deg) => String(Math.round(((deg % 360) + 360) % 360) % 360).padStart(3, '0').split('').map((d) => DIGIT[d]).join('-');
-export function words(n) {                  // 0–999, as said: three-hundred, forty-two, one-hundred-twenty
+export function words(n) {
   n = Math.round(n);
   if (n < 20) return ONES[n];
   if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : '');
@@ -57,7 +54,7 @@ function aer(b, d) {
 }
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
-export function fill(text, v) {             // a template with its tokens, empty sentences dropped
+export function fill(text, v) {
   const out = text.replace(/\[([a-z-]+)\]/g, (m, k) => (k in v ? v[k] ?? '' : m));
   return out.split(/(?<=[.!?])\s+/).map((s) => s.replace(/\s+/g, ' ').replace(/\s+([.,:;!?])/g, '$1').replace(/,(\s*[.,:;!?])/g, '$1').trim())
     .filter((s) => /[A-Za-z0-9]/.test(s)).map((s) => s[0].toUpperCase() + s.slice(1)).join(' ');
@@ -82,7 +79,7 @@ export class Officer {
   }
   bullseye(b) { this.bull = b; this.hist.clear(); }
 
-  // a picture as the map was sent it (ships merged one level deep, tracks when they change)
+  // a picture as the map was sent it (ships merged one level deep, tracks when they change).
   feed(s, wall = Date.now() / 1000) {
     if (s.full) this.ships = {};
     for (const [id, d] of Object.entries(s.ships ?? {})) {
@@ -92,7 +89,7 @@ export class Officer {
     }
     if (s.tracks) this.tracks = s.tracks; else if (s.full) this.tracks = {};
     this.pos = s.contacts ?? {}; this.bulls = s.bullseyes ?? {};
-    if (this.t != null && s.t < this.t - 1) this.hist.clear();      // the clock went back
+    if (this.t != null && s.t < this.t - 1) this.hist.clear();
     this.t = s.t;
     const b = this.bulls[this.bull.id];
     if (b) for (const id of Object.keys(this.tracks)) {
@@ -119,7 +116,7 @@ export class Officer {
     return out;
   }
 
-  where(p) {                                    // bullseye, azimuth, range, eve, elevation
+  where(p) {
     const b = this.bulls[this.bull.id];
     if (!b || !p) return {};
     const { az, el, r } = aer(b, sub(p, b.origin));
@@ -146,7 +143,7 @@ export class Officer {
   calls(wall = this.wall ?? Date.now() / 1000) {
     const out = [], cfg = this.cfg;
     const live = (d) => !d.old && !(d.status ?? []).some((x) => x === 'track-lost' || x === 'old-track');
-    if (!this.started) {                         // taking over: what is there already, in one line
+    if (!this.started) {
       if (this.t == null) return out;
       this.started = true;
       let n = 0;
@@ -155,7 +152,6 @@ export class Officer {
       if (n) out.push(this.say('on-picture', { count: words(Math.min(n, 999)), tracks: n === 1 ? 'one track' : `${words(Math.min(n, 999))} tracks` }));
       return out.filter(Boolean);
     }
-    // tracks: new (said once she has their heading, or after hold_s), identified, lost
     const fresh = [];
     for (const [id, d] of Object.entries(this.tracks)) {
       const k = this.known.get(id);
@@ -167,13 +163,12 @@ export class Officer {
       if (k.lost && live(d)) k.lost = false;
       k.stage = d.stage;
     }
-    for (const [id, k] of this.known) {           // gone from the picture altogether
+    for (const [id, k] of this.known) {
       if (!(id in this.tracks)) {
         if (k.said && !k.lost) out.push(this.say('on-unit-lost', { track: k.callsign ?? 'a track', ...this.where(k.last) }));
         this.known.delete(id);
       } else { k.callsign = this.tracks[id].callsign ?? this.tracks[id].name; k.last = this.pos[id] ?? k.last; }
     }
-    // new tracks close together are one group
     const groups = [];
     for (const id of fresh) {
       const p = this.pos[id], g = p && groups.find((g) => Math.hypot(...sub(g.p, p)) <= cfg.group_km);
@@ -190,7 +185,6 @@ export class Officer {
         track: n === 1 ? ds[0].callsign ?? ds[0].name : '', class: n === 1 ? ds[0].class_name || '' : '',
         declare: decl.size === 1 ? [...decl][0] : 'bogey', ...this.where(g.p), ...this.direction(v) }));
     }
-    // fuel: a formation whose every ship is newly low is called once; else each ship
     const lowNow = Object.entries(this.ships).filter(([id, s]) => s.propellant_share != null && s.propellant_share <= cfg.low_fuel_pct / 100).map(([id]) => id);
     for (const id of [...this.low]) if (!((this.ships[id]?.propellant_share ?? 0) <= cfg.low_fuel_pct / 100 + 0.05)) this.low.delete(id);
     const newly = new Set(lowNow.filter((id) => !this.low.has(id)));
@@ -199,7 +193,7 @@ export class Officer {
     const said = new Set();
     for (const id of newly) {
       if (said.has(id)) continue;
-      let unit = id;                                  // the highest formation over her whose ships are all newly low
+      let unit = id;
       for (const f of this.above(id)) { const ss = under(f); if (ss.length > 1 && ss.every((s) => newly.has(s) && !said.has(s))) unit = f; }
       const ships = unit === id ? [id] : under(unit);
       ships.forEach((s) => said.add(s));
@@ -208,7 +202,7 @@ export class Officer {
     for (const id of newly) this.low.add(id);
     return out.filter(Boolean);
   }
-  above(id) {                                       // her formations, nearest first
+  above(id) {
     const out = [];
     for (let u = this.units.get(id)?.parent; u && !out.includes(u); u = this.units.get(u)?.parent) out.push(u);
     return out;

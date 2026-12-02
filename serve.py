@@ -1,9 +1,4 @@
-"""Start the map server: python serve.py, then open the address it prints. The web process logs who
-connects, signs in, acts in a lobby and gives an order, to the console and to [server] log.
-
-python serve.py --dev [LEVEL] [--side SIDE]: for working on it, on this machine alone, no sign-in:
-every browser is config.toml [dev] user, in a lobby of its level (or LEVEL: a level's id, a
-scenario's or a system's) already started, and goes straight onto the map; pictures as [dev] says."""
+"""Start the map server: python serve.py, then open the address it prints."""
 import argparse
 import logging
 

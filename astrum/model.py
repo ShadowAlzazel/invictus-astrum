@@ -1,13 +1,4 @@
-"""The stellar system: the root of every level.
-
-A `StellarSystem` is an immutable tree of `Body` nodes. The root is the system origin: the
-main star, or the barycentre of the main pair. Every other body orbits its parent. A binary is
-a `barycenter` node whose two components carry barycentric orbits, split exactly from one
-relative orbit, so the pair always balances about the node.
-
-Systems are only ever made by `builder.SystemBuilder`, which converts authored units to SI,
-derives what can be derived, and refuses to build anything invalid. Nothing here mutates.
-"""
+"""The stellar system: the root of every level."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -84,9 +75,7 @@ class Finding:
 
 @dataclass(frozen=True)
 class SystemFrame:
-    """How the system's axes sit in space. `to_icrs` is None for an untied system (one whose
-    orientation on the sky is unknown): its geometry is still exact, but galactic or ICRS
-    references cannot be used there."""
+    """How the system's axes sit in space."""
     kind: str
     description: str
     to_icrs: np.ndarray | None
@@ -129,6 +118,5 @@ class StellarSystem:
         return [b for b in self.bodies.values() if b.kind == "star"]
 
     def massive(self) -> list[Body]:
-        """Bodies that pull: everything with mass except barycentres (their mass is their
-        components')."""
+        """Bodies that pull: everything with mass except barycentres (their mass is their components')."""
         return [b for b in self.bodies.values() if b.gm > 0 and not b.is_point]

@@ -1,6 +1,5 @@
 <script>
-  // One quantity with a choice of units. The document keeps whichever unit key is chosen
-  // (mass_msun, radius_km, a_au...); switching unit converts the number, so nothing is lost.
+  // One quantity with a choice of units.
   export let obj;                 // the object holding the key, edited in place
   export let units;               // { key: { label, si } } from the server's schema
   export let label = '';

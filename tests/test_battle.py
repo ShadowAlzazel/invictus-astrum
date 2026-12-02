@@ -15,7 +15,7 @@ RAIDERS = [f"raider-{k}" for k in range(1, 11)]
 def _send(c, world, tick=None):
     sc = world.scenarios["sol-demo"]
     fleet = world.fleet(sc)
-    if tick is not None:                                  # the battle tick, as a host sets it (else engaged_s)
+    if tick is not None:
         c.app.state.sim.host.ai.tick[sc.id] = tick
     t = fleet.t0 + 600
     c.post("/api/profiles", json={"player": "arcvs", "name": "Hunters", "map": "root", "targets": ["hostile", "unknown"], "range": {}})
@@ -32,12 +32,7 @@ def _down(fleet, ids):
 
 @pytest.mark.parametrize("tick", [10.0, None, 60.0])
 def test_a_flotilla_sent_at_the_venus_raiders_fights_them(tmp_path, tick):
-    """Attack-moved at Venus, aggressive, she meets them after some 66 h and both sides fight: her
-    spinal batteries from their farthest reach in, both sides' optics within their dazzle range.
-    What lands takes her systems out one by one; a ship with her drive and every battery out, or at
-    her hit points, is out of the fight, a wreck: every system of hers out, her drive dead, firing
-    and sweeping no more. Her target out, she goes on to the next in sight at once. On a battle tick
-    of a minute (the host's) a spinal order fires the tick's cycles at once."""
+    """Attack-moved at Venus, aggressive, she meets them after some 66 h and both sides fight."""
     c, world = _app(tmp_path)
     fleet, t, ours = _send(c, world, tick)
     assert len(ours) == 11
@@ -45,28 +40,25 @@ def test_a_flotilla_sent_at_the_venus_raiders_fights_them(tmp_path, tick):
     log, C, S = fleet.combat.log, fleet.c, fleet.combat.systems
     sides = {("tf2" if C.ids[e.ship].startswith("tf2") else "raider", e.weapon) for e in log if e.what == "fired"}
     assert {("tf2", "spinal"), ("tf2", "optical"), ("raider", "optical")} <= sides
-    assert _down(fleet, RAIDERS)                                                # (who wins is the balance's: a close fight, by the tick)
+    assert _down(fleet, RAIDERS)
     assert any(o.row in {C.row[s] for s in ours} for st in S.lists for o in S.lists[st]) or _down(fleet, RAIDERS) == set(RAIDERS)
-                                                                                # they took some of ours out, or she finished them first
     k_now = fleet.sweeper.flown_minute()
     for s in _down(fleet, RAIDERS) | _down(fleet, ours):
         j = C.row[s]
         gone = next(e.t for e in log if e.harm and (e.harm["destroyed"] or e.harm["disabled"]) and j in e.targets)
         assert C.fmax[j] == 0 and all(st["operational"] == 0 for st in S.state(j).values())
-        assert not any(e.ship == j and e.t > gone for e in log)                # a wreck fires no more ...
-        assert not np.isin(fleet.sensors.view(k_now).row, [j]).any()           # ... nor sweeps
+        assert not any(e.ship == j and e.t > gone for e in log)
+        assert not np.isin(fleet.sensors.view(k_now).row, [j]).any()
     spinal = [e for e in log if e.weapon == "spinal" and e.what == "fired"]
-    assert max(e.result["range_km"] for e in spinal) > 20000                    # (from far out)
+    assert max(e.result["range_km"] for e in spinal) > 20000
     fr = json.loads(c.app.state.sim.host.frame({"system": "sol", "t": t + 84 * 3600, "view": "master", "scenario": "sol-demo"}, conn=1))
-    assert all(fr["ships"][s].get("harm", 0) >= 2 for s in _down(fleet, RAIDERS))            # the map's crab (or destroyed): a wreck, as the side sees her
-    tick = tick or world.minerva.engaged_s                                      # (6 PAPILION cycles a minute)
+    assert all(fr["ships"][s].get("harm", 0) >= 2 for s in _down(fleet, RAIDERS))
+    tick = tick or world.minerva.engaged_s
     assert max(e.salvos for e in spinal) == tick / 10 and {e.t % tick for e in log} == {(t - 600) % tick}
 
 
 def test_with_combat_off_no_ship_engages(tmp_path):
-    """Combat off (the lobby's rule, its level's clock): the flotilla flies the attack-move to Venus
-    and the raiders hold their guard, and no ship of either side enters an engagement or fires;
-    on again, they fight."""
+    """Combat off (the lobby's rule, its level's clock)."""
     c, world = _app(tmp_path)
     ai = c.app.state.sim.host.ai
     ai.combat["sol-demo"] = False
@@ -80,9 +72,7 @@ def test_with_combat_off_no_ship_engages(tmp_path):
 
 
 def test_destroy_orders_finish_what_the_fight_left(tmp_path):
-    """The fight over, every raider out of it (silenced, disabled), not all destroyed; an attack-move
-    on destroy orders (K: Destroy orders, data/minerva.toml attack_destroy) takes the wrecks and the
-    silenced her side passed over as targets too, and keeps on each till she is destroyed."""
+    """The fight over, every raider out of it (silenced, disabled), not all destroyed."""
     c, world = _app(tmp_path)
     fleet, t, ours = _send(c, world)
     fleet.reach(t + 84 * 3600)
@@ -101,16 +91,14 @@ def test_destroy_orders_finish_what_the_fight_left(tmp_path):
 
 
 def test_a_battle_flown_again_is_the_same_battle(tmp_path):
-    """From a checkpoint in the middle of it, the fleet flies it again: the CAPTAINs' orders are
-    the book's, every salvo and every system it lands on its own seeded draw, so the same shots
-    land, the same systems go out and the same ships fall."""
+    """From a checkpoint in the middle of it, the fleet flies it again."""
     c, world = _app(tmp_path)
     fleet, t, ours = _send(c, world)
     fleet.reach(t + 84 * 3600)
     was = [(e.t, e.ship, e.weapon, e.what, (e.result or {}).get("hits")) for e in fleet.combat.log]
     down = _down(fleet, RAIDERS + ours)
     systems = [(o.t, o.row, o.kind, o.state) for o in fleet.combat.systems.log]
-    mid = max(cp[0] for cp in fleet._checkpoints if cp[0] <= was[len(was) // 2][0])     # (a checkpoint: no piece cut there)
+    mid = max(cp[0] for cp in fleet._checkpoints if cp[0] <= was[len(was) // 2][0])
     fleet.advance(mid)
     fleet.reach(t + 84 * 3600)
     assert [(e.t, e.ship, e.weapon, e.what, (e.result or {}).get("hits")) for e in fleet.combat.log] == was
@@ -119,11 +107,7 @@ def test_a_battle_flown_again_is_the_same_battle(tmp_path):
 
 
 def test_an_attack_move_keeps_station_unless_told_to_pass(tmp_path):
-    """Without the pass, an attack-move is still a go-to: aggressive, Standing orders, and she
-    brakes to keep station. Aggressive itself is not a fly-by. The pass is a ballistic burn on
-    Ballistic orders, marked so; given on her way, the go-to she was on goes (the map's burn is her
-    order). The profile is read off her move (data/minerva.toml attack_keep, attack_pass), not
-    written into the book: a plain move after, and she is on her own again."""
+    """Without the pass, an attack-move is still a go-to."""
     from astrum.orders import STANCE
     from astrum.shipai.view import View
 
@@ -151,25 +135,21 @@ def test_an_attack_move_keeps_station_unless_told_to_pass(tmp_path):
     fleet.reach(t + 61)
     assert flies(t + 61).id == world.minerva.attack_keep == "root"
     again = c.post("/api/order", json={**body, "t": t + 90, "mode": "attack", "ballistic": True}).json()
-    fleet.reach(t + 91)                                             # a pass on her way: the go-to goes, the burn is hers
+    fleet.reach(t + 91)
     assert again["ballistic"]["attack"] and not fleet.c.goal[i] and flies(t + 91).id == "ballistic"
     c.post("/api/order", json={**body, "t": t + 120, "target": {"body": "earth"}})
     fleet.reach(t + 121)
-    assert flies(t + 121) is None                                   # her own (none written for her here)
-    assert not any(int(B.kind[e]) == STANCE and int(B.ship[e]) == i for e in range(B.n))    # nothing written
+    assert flies(t + 121) is None
+    assert not any(int(B.kind[e]) == STANCE and int(B.ship[e]) == i for e in range(B.n))
 
 
 def _spine(fleet, sid) -> bool:
-    """A UREB spine: a stack battery that can fire a salvo. Not every ship has one."""
     i = fleet.c.row[sid]
     return any(w.mount == "stack" and w.stack is not None for w in fleet.combat.weapons[i])
 
 
 def test_the_task_force_burns_high_g_ballistic_at_the_venus_raiders(tmp_path):
-    """The whole of Task Force 2 attack-moves to Venus on a pass: one high-g burn, the slowest
-    ship's most, half the way, then on through, to intercept the raiders. She does not brake to
-    keep station at Venus. A tender and a cutter have no UREB spine: they take the same order and
-    burn at what they can hold, and a spine is only ever fired by a ship that has one."""
+    """The whole of Task Force 2 attack-moves to Venus on a pass."""
     from astrum.entity import G0
 
     c, world = _app(tmp_path)
@@ -181,9 +161,9 @@ def test_the_task_force_burns_high_g_ballistic_at_the_venus_raiders(tmp_path):
     assert tf and all(not _spine(fleet, s) for s in bare) and any(_spine(fleet, s) for s in tf)
     ordered = tf + bare
     high = min(fleet.c.max_accel(fleet.c.row[s]) / G0 for s in tf)
-    assert high > 0.4                                          # full burn, not the cruise-floor go-to
+    assert high > 0.4
     c.app.state.sim.host.ai.tick[sc.id] = 60.0
-    t = fleet.t0 + 3600                                 # after the scenario's own burn of Picket A 1 (at 1800 s, for 1200 s)
+    t = fleet.t0 + 3600
     c.post("/api/profiles", json={"player": "arcvs", "name": "Hunters", "map": "root", "targets": ["hostile", "unknown"], "range": {}})
     o = {"scenario": "sol-demo", "player": "arcvs", "unit": "tf-2+luna-tenders-1+luna-patrol-1", "t": t}
     assert c.post("/api/order", json={**o, "profile": "hunters", "stance": "aggressive"}).status_code == 200
@@ -194,7 +174,7 @@ def test_the_task_force_burns_high_g_ballistic_at_the_venus_raiders(tmp_path):
     venus = fleet._bodies(fleet.t)["venus"]
     for s in ordered:
         i = fleet.c.row[s]
-        assert not fleet.c.goal[i]                             # a pass, not a go-to that keeps station
+        assert not fleet.c.goal[i]
         burn = fleet.c.burn_dict(i)
         assert burn and burn.get("attack") and burn["g"] == pytest.approx(high)
         most = fleet.c.max_accel(i) / G0
@@ -228,33 +208,29 @@ def test_the_task_force_burns_high_g_ballistic_at_the_venus_raiders(tmp_path):
 
 
 def test_an_order_mid_battle_sets_back_whom_she_fights(tmp_path):
-    """A map order to one of ours mid-battle, behind the front edge: the AI's later orders go for
-    her and for whoever she fights (fired at by her or at her from then on), on both sides, and it
-    decides for them again at its next moment, the front edge (kept near the clock while ships are
-    engaged: simhost.front_of)."""
+    """A map order to one of ours mid-battle, behind the front edge."""
     from test_combat import _ai
     c, world = _app(tmp_path)
     fleet, t, ours = _send(c, world, 60.0)
     C, log = fleet.c, fleet.combat.log
-    while not any(e.what == "fired" and C.ids[e.ship] in RAIDERS for e in log):          # (both sides firing)
+    while not any(e.what == "fired" and C.ids[e.ship] in RAIDERS for e in log):
         fleet.reach(fleet.t + 3600)
     mid = next(e for e in log if e.what == "fired" and C.ids[e.ship] in RAIDERS).t + 60
     fleet.reach(mid + 120)
     after = lambda: {x[1] for x in _ai(fleet) if x[0] > mid + 1e-6}
-    out = {k for e in log if e.harm and (e.harm["destroyed"] or e.harm["disabled"]) and e.t <= mid for k in e.targets}   # (out by then)
+    out = {k for e in log if e.harm and (e.harm["destroyed"] or e.harm["disabled"]) and e.t <= mid for k in e.targets}
     fighting = lambda s: {C.ids[j] for j in fleet.combat.partners(mid, {C.row[s]}) if j not in out} & after() & set(RAIDERS)
-    sid = next(s for s in ours if fighting(s))                         # one of ours, and a foe the AI still orders
+    sid = next(s for s in ours if fighting(s))
     foes = fighting(sid)
     assert c.post("/api/order", json={"scenario": "sol-demo", "player": "arcvs", "unit": sid, "t": mid, "g": 0}).status_code == 200
     assert not ({sid} | foes) & after()
     front = fleet.t
     fleet.reach(front + 600)
-    assert foes & {x[1] for x in _ai(fleet) if x[0] >= front - 1e-6}      # decided again, at its next moment
+    assert foes & {x[1] for x in _ai(fleet) if x[0] >= front - 1e-6}
 
 
 def test_only_the_engaged_are_ticked_finely(tmp_path, monkeypatch):
-    """Mid-battle, the engaged ships (and whom they engage) are flown a battle tick at a time; the
-    rest of the fleet, TF-3 burning off Mars, keeps its ten-minute blocks."""
+    """Mid-battle, the engaged ships (and whom they engage) are flown a battle tick at a time."""
     from astrum import sim
     c, world = _app(tmp_path)
     fleet, t, ours = _send(c, world)

@@ -1,5 +1,4 @@
-"""Fleets (astrum/fleets.py): what each unit is, kept apart from scenarios; placed by a scenario's
-contacts, the rest undeployed; edited by an admin; played by a level as they stood when it started."""
+"""Fleets (astrum/fleets.py)."""
 import shutil
 
 import pytest
@@ -25,7 +24,7 @@ def test_an_edit_changes_only_its_lines():
     assert 'callsign = "Wraith"\nhull_number = "JC-2"' in out and 'id = "jove-3"' in out
     changed = [(a, b) for a, b in zip(text.splitlines(), out.splitlines()) if a != b]
     assert len(out.splitlines()) == len(text.splitlines()) + 1 and len(changed) >= 1
-    assert out.split("[[unit]]")[0] == text.split("[[unit]]")[0]                   # the header and its comments
+    assert out.split("[[unit]]")[0] == text.split("[[unit]]")[0]
     with pytest.raises(ValueError, match="no unit"):
         edit(text, {"nobody": {"callsign": "X"}})
     with pytest.raises(ValueError, match="can be changed"):
@@ -51,7 +50,7 @@ def test_only_an_admin_edits_and_a_bad_edit_is_undone(data):
         r = c.put("/api/fleets/jupiter-home", json={"units": {"jove-2": {"callsign": "Wraith"}}}, headers=fab)
         assert r.status_code == 200 and next(u for u in r.json()["units"] if u["id"] == "jove-2")["callsign"] == "Wraith"
         assert 'callsign = "Wraith"' in (tmp / "fleets" / "jupiter-home.toml").read_text()
-        assert app.state.world.scenarios["sol-demo"].contacts["jove-2"].callsign == "Wraith"   # the next start has it
+        assert app.state.world.scenarios["sol-demo"].contacts["jove-2"].callsign == "Wraith"
         before = (tmp / "fleets" / "jupiter-home.toml").read_text()
         assert c.put("/api/fleets/jupiter-home", json={"units": {"jove-2": {"class": "nope"}}}, headers=fab).status_code == 400
         assert c.put("/api/fleets/jupiter-home", json={"units": {"jove-99": {"callsign": "X"}}}, headers=fab).status_code == 400
@@ -60,9 +59,8 @@ def test_only_an_admin_edits_and_a_bad_edit_is_undone(data):
 
 
 def test_an_admin_sets_veterancy_who_leads_and_the_flagship(data):
-    """Veterancy on any unit (handed down to those under it; cleared, handed down from above
-    again), the ship that leads a formation, and the top formation's: the fleet flagship. A flag
-    that is not a ship under its formation, or a tier that is not one, is refused and undone."""
+    """Veterancy on any unit (handed down to those under it; cleared, handed down from above again),
+    the ship that leads a formation, and the top formation's."""
     from fastapi.testclient import TestClient
     from astrum.app import create_app
     from astrum.relay import chain
@@ -90,8 +88,7 @@ def test_an_admin_sets_veterancy_who_leads_and_the_flagship(data):
 
 
 def test_a_level_plays_the_copy_it_started_with(data):
-    """Started, a level keeps its scenarios and the fleets flown from them through a reload; a
-    fleet edited meanwhile is what the next start (or a restart) plays."""
+    """Started, a level keeps its scenarios and the fleets flown from them through a reload."""
     from astrum.app import World
     from astrum.fleets import edit
     cfg, tmp = data
@@ -110,9 +107,7 @@ def test_a_level_plays_the_copy_it_started_with(data):
 
 
 def test_a_scenario_places_what_it_names_and_the_rest_is_undeployed(tmp_path):
-    """Two of the Home Force's ships placed: they and the formations above them come; the rest
-    of the fleet is undeployed; a unit the fleet has not is a finding; a fleet's unit never says
-    where she starts."""
+    """Two of the Home Force's ships placed."""
     from astrum.fleets import load_fleet, load_fleets
     from astrum.loader import load_scenario
     fleets, _ = load_fleets(ROOT / "data" / "fleets")
@@ -171,4 +166,4 @@ def test_trappist_places_task_force_3_on_orbits_and_its_next_ship_leads():
     assert f.c.ids[R.flagship] == "tf3-lf4-bs-1" and sc.contacts["tf3-lf4-bs-1"].callsign == "Shima Rin"
     i = f.c.row["luna-strike-1"]
     assert np.linalg.norm(f.c.r[i] - f._bodies(f.t)["trappist-1"]) == pytest.approx(0.5 * 1.495978707e11, rel=1e-3)
-    assert f.c.dvs[i] == 0 and f.c.dvs[f.c.row["tf3-lf4-bs-1"]] == 0           # started on their orbits: nothing paid
+    assert f.c.dvs[i] == 0 and f.c.dvs[f.c.row["tf3-lf4-bs-1"]] == 0

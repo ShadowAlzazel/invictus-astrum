@@ -1,19 +1,4 @@
-"""What each ship sees: her sensors, as cones spread over her sphere, each sweeping on its own.
-
-Every ship carries the standard suite (rules.toml [detection] standard: a sphere of cones), and her
-strips, domes and sensor batteries besides: the optics are sensors too (assemblies.toml: a strip or
-dome names the sensor it acts as; parts.toml [sensor.*] gives its cone, reach and sweep). Each
-cone is a row here: its ship, its axis in her hull's frame (forward is where her hull points, port
-across her, up is the system's as near as it can be; a battery's facing points it), the cos of its half-angle, the faintest flux it sees, how often its sweep comes
-round, and where in that its own sweep falls.
-
-A sweep is every sensor of a side whose sweep comes round at a whole minute, against every other
-ship: inside the cone, and bright enough toward it (astrum/signature.py). The fleet's Sweeper makes
-them for every side, every minute, as the fleet is flown: off the timeline's samples alone, many
-minutes in one compiled call (kernels.sweep), the sides' ships culled by their formations' spheres
-first; and keeps what each side has made of every ship (its summaries). What a side is shown of
-them is astrum/picture.py.
-"""
+"""What each ship sees: her sensors, as cones spread over her sphere, each sweeping on its own."""
 from __future__ import annotations
 
 import bisect
@@ -58,7 +43,7 @@ def spread(n: int, turn: float = 0.0) -> np.ndarray:
 
 
 def axes(count: int, faces: list | None, turn: float = 0.0) -> np.ndarray:
-    """A mount's cone axes in her hull's frame: as its battery faces (ships.facing), else spread."""
+    """A mount's cone axes in her hull's frame."""
     return np.array([faces[k % len(faces)] for k in range(count)], dtype=float).reshape(-1, 3) if faces else spread(count, turn)
 
 
@@ -66,9 +51,7 @@ SENSOR_KEYS = ("cone_deg", "reach_km", "ref_mw", "revisit_s")
 
 
 def mounts(registry, sc) -> list[tuple[str | None, int, str, list | None]]:
-    """A class's sensors, as (sensor, how many cones, what it is mounted as, where they face): the
-    standard suite and active scan, and a cone for each of her domes and strips (two to a pair) and
-    sensor batteries; a battery's facing (ships.facing) points its cones, else they are spread."""
+    """A class's sensors, as (sensor, how many cones, what it is mounted as, where they face)."""
     rules = getattr(getattr(registry, "rules", None), "detection", None) or {}
     arm = getattr(registry, "armoury", None)
     asm = arm.assemblies if arm else {}
@@ -87,14 +70,11 @@ def mounts(registry, sc) -> list[tuple[str | None, int, str, list | None]]:
 
 
 def _count(x) -> int:
-    """A stated count; not stated ("—", or none): 0."""
     return int(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else 0
 
 
 def suite(registry, sc) -> list[dict]:
-    """A class's simulated sensors for the map, one entry per kind: its name, how far it sees a ship
-    giving off ref_mw (reach scales as the square root of what she gives off), its cones (their
-    half-angle, and each one's axis in her hull's frame: forward, across, up)."""
+    """A class's simulated sensors for the map, one entry per kind."""
     arm = getattr(registry, "armoury", None)
     parts = arm.parts.get("sensor", {}) if arm else {}
     out: dict[str, dict] = {}
@@ -107,14 +87,13 @@ def suite(registry, sc) -> list[dict]:
                                      "emit_est": bool(isinstance(p.get("emit_mw"), dict) and p["emit_mw"].get("est")),
                                      "notes": p.get("notes", ""), "mounted": [], "axes": []})
             d["cones"] += count
-            d["axes"] += np.round(axes(count, faces, turn=1.3 * m), 4).tolist()    # in her hull's frame, as Sensors lays them
+            d["axes"] += np.round(axes(count, faces, turn=1.3 * m), 4).tolist()
             d["mounted"].append({"as": what, "cones": count})
     return sorted(out.values(), key=lambda d: d["km"] / math.sqrt(d["ref_mw"]))
 
 
 def unsimulated(registry, sc) -> list[dict]:
-    """A class's sensor mounts the simulation does not sweep (yet): their part states no cone,
-    reach or sweep, or names none."""
+    """A class's sensor mounts the simulation does not sweep (yet)."""
     arm = getattr(registry, "armoury", None)
     parts = arm.parts.get("sensor", {}) if arm else {}
     return [{"as": what, "sensor": sid, "name": parts.get(sid or "", {}).get("name", sid)} for sid, count, what, _ in mounts(registry, sc)
@@ -122,8 +101,7 @@ def unsimulated(registry, sc) -> list[dict]:
 
 
 class Sensors:
-    """Every sensor of a fleet, one row each (its cone); an active one (it sees any hull in its
-    reach, while its ship pings) says so, and what each ship's pings give off (emit, W)."""
+    """Every sensor of a fleet, one row each (its cone)."""
 
     def __init__(self, fleet, registry):
         c = fleet.c
@@ -141,7 +119,7 @@ class Sensors:
             for m, (sid, count, _, faces) in enumerate(mounts(registry, sc)):
                 p = parts.get(sid or "", {})
                 if not all(k in p for k in SENSOR_KEYS):
-                    continue                              # not a simulated sensor (yet)
+                    continue
                 T = max(SAMPLE_S, round(float(p["revisit_s"]) / SAMPLE_S) * SAMPLE_S)
                 reach = float(p["reach_km"]) * 1e3
                 self.emit[i] += (num(p, "emit_mw") or 0.0) * 1e6 if p.get("active") else 0.0
@@ -214,8 +192,7 @@ NEVER = np.iinfo(np.int64).max
 
 
 class SensorView:
-    """A fleet's sensors less the mounts that are not operational: the same columns, compacted, and
-    each cone's row in the whole table (idx)."""
+    """A fleet's sensors less the mounts that are not operational."""
 
     def __init__(self, S: Sensors, up: np.ndarray):
         keep = up[S.mount] if len(S.mount) else np.zeros(0, dtype=bool)
@@ -254,8 +231,6 @@ def _copy(state: dict) -> dict:
 
 
 def _branch(contacts, unit: str) -> str:
-    """A unit's branch for the sweep: the formation it is in just under the top of its tree (a task
-    force under the fleet), or itself at the top."""
     up = [unit]
     while getattr(contacts.get(up[-1]), "formation", None) and len(up) < 32:
         up.append(contacts[up[-1]].formation)
@@ -264,9 +239,9 @@ def _branch(contacts, unit: str) -> str:
 
 class SideSweep:
     """One side's sweeps: its ships in groups (its formations, kept), who it looks at, and what it
-    has made of them: its sightings (one per ship a minute: the brightest), kept as runs of minutes
-    in the order swept; its summary whole every SNAP_MIN minutes; and as of the newest minute swept
-    (head). A summary at any minute is the whole one before it with the sightings since laid over."""
+    has made of them: its sightings (one per ship a minute: the brightest), kept as runs of
+    minutes in the order swept; its summary whole every SNAP_MIN minutes; and as of the newest
+    minute swept (head)."""
 
     def __init__(self, fleet, view: str, own: np.ndarray, hold: int):
         c, n = fleet.c, len(own)
@@ -275,7 +250,7 @@ class SideSweep:
         self.read = None                                  # what its picture read of each ship for her sighting (picture.Readings)
         self.tgt = np.flatnonzero(~own & (c.kind[:n] == 0)).astype(np.int64)
         groups: dict = {}
-        for o in np.flatnonzero(own).tolist():            # her formation: the group she is swept in
+        for o in np.flatnonzero(own).tolist():
             groups.setdefault(getattr(contacts.get(c.ids[o]), "formation", None) or c.ids[o], []).append(o)
         branches: dict = {}                               # each group's branch: its task force (the formation under the fleet)
         for g in groups:
@@ -284,7 +259,7 @@ class SideSweep:
         self.cl_rows = np.array([o for g in order for o in groups[g]], dtype=np.int64)
         self.cl_start = np.cumsum([0] + [len(groups[g]) for g in order]).astype(np.int64)
         self.br_start = np.cumsum([0] + [len(gs) for gs in branches.values()]).astype(np.int64)
-        self.head, self.frontier = _empty(n), -1          # as of the newest minute swept
+        self.head, self.frontier = _empty(n), -1
         self.runs: list[tuple] = []                       # sightings: (first minute, last, columns by sighting) ...
         self.starts: list[int] = []                       # ... and each run's first minute, to find them by
         self._lo = None                                   # the oldest minute kept for, last time
@@ -312,8 +287,7 @@ class SideSweep:
                          state["act"], state["r"], state["n"], state["cls"], state["ident"])
 
     def window(self, lo: int, m: int) -> tuple | None:
-        """The sightings of minutes lo..m (sightings), kept until the minute moves on: a tick within it
-        reads them again for the reports still on their way."""
+        """The sightings of minutes lo..m (sightings), kept until the minute moves on."""
         if self._window[0] != (lo, m):
             self._window = ((lo, m), self.sightings(lo, m))
         return self._window[1]
@@ -333,19 +307,17 @@ class SideSweep:
         return got
 
     def add(self, a: int, b: int, cols: tuple | None) -> None:
-        """Minutes a..b swept (their sightings, in order): kept (joined to the run before within its
-        SNAP_MIN minutes, so a picture reads few), laid over the head, the head kept whole at each
-        SNAP_MIN minute among them."""
+        """Minutes a..b swept (their sightings, in order)."""
         if cols is not None and len(cols[0]):
             last = self.runs[-1] if self.runs else None
-            if last is not None and last[1] == a - 1 and last[0] // SNAP_MIN == b // SNAP_MIN:   # joined within its hour:
-                self.runs[-1] = (last[0], b, tuple(np.concatenate([x, y]) for x, y in zip(last[2], cols)))   # few runs to read
+            if last is not None and last[1] == a - 1 and last[0] // SNAP_MIN == b // SNAP_MIN:
+                self.runs[-1] = (last[0], b, tuple(np.concatenate([x, y]) for x, y in zip(last[2], cols)))
             else:
                 self.runs.append((a, b, cols))
                 self.starts.append(a)
         m = a
         while m <= b:
-            snap = (m // SNAP_MIN + (m % SNAP_MIN != 0)) * SNAP_MIN      # the next whole minute from m
+            snap = (m // SNAP_MIN + (m % SNAP_MIN != 0)) * SNAP_MIN
             end = min(b, snap)
             if cols is not None:
                 i, j = np.searchsorted(cols[0], [m, end + 1])
@@ -379,7 +351,7 @@ class SideSweep:
 
     def keep(self, lo: int) -> None:
         """Sightings kept from the whole summary at or before minute lo (the oldest the timeline
-        holds: older, nothing can be pictured without flying it again); whole ones for KEEP_SNAPS_MIN."""
+        holds: older, nothing can be pictured without flying it again)."""
         if lo == self._lo:
             return
         self._lo = lo
@@ -393,13 +365,8 @@ class SideSweep:
 
 class Sweeper:
     """A fleet's sensor sweeps, every side's, every minute, as the fleet is flown (catch_up: after
-    each stretch the run-ahead flies, and whenever a picture wants a minute not swept yet), off the
-    timeline's samples alone: many minutes in one compiled call (kernels.sweep), culled by the
-    groups' spheres. Pictures (the map's, the AI's) only read what it made (summary, arrived).
-    Flown again from a minute (Fleet._forget, a setback), it sweeps again from there.
-
-    It is one unit with one way in (the timeline, the book's pings, the relay) and one way out (the
-    summaries), so it could as well sweep in a process of its own."""
+    each stretch the run-ahead flies, and whenever a picture wants a minute not swept yet), off
+    the timeline's samples alone."""
 
     def __init__(self, fleet):
         self.fleet = fleet
@@ -443,7 +410,6 @@ class Sweeper:
                 side.keep(tl.lo)
 
     def _block(self, a: int, b: int) -> dict:
-        """Every row at minutes a..b, off the timeline, and who pinged then."""
         f = self.fleet
         tl, n = f.timeline, len(f.c.row)
         slots = np.array([tl.slot(k) for k in range(a, b + 1)], dtype=np.int64)
@@ -453,7 +419,6 @@ class Sweeper:
                 "thrust": get("thrust"), "cold": get("cold"), "heat": get("heat"), "ping": f.pinging_many(ts)}
 
     def _sweep(self, side: SideSweep, a: int, b: int, X: dict) -> None:
-        """Minutes a..b of the side's sweeps: each stretch with the sensors operational then."""
         cuts = [a, *self.fleet.sensors.bounds(a, b), b + 1]
         for lo, hi in zip(cuts, cuts[1:]):
             part = X if (lo, hi) == (a, b + 1) else {k: v[lo - a:hi - a] for k, v in X.items()}
@@ -470,7 +435,7 @@ class Sweeper:
                       S.emit, sig.aspect_deg, sig.aspect_share, sig.cold_share, sig.recover, side.cl_start, side.cl_rows,
                       side.br_start, S.s_start, S.body, S.cos, S.thr, S._every, S._at, S.active, S.reach, side.tgt, S.thr_min,
                       S.act_reach, S.classify, S.identify, True, *best)
-        if S.idx is not None:                              # (each sighting's sensor, in the whole table)
+        if S.idx is not None:
             best[0][best[0] >= 0] = S.idx[best[0][best[0] >= 0]]
         cols = kernels.sightings(a, X["ts"], X["r"], X["v"], *best, side.tgt, f.sensors.row, C, *relay(f, side.view, side.own).tree)
         side.add(a, b, cols if len(cols[0]) else None)
@@ -486,8 +451,7 @@ class Sweeper:
         return side.summary(k)
 
     def arrived(self, t: float, view: str, own: np.ndarray) -> dict:
-        """Per ship, what the side's flagship holds of her at t: the newest sighting whose report has
-        reached it (back a minute at a time while the newer ones are still on their way)."""
+        """Per ship, what the side's flagship holds of her at t."""
         k = int(np.floor((t - self.fleet.t0) / SAMPLE_S + 1e-9))
         side = self.side(view, own)
         self.catch_up(k)
@@ -497,11 +461,11 @@ class Sweeper:
             return now
         got = _copy(now)
         lo = max(0, k - side.hold)
-        src = np.full(len(late), lo - 1)                 # each late ship: the minute of her newest report in
-        h = side.window(lo, k)                           # (none in the hour: as it stood before it)
+        src = np.full(len(late), lo - 1)
+        h = side.window(lo, k)
         if h is not None:
             ok = late[h[1]] & (h[6] <= t)
-            np.maximum.at(src, h[1][ok], h[0][ok])       # (the newest in)
+            np.maximum.at(src, h[1][ok], h[0][ok])
         for m in np.unique(src[late]):
             back, rows = side.summary(int(m)) if m >= 0 else _empty(len(late)), late & (src == m)
             for name in got:

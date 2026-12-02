@@ -1,7 +1,5 @@
 <script>
-  // The ruler (L): from where it was clicked to the cursor, or to the second click. Points are on
-  // the active bullseye's plane, or a unit or a body under the cursor. It reads the length, the light
-  // time, and the bearing and elevation from the first point in the bullseye's axes.
+  // The ruler (L): from where it was clicked to the cursor, or to the second click.
   import { onMount, onDestroy } from 'svelte';
   import { heading } from './orders.js';
   import { km, bearing, elev, lightTime } from './format.js';

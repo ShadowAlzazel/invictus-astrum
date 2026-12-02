@@ -1,16 +1,8 @@
-"""A scenario checked in a few seconds, without a server or a browser: the data loads, the fleet
-builds and flies, and how long that takes.
+"""A scenario checked in a few seconds, without a server or a browser.
 
     python tools/check.py                    # sol-demo, flown a day
     python tools/check.py sol-demo --hours 6
     python tools/check.py --all              # every scenario
-
-It prints what failed to load (a system, a fleet, a scenario), the ship registry's findings
-(errors first), the fleets the scenario brings in, its ships by faction (and by class), the
-fleet's own findings, and the wall time to build it and to fly it the hours asked
-(the sensor sweep included: every side is swept as the fleet flies). It exits 1 if anything is an
-error, so it can stand in front of a commit. Run it after a change to data/ (ships, scenarios,
-drives) or to the flight, before the tests and before the browser.
 """
 import argparse
 import sys
@@ -25,7 +17,7 @@ from astrum.config import load_config  # noqa: E402
 
 
 def registry(w: World) -> int:
-    """The ship registry's findings, errors first; how many errors."""
+    """The ship registry's findings, errors first."""
     reg = w.ships
     found = {str(f): f for f in reg.findings}
     for c in reg.classes.values():
@@ -40,7 +32,7 @@ def registry(w: World) -> int:
 
 
 def scenario(w: World, sid: str, hours: float) -> int:
-    """One scenario built and flown; how many errors."""
+    """One scenario built and flown."""
     sc = w.scenarios[sid]
     t = time.perf_counter()
     f = w.fleet(sc)
@@ -60,7 +52,7 @@ def scenario(w: World, sid: str, hours: float) -> int:
         print(f"  [finding] {x}")
     errors = len(f.findings)
     spreads = (w.ships.rules.damage.get("spread") or {}) if w.ships else {}
-    for cid, c in sc.contacts.items():                   # a ship's own spread (rules.toml [damage.spread])
+    for cid, c in sc.contacts.items():
         if c.spread is not None and c.spread not in spreads:
             print(f"  error: {cid}: spread {c.spread!r} is not one of {list(spreads)}")
             errors += 1

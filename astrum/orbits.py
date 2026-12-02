@@ -1,11 +1,4 @@
-"""Keplerian orbits with secular rates.
-
-An `Orbit` is a conic about its parent, in a reference plane (`plane`, a 3×3 frame expressed
-in the system frame). Angles may drift linearly in time (node regression, apsidal precession,
-mean-element rates), which is how published mean elements carry most perturbations.
-
-All quantities SI: metres, seconds, radians.
-"""
+"""Keplerian orbits with secular rates."""
 from __future__ import annotations
 
 import math
@@ -72,7 +65,7 @@ class Orbit:
         return R @ r_pf, R @ v_pf
 
     def states(self, ts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """state() at many times at once: positions and velocities, (n, 3) each."""
+        """state() at many times at once."""
         ts = np.asarray(ts, dtype=float)
         dt = ts - self.epoch
         a, e, i = self.a + self.da * dt, self.e + self.de * dt, self.i + self.di * dt
@@ -90,8 +83,7 @@ class Orbit:
         return r_pf[:, :1] * P + r_pf[:, 1:] * Q, v_pf[:, :1] * P + v_pf[:, 1:] * Q
 
     def path(self, t: float, samples: int = 256) -> np.ndarray:
-        """The osculating ellipse at t, relative to the parent: (samples+1, 3), closed.
-        Sampled evenly in eccentric anomaly, which crowds points where curvature is highest."""
+        """The osculating ellipse at t, relative to the parent."""
         a, e, *_ = self.at(t)
         E = np.linspace(0, TAU, samples + 1)
         b = a * math.sqrt(1 - e * e)
@@ -99,15 +91,14 @@ class Orbit:
         return pf @ self.orientation(t).T
 
     def scaled(self, k: float, flip: bool = False) -> "Orbit":
-        """Same orbit scaled by k about the barycentre; flip puts it on the opposite side.
-        Used to split a relative binary orbit into its two barycentric orbits."""
+        """Same orbit scaled by k about the barycentre."""
         return replace(self, a=self.a * k, da=self.da * k,
                        peri=(self.peri + math.pi) % TAU if flip else self.peri)
 
 
 def elements_from_state(r, v, mu: float) -> dict:
-    """Osculating elements (a, e, i, node, peri, m) from a state vector, in the frame the
-    vectors are given in. Elliptic orbits only."""
+    """Osculating elements (a, e, i, node, peri, m) from a state vector, in the frame the vectors
+    are given in."""
     r, v = np.asarray(r, float), np.asarray(v, float)
     h = np.cross(r, v)
     rn, hn = np.linalg.norm(r), np.linalg.norm(h)
@@ -125,7 +116,7 @@ def elements_from_state(r, v, mu: float) -> dict:
     if e > 1e-10:
         peri = math.atan2(float(ev @ side), float(ev @ ref)) % TAU
         nu = math.atan2(float(np.cross(ev, r) @ h) / hn, float(ev @ r)) % TAU
-    else:                                   # circular: measure from the node
+    else:
         peri = 0.0
         nu = math.atan2(float(r @ side), float(r @ ref)) % TAU
     E = 2 * math.atan2(math.sqrt(1 - e) * math.sin(nu / 2), math.sqrt(1 + e) * math.cos(nu / 2))
@@ -133,8 +124,7 @@ def elements_from_state(r, v, mu: float) -> dict:
 
 
 def solve_kepler(m: float, e: float) -> float:
-    """Eccentric anomaly from mean anomaly, elliptic orbits. Newton–Raphson from a starter
-    that converges for every e < 1; tolerance well under a millimetre at system scale."""
+    """Eccentric anomaly from mean anomaly, elliptic orbits."""
     m = (m + math.pi) % TAU - math.pi
     E = m + e * math.sin(m) if e < 0.8 else math.pi * (1 if m > 0 else -1)
     for _ in range(50):
@@ -161,15 +151,13 @@ def solve_kepler_many(m: np.ndarray, e) -> np.ndarray:
 
 def drift_many(r0: np.ndarray, v0: np.ndarray, mu: float, dt: np.ndarray) -> np.ndarray:
     """Where a body on an elliptic orbit about a point mass mu is, dt after it was at r0 moving at
-    v0 (relative to it), for many orbits and moments at once: r0, v0 broadcast against dt[..., None].
-    Kepler's equation in the change of eccentric anomaly (Lagrange's f and g): no elements, so a
-    circular orbit is as well put as any."""
+    v0 (relative to it), for many orbits and moments at once."""
     r0, v0, dt = np.asarray(r0, float), np.asarray(v0, float), np.asarray(dt, float)
     rn = np.linalg.norm(r0, axis=-1)
     a = 1.0 / (2.0 / rn - np.sum(v0 * v0, axis=-1) / mu)
     n = np.sqrt(mu / a ** 3)
     s0 = np.sum(r0 * v0, axis=-1) / math.sqrt(mu)
-    m = (n * dt) % TAU                                 # a whole number of turns later: where it started
+    m = (n * dt) % TAU
     k, c = 1.0 - rn / a, s0 / np.sqrt(a)
     x = np.broadcast_to(m, np.broadcast(m, k).shape).copy()
     for _ in range(50):

@@ -1,13 +1,6 @@
-"""The tactical layer at 10 min/s, by function calls: what docs/SIMULATION.md's tables measure.
+"""The tactical layer at 10 min/s, by function calls.
 
     python tools/bench_tactical.py
-
-Flight with the timeline kept (the ship AI with it, at the flight's front edge, at the default battle
-tick), and the same 12 h by part, as shares (tools/bench_flight.py's probes); the map's pictures
-off it at 10 min/s (60 a second), each part's share of a frame; each kind of order given at the
-clock with the fleet half an hour ahead (as the run-ahead keeps it at this warp), and orders given
-hours behind the fleet. Every figure is wall time on this machine, of this one thread. Each run is
-headed by when it ran and on what commit, and kept in logs/bench/ (tools/benchlog.py).
 """
 import statistics
 import sys
@@ -32,13 +25,13 @@ benchlog.start("bench_tactical", warp=f"{WARP:g} s/s")
 
 def fresh():
     app = create_app()
-    app.state.sim.host.stop()                      # the app's own host: its threads would answer and fly here too
+    app.state.sim.host.stop()
     w = app.state.world
     s = w.systems["sol"]
     w.table("sol").prefill(w.start_time(s) - 3600, w.start_time(s) + 60 * 86400)
     f = w.fleet(w.scenarios["sol-demo"]); f.keep_timeline()
     host = SimHost(w, False)
-    host.arrivals.stop()                           # time to target is timed here, in this thread
+    host.arrivals.stop()
     return w, f, host
 
 def four_orders(w, f, t):

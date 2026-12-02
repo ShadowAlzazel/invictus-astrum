@@ -1,6 +1,5 @@
 <script>
-  // The start screen: every system on disk is a level. Choosing one previews it behind the list;
-  // Enter takes the map. Hand-written systems are copied into the workshop; workshop systems edited.
+  // The start screen: every system on disk is a level.
   import { n } from './format.js';
 
   export let levels = [];

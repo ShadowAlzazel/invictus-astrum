@@ -1,6 +1,4 @@
-// How fast the map's frames move, off its own pictures (nothing asked of the server): each
-// bullseye's origin, from the last two pictures it came in that moved the clock on (paused, or
-// the clock set back, the last known stands). A point at rest in a bullseye moves as its origin.
+// How fast the map's frames move, off its own pictures (nothing asked of the server).
 export class Motion {
   constructor() { this.last = null; this.v = {}; }
   feed(s) {

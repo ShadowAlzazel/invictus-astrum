@@ -1,12 +1,5 @@
 <script>
-  // Settings, in tabs, all kept in this browser:
-  //   Display  every setting display.toml declares, grouped by its sections (nothing here knows what
-  //            one means); the server's settings.toml under it
-  //   Hotkeys  the key for each action (lib/keys.js): click one, then press its new key
-  //   Game     the picture's switches (config.toml [picture]), sent with every picture asked for
-  //   Combat   the commander's combat profiles (astrum/profiles.py), kept by the server: the root
-  //            read-only, a copy of any made their own
-  //   Adjutant what the tactical adjutant calls, and how (lib/adjutant.js), kept in this browser
+  // Settings, in tabs, all kept in this browser.
   import { ACTIONS, bind, cap, keymap, resetKeys } from './keys.js';
   import { CALLS, DEFAULTS, TOKENS } from './adjutant.js';
 
@@ -33,13 +26,12 @@
   const TABS = [['display', 'Display'], ['hotkeys', 'Hotkeys'], ['game', 'Game'], ['combat', 'Combat'], ['adjutant', 'Adjutant']];
   const short = (label) => label?.split(':')[0] ?? '';
 
-  // the profile shown, and the draft of it being edited (a shared one is copied first)
   let pick = 'root', draft = null, problem = '';
   $: shown = profiles.find((p) => p.id === pick) ?? profiles[0];
   $: if (shown) edit(shown);
   function edit(p) { draft = p.player ? structuredClone(p) : null; problem = ''; }
   function copy(p) { draft = { ...structuredClone(p), id: undefined, name: `${p.name} (mine)`, copy: true, player: '', map: p.engagement ? p.id : p.map }; problem = ''; }
-  $: maps = profiles.filter((p) => p.engagement);                    // the shared ones: each flies its own map
+  $: maps = profiles.filter((p) => p.engagement);
   const stanceRange = (k) => profileRules.minerva?.stances?.[k]?.range;
   const fixed = (r) => typeof r === 'number';
   async function save() {

@@ -1,19 +1,4 @@
-"""The armoury: TORMENTA's parts, TELVM's assemblies, and what an assembly does once fitted.
-
-    data/ships/parts.toml        [driver.*] [round.*] [channel.*] [panel.*] [cell.*] [sensor.*] [constants]
-    data/ships/assemblies.toml   [turret.*] [stack.*] [strip.*] [dome.*]
-
-A class fits assemblies by id ([[battery]] in its file); everything an assembly does is worked
-out here from its parts, so a figure is edited in one place:
-
-    a round           ½ m v²; the package (round and armature) sets draw and recoil
-    a turret          drivers × guns; volley energy, draw (÷ efficiency), heat (× heat share),
-                      recoil (package × v), mean reaction (impulse over the launch), mount mass, ring
-    a stack           channel energy = gradient × length; pulse charge = current × pulse width;
-                      pulse energy = charge × energy; salvo, draw, heat, charge, stack mass
-    a strip or dome   panels × emitters × 12 kW; draw ÷ 0.45; heat; mass; missile kills a second
-                      = tracks × power ÷ (kill fluence × spot area), spot d = 2.44 λR / D
-"""
+"""The armoury: TORMENTA's parts, TELVM's assemblies, and what an assembly does once fitted."""
 from __future__ import annotations
 
 import math
@@ -48,7 +33,7 @@ BLANK = "—"
 
 
 def num(spec: dict, key: str) -> float | None:
-    """A part's figure as a number: a plain number, or the value of { value = .., est = true }."""
+    """A part's figure as a number."""
     v = spec.get(key)
     if isinstance(v, dict):
         v = v.get("value")
@@ -209,7 +194,7 @@ class Armoury:
                 "reach": dict(s.get("reach") or {}), "spread": dict(s.get("spread") or {})}
 
     def optical_figures(self, kind: str, aid: str, count: int) -> dict:
-        """A strip (count strips) or a dome (count domes): output, heat, mass, tracks, point defence."""
+        """A strip (count strips) or a dome (count domes)."""
         a = self.assemblies[kind][aid]
         p = self.panel_figures(a["panel"])
         per = a["panels"] if kind == "strip" else a["facets"]
@@ -218,10 +203,10 @@ class Armoury:
                "output_mw": p["output_mw"] * panels, "draw_mw": p["draw_mw"] * panels,
                "heat_mw": p["heat_mw"] * panels, "mass_t": p["mass_t"] * panels, "tracks": panels,
                "dazzle_km": num(a, "dazzle_km"), "pd": {}}
-        if kind == "strip":                       # every panel its own track, at its own aperture
+        if kind == "strip":
             out["pd"] = {r: panels * self.kills_per_s(p["output_mw"], p["aperture_m"], 1, r) for r in PD_RANGES_KM}
             out["pd_how"] = "every panel a track"
-        else:                                     # a dome phased whole: one track at its full aperture
+        else:
             rated = a.get("pd_kills_per_s")
             full = num(a, "full_phase_aperture_m")
             per_dome = ({int(k): float(v) for k, v in rated.items()} if rated else

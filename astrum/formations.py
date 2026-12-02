@@ -1,11 +1,4 @@
-"""Formation presets (data/formations.toml): the shape a formation's ships take on a move.
-
-A preset is rows of ships, a spacing apart: across ships a row (all of them in one, else as many
-rows as it takes, each behind the one before), the rest of a row to the right or left of its first
-ship, or about it. Laid out on the move (places): forward toward the target, right across the
-ecliptic north; the order's first ship takes the first place. Keep: no shape, each ship holds her
-place as the formation stands.
-"""
+"""Formation presets (data/formations.toml)."""
 from __future__ import annotations
 
 import tomllib
@@ -36,7 +29,7 @@ class Preset:
         f = np.asarray(forward, dtype=float)
         f = f / max(float(np.linalg.norm(f)), 1e-12)
         right = np.cross(f, [0.0, 0.0, 1.0])
-        if np.linalg.norm(right) < 1e-6:                  # (straight up or down the pole: any line across)
+        if np.linalg.norm(right) < 1e-6:
             right = np.cross(f, [1.0, 0.0, 0.0])
         right /= np.linalg.norm(right)
         k = np.arange(n)

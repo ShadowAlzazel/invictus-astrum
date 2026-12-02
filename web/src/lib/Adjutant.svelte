@@ -1,7 +1,5 @@
 <script>
-  // The tactical adjutant on the map: her log (her calls, newest last), her voice if asked for, and
-  // her heading estimates drawn on the tracks. She runs in a worker of her own (adjutant.worker.js),
-  // handed every picture's text as the map receives it: off, there is no worker and no cost.
+  // The tactical adjutant on the map.
   import { onDestroy } from 'svelte';
   import { rgba } from './symbols.js';
 
@@ -15,7 +13,6 @@
   export let onchange = () => {};       // (cfg): her settings changed here (her voice)
 
   let worker = null, key = null, last = null, log = [], open = false, est = {}, canvas, ctx, unhook, W = 0, H = 0;
-  // folded: her panel down to its title (her calls still kept, said, and drawn); kept in this browser
   let folded = false;
   try { folded = localStorage.getItem('astrum.adjutant.folded') === '1'; } catch { /* not kept */ }
   function fold() { folded = !folded; try { localStorage.setItem('astrum.adjutant.folded', folded ? '1' : '0'); } catch { /* for this visit */ } }
@@ -32,7 +29,6 @@
       est = data.estimates ?? {};
     };
     worker.postMessage({ kind: 'start', cfg, context: { units: context.units, bullseye } });
-    // what came before her, unless the side changed (the map's picture is still the other side's: a whole one follows)
     if (state && (last == null || last === context.key)) worker.postMessage({ kind: 'picture', text: JSON.stringify({ ...state, full: true }) });
     key = last = context.key; told = bullseye?.id;
     if (stream) stream.tap = (text) => worker?.postMessage({ kind: 'picture', text });
@@ -51,12 +47,11 @@
   function speak(c) {
     const s = window.speechSynthesis;
     if (!s) return;
-    if (s.pending) s.cancel();                         // behind: the newest call, not a queue of old ones
+    if (s.pending) s.cancel();
     const u = new SpeechSynthesisUtterance(c.text.replace(/-/g, ' '));
     u.rate = 1.1;
     s.speak(u);
   }
-  // the call's moment as UTC (TDB seconds since J2000; UTC is some 69 s behind)
   const clock = (t) => new Date(Date.UTC(2000, 0, 1, 12) + (t - 69.184) * 1000).toISOString().slice(11, 16);
 
   // ---- her heading estimates: from each track drawn alone, along where it seems to go, to scale: a
@@ -73,7 +68,7 @@
     ctx.clearRect(0, 0, W, H);
     const alpha = cfg?.estimate_alpha ?? 0;
     if (!on || alpha <= 0 || !map?.state || !style) return;
-    const drawn = new Set((map.marks ?? []).map((m) => m.id));        // a track folded into a group has none of its own
+    const drawn = new Set((map.marks ?? []).map((m) => m.id));
     ctx.lineWidth = 1.2;
     for (const [id, v] of Object.entries(est)) {
       if (!drawn.has(id)) continue;
@@ -90,7 +85,7 @@
       ctx.beginPath(); ctx.moveTo(s.x + ux * 9, s.y + uy * 9); ctx.lineTo(tip.x, tip.y); ctx.stroke();
       ctx.setLineDash([]);
       ctx.beginPath();
-      let last = 9;                                     // notches: each far enough from the mark and the one before to read
+      let last = 9;
       for (const m of marks) {
         const d = Math.hypot(m.x - s.x, m.y - s.y);
         if (d < last + 5) continue;

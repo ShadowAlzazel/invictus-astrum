@@ -31,27 +31,23 @@
   let canvas, map = null, stream, meta = null, style = null, def = null, state = null;
   let systemId = null, pickedPlayer = 'arcvs', bullseyeId = 'system', scenarioOn = true;
   // whose side the map plays: one of the scenario's factions, or MASTER (null: the scenario's own),
-  // kept in this browser by scenario. The server sends that side's table, and nothing more
+  // kept in this browser by scenario.
   let sides = {};
   try { sides = JSON.parse(localStorage.getItem('astrum.sides') ?? '{}'); } catch { /* not kept */ }
-  // the picture's switches (Settings, Game), kept in this browser and sent with every picture asked for
   let game = {};
   try { game = JSON.parse(localStorage.getItem('astrum.game') ?? '{}'); } catch { /* not kept */ }
   let settingsTab = 'display';
   const motion = new Motion();               // how fast the bullseyes' origins move, off the pictures
   $: frameVel = state ? motion.of(bullseyeId) : [0, 0, 0];
-  // the adjutant's settings (Settings, Adjutant), kept in this browser; she reads the side's pictures
   let adjutant = adjutantConfig();
   try { adjutant = adjutantConfig(JSON.parse(localStorage.getItem('astrum.adjutant') ?? 'null')); } catch { /* not kept */ }
   function setAdjutant(cfg) {
     adjutant = adjutantConfig(cfg);
     try { localStorage.setItem('astrum.adjutant', JSON.stringify(adjutant)); } catch { /* for this visit only */ }
   }
-  // ships whose sensors are drawn always (her panel's Show sensors), kept in this browser by scenario
   let watchedBy = {};
   try { watchedBy = JSON.parse(localStorage.getItem('astrum.watched') ?? '{}'); } catch { /* not kept */ }
   $: watched = new Set(scenario ? watchedBy[scenario.id] ?? [] : []);
-  // a ship, or every ship under a formation that states sensors: all shown already, all hidden; else all shown
   function toggleWatch(unit = chosen) {
     if (!scenario || sel?.kind !== 'contact' || !unit) return say(`Select a ship or a formation: ${cap($keymap.watch)} shows its sensors`);
     const ids = shipsUnder(contacts, state, unit).filter((id) => contacts.find((c) => c.id === id)?.ship?.sensors?.length);
@@ -62,15 +58,10 @@
     try { localStorage.setItem('astrum.watched', JSON.stringify(watchedBy)); } catch { /* for this visit only */ }
     say(`${map.contactName(unit)}: sensors ${all ? 'hidden' : 'shown'}${ids.length > 1 ? `, ${ids.length} ships` : ''}`);
   }
-  // whom she serves: the side's own units (a formation's ships are under it), by scenario and side
   $: adjContext = mode === 'map' && scenarioOn && scenario ? {
     key: `${scenario.id}:${side}:${playerId}`,
     units: scenario.contacts.map((c) => ({ id: c.id, callsign: c.callsign ?? c.name ?? c.id, parent: c.parent ?? null, ship: c.echelon === 'ship' })),
   } : null;
-  // The clock. In a level it is the level's, on the server (astrum/level.py): every picture says how
-  // it stands (clockAt), and the map runs it on between pictures at its warp, eased onto what the
-  // next one says; pausing, the warp and a restart are asked of the server, for everyone in it. Off a
-  // level (a system's preview behind the menus, the workshop) the map keeps a clock of its own
   let t = 0, warpS = 3600, paused = true, last = 0, raf;
   let clockAt = null;                   // { t, warp, paused, wall }: the level's clock, as the last picture told it
   const BUFFER_S = 0.1;                 // drawn this far behind the newest picture: two pushes (and their jitter) to draw between
@@ -81,14 +72,12 @@
   $: scenarioId = scenarioIn(levelId, systemId);
   $: running = clockAt ? !clockAt.paused : !paused;
   $: shownWarp = clockAt ? clockAt.warp : warpS;
-  $: clockLocked = authOn && levelId && mode === 'map' && !amTimer;    // a member's map shows the host's clock (unless the host's rule lets anyone)
+  $: clockLocked = authOn && levelId && mode === 'map' && !amTimer;
   let orbitsT = null, orbitsBusy = false;
   let drules = {}, settings = null, showSettings = false, settingsStatus = '';
   let sel = null, probe = null, overUI = false, error = null, errors = {}, version = 0;
   let showFindings = false, down = null, poll, kernels = '';   // kernels: why the flight is not compiled, if it is not
   let ordering = null, orderTool, orderMsg = '', msgTimer;   // an order being aimed: { unit, g, tilt, plane }
-  // where orders measure Eve and Haid from: 'her' own height, or the active 'bullseye''s plane (level:
-  // on it, so a formation above comes down to it). B while aiming, or the switch under the bullseyes
   let orderPlane = 'her';
   try { orderPlane = localStorage.getItem('astrum.orderPlane') === 'bullseye' ? 'bullseye' : 'her'; } catch {}
   $: if (ordering?.plane) orderPlane = ordering.plane;
@@ -97,16 +86,12 @@
   $: if (ordering && (mode !== 'map' || (state && !ordering.ships.some((id) => state.ships?.[id])))) ordering = null;
   let mode = 'menu';                    // 'signin' | 'menu' | 'levels' | 'map' | 'workshop' | 'ships' | 'fleets' | 'profiles'
   let menuGroup = null;                 // the menu open within the main one (Fleet command), kept on coming back
-  // Signed in (astrum/accounts.py, astrum/lobby.py): who this browser plays as, and the lobbies the
-  // server pushes. Play is then a lobby: its host works the level's clock, and every picture and
-  // order is made, on the server, as the lobby grants (its level, your side). With the server's
-  // auth off, none of it: Play lists the levels and starts them, as one host alone
   let you = null, authOn = false, lobbySock = null, lobbies = [];
   let guest = false, preview = null;    // a guest (no account): the server's preview level, looked at, nothing given
   let devEnter = false;                 // serve.py --dev: onto the lobby's level as soon as it shows started
   $: mine = lobbies.find((lb) => lb.members.some((m) => m.user === you)) ?? null;
   $: amHost = mine?.host === you;
-  $: amTimer = amHost || !!mine?.rules?.anyone_speed;      // may pause the level and set its warp (the host's rule)
+  $: amTimer = amHost || !!mine?.rules?.anyone_speed;
   $: sideFixed = guest || !!mine && !amHost && !mine.rules?.switch_sides && !!levels.find((l) => l.id === mine.level)?.clock;
   $: mySide = mine?.members.find((m) => m.user === you)?.side ?? null;
   let metaSide;                         // the side the map's meta was asked as: again when the lobby changes it
@@ -129,17 +114,15 @@
   function lobbyAct(msg) { levelNote = ''; lobbySock?.send(msg); }
   let purpose = 'play';                 // what the level list is for: 'play' or 'build'
   let registry, shipCount = 0;
-  $: inMap = mode === 'map' || mode === 'workshop';   // the screens that use the map's controls
+  $: inMap = mode === 'map' || mode === 'workshop';
   let schema = null, wdoc = null, lastLevel = null;
 
-  // a scenario on the map: its side picks the player (bullseyes are a player's); else picked here
   $: side = scenario?.view ?? null;
   $: views = scenario ? [...(scenario.factions ?? []), { id: 'master', label: 'MASTER', player: scenario.player }] : [];
   $: playerId = scenarioOn && scenario ? views.find((v) => v.id === side)?.player ?? scenario.player : pickedPlayer;
   $: player = meta?.players.find((p) => p.id === playerId);
-  $: bullseyes = [{ id: 'system', name: `${def?.name ?? ''} centre` }, ...(player?.bullseyes.filter((b) => b.system === systemId) ?? [])];   // the star centre always first
-  $: scenario = scenarioId ? meta?.scenarios.find((s) => s.id === scenarioId) : null;    // the level's, in this system
-  // the side's units (meta), and the others' ships it has seen, as tracks (each picture's)
+  $: bullseyes = [{ id: 'system', name: `${def?.name ?? ''} centre` }, ...(player?.bullseyes.filter((b) => b.system === systemId) ?? [])];
+  $: scenario = scenarioId ? meta?.scenarios.find((s) => s.id === scenarioId) : null;
   $: tracks = Object.values(state?.tracks ?? {}).map((c) => ({ ...c, ship: c.ship_class ? meta?.specs[c.ship_class] ?? null : null }));
   $: contacts = scenarioOn && scenario ? [...scenario.contacts, ...tracks] : [];
   $: warnings = def?.findings.filter((f) => f.level === 'warning') ?? [];
@@ -156,7 +139,7 @@
     try { localStorage.setItem('astrum.display', JSON.stringify(settings)); settingsStatus = 'Kept in this browser'; }
     catch { settingsStatus = 'This browser keeps nothing: for this visit only'; }
   }
-  function localSettings(server) {               // this browser's, over the server's, only for settings it has
+  function localSettings(server) {
     let mine = {};
     try { mine = JSON.parse(localStorage.getItem('astrum.display') ?? '{}'); } catch { /* none */ }
     return Object.fromEntries(Object.entries(server).map(([sec, v]) => [sec, { ...v,
@@ -173,7 +156,6 @@
     applySettings();
     keepSettings();
   }
-  // the switches: in a lobby, its own (the host sets them, every member is shown by them); else this browser's
   $: shownGame = authOn && mine ? mine.picture ?? {} : game;
   function setGame(k, v) {
     if (authOn && mine) {
@@ -186,9 +168,8 @@
     game = g;
     try { localStorage.setItem('astrum.game', JSON.stringify(game)); } catch { /* for this visit only */ }
   }
-  // the commander's combat profiles (Settings, Combat; the panel's Engagement), kept by the server
   let profiles = [], profileRules = {};
-  $: if (showSettings || playerId) loadProfiles(playerId);       // (again whenever Settings opens: made elsewhere too)
+  $: if (showSettings || playerId) loadProfiles(playerId);
   async function loadProfiles(pid) {
     if (!pid) return;
     try { ({ profiles, ...profileRules } = await api.profiles(pid)); } catch { /* none to show */ }
@@ -208,7 +189,7 @@
     } catch (err) { say(String(err.message ?? err)); }
   }
   async function setSide(id) {
-    if (authOn) { select(null); ordering = null; lobbyAct({ do: 'side', side: id }); return; }   // the lobby's to grant
+    if (authOn) { select(null); ordering = null; lobbyAct({ do: 'side', side: id }); return; }
     sides = { ...sides, [scenario.id]: id };
     try { localStorage.setItem('astrum.sides', JSON.stringify(sides)); } catch { /* for this visit only */ }
     select(null);
@@ -223,14 +204,12 @@
     map?.setStyle(s);
   }
 
-  // the side kept for the scenario on the map (before any map: the one kept last)
   function wantedSide() {
     const sc = scenarioIn(levelId, systemId);
     return sc ? sides[sc] ?? null : Object.values(sides)[0] ?? null;
   }
   async function loadMeta() {
     meta = await api.meta(wantedSide());
-    // what the simulation reads of a ship class comes once per class; every ship of it shares that one
     for (const sc of meta.scenarios) for (const c of sc.contacts) c.ship = c.ship_class ? meta.specs[c.ship_class] ?? null : null;
     applyStyle(meta.style);
     drules = meta.display.rules;
@@ -239,13 +218,11 @@
     version = meta.version;
   }
 
-  // keepView: the same system rebuilt (a workshop edit, a live reload) keeps the camera, unless
-  // bodies were added or removed, which reframes it
   async function openSystem(id, keepTime = false, keepView = false) {
     const before = def?.bodies.length;
     systemId = id;
     const sc = meta?.scenarios.find((s) => s.id === scenarioIn(levelId, id));
-    if (sc && (sides[sc.id] ?? sc.view) !== sc.view) await loadMeta();   // a scenario played as another side
+    if (sc && (sides[sc.id] ?? sc.view) !== sc.view) await loadMeta();
     def = await api.system(id);
     const same = keepView && def.bodies.length === before;
     if (!keepTime) t = def.start;
@@ -262,7 +239,6 @@
     try { const at = t; map.setOrbits(await api.orbits(systemId, at)); orbitsT = at; } finally { orbitsBusy = false; }
   }
 
-  // ships come as changes since the last picture (full: everything); merged one level deep
   function mergeShips(prev, now, full) {
     if (full || !prev) return now;
     const out = { ...prev };
@@ -277,41 +253,35 @@
   function onstate(s) {
     if (s.stopped) { if (s.stopped === levelId) leaveLevel(`${level?.name ?? s.stopped} is not running on the server: it was stopped, or the server started again.`); return; }
     if (s.error) { error = s.error; return; }
-    // a level's clock, from the pictures themselves: the map draws BUFFER_S of the clock's wall time
-    // behind the newest it was sent, so there is always a picture after the moment it draws
-    // (asked for: timed by the round trip, as it was sent half of one ago)
     if (s.clock?.level === levelId) clockAt = pictureMode === 'ask' ? { ...s.clock, wall: performance.now() - 500 * stream.rtt }
       : { ...s.clock, t: s.t - (s.clock.paused ? 0 : s.clock.warp * BUFFER_S), wall: performance.now() };
     if (s.system !== systemId) return;
     s.ships = mergeShips(state?.system === s.system ? state.ships : null, s.ships ?? {}, s.full);
-    if (!s.tracks) s.tracks = s.full ? {} : state?.tracks ?? {};     // sent when they change
+    if (!s.tracks) s.tracks = s.full ? {} : state?.tracks ?? {};
     motion.feed(s);
     state = s;
     map.setState(s);
-    if (orbitsT == null || Math.abs(s.t - orbitsT) > 2 * 86400) refreshOrbits();   // orbits precess: redraw now and then
+    if (orbitsT == null || Math.abs(s.t - orbitsT) > 2 * 86400) refreshOrbits();
   }
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = last ? Math.min((now - last) / 1000, 0.25) : 0;
     last = now;
-    if (clockAt) {                                  // the level's: on from the last picture's word, eased onto it
+    if (clockAt) {
       const w = clockAt.paused ? 0 : clockAt.warp, there = clockAt.t + (w * (now - clockAt.wall)) / 1000, run = t + dt * w;
-      t = Math.abs(there - run) > Math.max(60, 2 * w) ? there : run + (there - run) * Math.min(1, 4 * dt);   // (run on, then eased: no lead of a frame)
+      t = Math.abs(there - run) > Math.max(60, 2 * w) ? there : run + (there - run) * Math.min(1, 4 * dt);
     } else if (!paused) t += dt * warpS;
     map.setClock(t);
-    // a picture a round trip or two ahead of the clock, so the one after it is there: a level's, at
-    // the level's moment and that much of its wall time on (the server's clock); else at this one's
     const lead = Math.min(0.25, 1.5 * stream.rtt + 1 / 60);
     if (!systemId) return;
     const ask = { level: levelId, system: systemId, player: playerId, view: side, picture: game };
-    if (levelId && mode === 'map' && pictureMode === 'ask') stream.ask({ ...ask, lead, step: 1 / 60 });     // its next as each lands, a 60th apart
-    else if (levelId && mode === 'map') stream.watch(ask);                                                  // (sent unasked)
+    if (levelId && mode === 'map' && pictureMode === 'ask') stream.ask({ ...ask, lead, step: 1 / 60 });
+    else if (levelId && mode === 'map') stream.watch(ask);
     else stream.request({ system: systemId, t: t + (paused ? 0 : warpS * lead), player: playerId, picture: game });
   }
-  // the clock's controls: a level's asked of the server (it answers how the clock stands), else this map's
   async function clockDo(what, extra = {}) {
-    if (authOn) {                                   // the lobby's host's: the clock comes back in the pictures
+    if (authOn) {
       if (['start', 'restart', 'stop'].includes(what) ? !amHost : !amTimer) { say(`Only the host, ${mine?.host ?? 'of the lobby'}, works the level's clock (the host's rule)`); return; }
       lobbyAct({ do: what, ...extra });
       return;
@@ -355,15 +325,14 @@
     if (e.button === 0 && !ordering && !ruler && mode === 'map' && (!pan || e.shiftKey)) {
       box = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, add: e.shiftKey };
       canvas.setPointerCapture(e.pointerId);
-      if (pan) e.stopImmediatePropagation();         // (⇧ with the left would turn the view)
+      if (pan) e.stopImmediatePropagation();
     }
   }
-  // the selection box (left drag; ⇧: added to the selection): our own units whose marks are in it
   let box = null;                       // { x0, y0, x1, y1, add }: screen px
   $: boxShown = box && Math.hypot(box.x1 - box.x0, box.y1 - box.y0) > 4;
   function boxSelect(b) {
     const [x0, x1] = [Math.min(b.x0, b.x1), Math.max(b.x0, b.x1)], [y0, y1] = [Math.min(b.y0, b.y1), Math.max(b.y0, b.y1)];
-    const ours = (id) => !contacts.find((x) => x.id === id)?.track && shipsUnder(contacts, state, id).length > 0;   // ships of ours under it
+    const ours = (id) => !contacts.find((x) => x.id === id)?.track && shipsUnder(contacts, state, id).length > 0;
     const ids = [...new Set(map.marks.filter((m) => m.kind === 'contact' && m.x >= x0 && m.x <= x1 && m.y >= y0 && m.y <= y1)
       .flatMap((m) => m.group ?? [m.id]))].filter(ours);
     if (!ids.length) { if (!b.add) select(null); return; }
@@ -371,7 +340,6 @@
     pickGroup(ids, b.add);
     say(`${ids.length} units selected${b.add ? ', added' : ''}`);
   }
-  // the ruler (L): a click sets where it starts, the next where it ends; a third starts again
   let ruler = null;                     // { a, b }: system-frame km, b null while it follows the cursor
   function rulerPoint(x, y) {
     const m = markAt(x, y);
@@ -394,7 +362,7 @@
     }
     if (ruler && down?.b === 2 && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 4) { ruler = null; return; }
     if (ordering && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 4) {
-      if (down.b === 2) { ordering = null; return; }             // right click: cancel
+      if (down.b === 2) { ordering = null; return; }
       if (down.b === 0) return giveOrder(down.shift);
     }
     if (!down || down.b !== 0 || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;
@@ -410,9 +378,6 @@
     if (m) focusOn({ kind: m.kind, id: m.id });
   }
   function select(s) { sel = s; probe = null; map.selected = s; picks = null; }
-  // ⇧-click: a group, ordered as one (orders.js groupOf). A unit under the selected formation: only
-  // those picked of it take its orders, the rest dim; any other: added to the selection (again: taken
-  // out). A plain click starts over
   let picks = null;
   $: if (map) map.picks = picks;
   $: chosen = sel?.kind === 'contact' ? (picks?.length ? picks.join('+') : sel.id) : null;
@@ -423,7 +388,6 @@
     const next = now.includes(id) ? now.filter((x) => x !== id) : [...now, id];
     picks = next.length ? next : null;
   }
-  // a group the map drew (our own formations together, Overlay): all of it, as a group; ⇧: added to the one picked
   function pickGroup(ids, add) {
     const base = contacts.find((x) => x.id === sel?.id);
     if (!add || !base || base.track) { select({ kind: 'contact', id: ids[0] }); picks = [...ids]; return; }
@@ -433,7 +397,6 @@
 
   // ---- orders: A on a selected ship aims one; a click gives it -----------------------------------
   function say(m) { orderMsg = m; clearTimeout(msgTimer); msgTimer = setTimeout(() => (orderMsg = ''), 3500); }
-  // the ships an order from the selection goes to: the ship, or every ship under the formation (a group's)
   $: selShips = chosen ? shipsUnder(contacts, state, chosen) : [];
   const MODES = { order: 'move', attack: 'attack', patrol: 'patrol', turn: 'turn' };   // the key's action -> the order's mode
   function startOrder(mode = 'move') {
@@ -443,19 +406,13 @@
     if (!able.length) return say('No ship there has a drive stated; they cannot be ordered to move.');
     const grp = group(state, contacts, able);
     const g = grp.g ?? Math.min(grp.cruise?.[1] ?? grp.maxG, grp.maxG);
-    // an attack-move starts keeping station (aggressive, unchanged). K on it toggles a pass; it does
-    // not inherit how the last move ended
     ordering = { unit: chosen, ships: able, g, tilt: 0, plane: orderPlane, mode, then: mode === 'attack' ? 'station' : lastThen,
                  shape: lastShape ?? meta?.formations?.default };
   }
-  // how a move ends (orders.js THEN): on station, free, or ballistic; K while aiming, kept for the next move.
-  // an attack-move's K is its own: keep station, or pass on by. It does not change the move's
   let lastThen = 'station';
   let lastShape = null;                                  // the formation shape O last chose (kept for the next order)
   $: if (ordering?.shape) lastShape = ordering.shape;
   $: if (ordering?.mode === 'move' && ordering.then) lastThen = ordering.then;
-  // K: the selection goes free if any of its ships holds station, else takes station (decelerate: to
-  // rest on the active bullseye, held there)
   async function toggleFree(unit = chosen) {
     if (!scenario || !unit || sel?.kind !== 'contact') return say(`Select a ship or a formation: ${cap($keymap.free)} takes station or goes free`);
     const ships = shipsUnder(contacts, state, unit), held = ships.filter((id) => state?.ships?.[id]?.mode === 'station');
@@ -466,8 +423,6 @@
       say(`${map.contactName(unit)}: free${orbit ? `, ${orbit}` : ', coasting'}`);
     } catch (err) { say(String(err.message ?? err)); }
   }
-  // a telegraph moved for orders already being flown: only their g changes. With an order
-  // ({id, by}) only that order's ships, all of them; without, the selected ship
   let retuneTimer;
   async function retune(g, now = false, order = null) {
     if (!scenario || sel?.kind !== 'contact') return;
@@ -488,7 +443,6 @@
       say(`${map.contactName(chosen)}: ${cold ? 'wings folded, running cold' : 'wings spread'}`);
     } catch (err) { say(String(err.message ?? err)); }
   }
-  // STOP: the order and the drive cut; she flies on as she goes, under gravity alone
   async function stopOrder(unit = chosen) {
     if (!scenario || !unit || sel?.kind !== 'contact') return say(`Select a ship or a formation to stop: ${cap($keymap.stop)}`);
     try {
@@ -496,7 +450,6 @@
       say(`${map.contactName(unit)}: STOP, drive cut, flying on as she goes`);
     } catch (err) { say(String(err.message ?? err)); }
   }
-  // DECELERATE: a new order, to turn and burn to rest in the active bullseye's frame, and hold there
   async function decelOrder(unit = chosen) {
     if (!scenario || !unit || sel?.kind !== 'contact') return say(`Select a ship or a formation to decelerate: ${cap($keymap.decel)}`);
     const grp = group(state, contacts, shipsUnder(contacts, state, unit));
@@ -507,7 +460,6 @@
       say(`${map.contactName(unit)}: decelerate, ${Object.values(r.ships)[0]?.goal?.label ?? 'to rest'} at ${g.toFixed(2)} g`);
     } catch (err) { say(String(err.message ?? err)); }
   }
-  // active sensors: sweep (ping) or go quiet; a formation pings if none of its ships does, else goes quiet
   async function setPing(on = null, unit = chosen) {
     if (!scenario || !unit || sel?.kind !== 'contact') return say(`Select a ship or a formation: ${cap($keymap.ping)} pings`);
     const ships = shipsUnder(contacts, state, unit);
@@ -525,11 +477,9 @@
     try { await api.withdrawOrder(scenario.id, id, side, playerId); say('Order withdrawn: as if it had never been given'); }
     catch (err) { say(String(err.message ?? err)); }
   }
-  // a click gives the order aimed; Shift-click queues it after what they fly (and keeps aiming)
   async function giveOrder(queue = false) {
     if (await sendOrder(ordering, orderTool?.aim(), queue) && !queue) ordering = null;
   }
-  // right click: the selection moves there, at once, ending as the setting says (orders.js THEN)
   function quickMove(x, y, then) {
     if (sel?.kind !== 'contact' || contacts.find((c) => c.id === sel.id)?.track) return;
     const able = selShips.filter((id) => contacts.find((c) => c.id === id)?.ship?.has_drive);
@@ -558,7 +508,6 @@
     }
   }
 
-  // centre on something, and pull the camera in to a sensible distance for it
   function focusOn(s) {
     if (!s) return;
     let d = null;
@@ -570,16 +519,13 @@
     map.focusOn(s, d);
   }
 
-  // G held: weapon ranges on the map
   let ranges = false;
-  // the display legend opens on hover; pinned, it stays open (remembered in this browser)
   let legendPinned = false;
   try { legendPinned = localStorage.getItem('astrum.legend.pinned') === '1'; } catch { /* not remembered */ }
   function pinLegend() {
     legendPinned = !legendPinned;
     try { localStorage.setItem('astrum.legend.pinned', legendPinned ? '1' : '0'); } catch { /* not remembered */ }
   }
-  // R held: detection ranges
   let sensing = false;
   function keyUp(e) { if (is(e, 'ranges')) ranges = false; if (is(e, 'sensing')) sensing = false; }
 
@@ -592,7 +538,7 @@
     if (is(e, 'slower') && inMap) warpStep(false);
     if (is(e, 'settings')) { showSettings = !showSettings; return; }
     if (e.key === 'Escape' && showSettings) { showSettings = false; return; }
-    if (!inMap) return;                                  // menus have their own keys
+    if (!inMap) return;
     if (guest && mode === 'map' && !ordering && [...Object.keys(MODES), 'stop', 'decel', 'ping', 'free', 'up', 'down'].some((a) => is(e, a))) {
       say('A guest looks and gives nothing: sign in to give orders'); return;
     }
@@ -607,7 +553,7 @@
     }
     if (is(e, 'ruler') && mode === 'map') { ruler = ruler ? null : { a: null, b: null }; return; }
     if (e.key === 'Escape' && ruler) { ruler = null; return; }
-    if (ordering) {                                      // aiming an order: its own keys first
+    if (ordering) {
       const m = Object.keys(MODES).find((a) => is(e, a));
       if (e.key === 'Escape' || (m && MODES[m] === ordering.mode)) { ordering = null; return; }
       if (m) {
@@ -615,7 +561,7 @@
         const then = mode === 'attack' ? (ordering.mode === 'attack' ? ordering.then : 'station')
           : mode === 'move' ? (THEN.includes(ordering.then) ? ordering.then : lastThen)
           : ordering.then;
-        ordering = { ...ordering, mode, then };                           // another kind of order, aimed the same
+        ordering = { ...ordering, mode, then };
         return;
       }
       if (is(e, 'free') && ordering.mode === 'move') { ordering = { ...ordering, then: nextThen(ordering.then) }; return; }
@@ -628,7 +574,7 @@
     else if (is(e, 'ping') && mode === 'map') { setPing(); return; }
     else if (is(e, 'watch') && mode === 'map') { toggleWatch(); return; }
     else if (is(e, 'free') && mode === 'map') { toggleFree(); return; }
-    else if (/^[1-9]$/.test(e.key) && mode === 'map' && sel?.kind === 'contact') {    // a formation's n-th unit (a ship: her n-th sister)
+    else if (/^[1-9]$/.test(e.key) && mode === 'map' && sel?.kind === 'contact') {
       const c = contacts.find((x) => x.id === sel.id), under = c?.children?.length ? c.children : contacts.find((x) => x.id === c?.parent)?.children ?? [];
       const pick = under[Number(e.key) - 1];
       if (pick) select({ kind: 'contact', id: pick });
@@ -636,12 +582,12 @@
     }
     else if ((is(e, 'up') || is(e, 'down')) && mode === 'map') {
       const up = is(e, 'up'), ship = state?.ships?.[sel?.id];
-      if (ship?.goal) {                                     // a ship: her own telegraph
+      if (ship?.goal) {
         const grp = group(state, contacts, [sel.id]);
         retune(stepG(ship.goal.g, grp.maxG, grp.cruise, up, e.shiftKey));
         return;
       }
-      const orders = orderGroups(state, contacts, selShips);   // a formation: its order, if it flies one
+      const orders = orderGroups(state, contacts, selShips);
       if (orders.length === 1) { const o = orders[0]; retune(stepG(o.g, o.maxG, o.cruise, up, e.shiftKey), false, o); return; }
       if (orders.length > 1) { say(`${orders.length} orders under ${map.contactName(sel.id)}: use each order's telegraph in the panel`); return; }
     }
@@ -649,7 +595,7 @@
     if (is(e, 'focus')) focusOn(sel);
     if (is(e, 'home')) map.frameAll();
     if (is(e, 'levels') && mode === 'map') toLevels();
-    if (is(e, 'chain') && sel?.kind === 'contact') {          // up the chain of command
+    if (is(e, 'chain') && sel?.kind === 'contact') {
       const parent = contacts.find((c) => c.id === sel.id)?.parent;
       if (parent) select({ kind: 'contact', id: parent });
     }
@@ -664,13 +610,10 @@
     if (what === 'profiles') mode = 'profiles';
     if (what === 'settings') showSettings = true;
   }
-  // out of a level: it runs on on the server; behind the menus, its system stands still
   function leaveFor(next) { levelId = null; clockAt = null; paused = true; ordering = null; select(null); mode = next; }
   function toMenu() { leaveFor('menu'); }
   function leaveLevel(note) { levelNote = note; toLevels(); }
   async function loadLevels() { try { levels = await api.levels(); } catch { /* the banner says offline */ } }
-  // Play lists levels: one chosen shows its first system behind the list, still, at its clock or its
-  // start (no fleet: nothing is flown for a preview); Build lists systems
   async function previewLevel(id) {
     if (purpose === 'play') {
       const l = levels.find((x) => x.id === id);
@@ -681,8 +624,6 @@
     } else if (id !== systemId) await openSystem(id);
     lastLevel = id;
   }
-  // Play: the level started (nothing of it ran before), or gone back into, and the map. Signed in:
-  // the lobby's level, once its host has started it
   async function enter(id) {
     if (purpose !== 'play') { await previewLevel(id); mode = 'map'; return; }
     if (authOn) {
@@ -721,12 +662,10 @@
     const back = meta.systems.find((s) => s.id === (systemId === 'draft' ? lastLevel : systemId)) ?? meta.systems[0];
     if (back) previewLevel(back.id);
   }
-  // the list's clocks, while it is up
   let listPoll;
   $: { clearInterval(listPoll); if (mode === 'levels' && purpose === 'play' && !authOn) listPoll = setInterval(loadLevels, 2000); }
-  // in a lobby, its level behind the list
   $: if (mode === 'levels' && purpose === 'play' && mine && mine.level !== listed && levels.length) previewLevel(mine.level);
-  $: if (devEnter && mine && levels.find((l) => l.id === mine.level)?.clock) { devEnter = false; purpose = 'play'; tick().then(() => enter(mine.level)); }   // (after this update: enter's own changes then update the map)
+  $: if (devEnter && mine && levels.find((l) => l.id === mine.level)?.clock) { devEnter = false; purpose = 'play'; tick().then(() => enter(mine.level)); }
 
   async function openWorkshop(id, copy) {
     schema ??= await api.workshop.schema();
@@ -767,7 +706,7 @@
 
   onMount(async () => {
     map = new SystemMap(canvas);
-    window.astrum = map;                 // for the console and for screenshot scripts
+    window.astrum = map;
     window.astrumClock = { get: () => t, set: (v) => (t = v), start: () => def?.start, pause: (v = true) => (paused = v) };
     window.astrumSelect = (s) => select(s);
     canvas.addEventListener('pointermove', pointerMove);
@@ -779,7 +718,7 @@
     stream = new StateStream(onstate);
     try {
       await loadMeta();
-      await openSystem(meta.systems.find((s) => s.id === 'sol')?.id ?? meta.systems[0].id);   // behind the menu: still
+      await openSystem(meta.systems.find((s) => s.id === 'sol')?.id ?? meta.systems[0].id);
       await loadLevels();
       ({ auth: authOn, user: you, pictures: pictureMode = 'push', dev: devEnter = false, guest = false, preview = null } = await api.me());
       if (authOn && !you) mode = 'signin';
@@ -906,7 +845,6 @@
 {/if}
 
 {#if inMap && settings}
-<!-- the map's scale, and the display legend: a tab that opens while the pointer is over it, or stays open once pinned -->
 <div class="corner">
 <ScaleBar {map} />
 <div class="panel right" class:pinned={legendPinned} data-ui>

@@ -34,7 +34,7 @@ export function watts(w) {
   return `${n(w / div, w / div < 10 ? 2 : w / div < 100 ? 1 : 0)} ${unit}`;
 }
 
-// an age in seconds, as it reads: 8.0 s, 41 min 12 s, 2 h 04 min
+// an age in seconds, as it reads.
 export function age(s) {
   if (s == null || !isFinite(s)) return '—';
   if (s < 60) return `${n(s, 1)} s`;
@@ -43,7 +43,7 @@ export function age(s) {
 }
 
 export const bearing = (deg) => String(Math.round(((deg % 360) + 360) % 360) % 360).padStart(3, '0') + '°';
-// Eve above the bullseye plane, Haid below; the word carries the sign
+// Eve above the bullseye plane, Haid below.
 export const elev = (deg) => (Math.abs(deg) < 0.05 ? 'Level' : `${deg > 0 ? 'Eve' : 'Haid'} ${n(Math.abs(deg), Math.abs(deg) < 10 ? 1 : 0)}°`);
 
 export function duration(days) {

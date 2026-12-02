@@ -1,10 +1,4 @@
-"""The web process's gate on orders, before any goes on to the simulation.
-
-Each order comes with the client's own id. An id seen again (a retry after a dropped reply) is
-answered as it was the first time, and not given again; so is the same order again from the same
-user within `repeat_s`, nothing else given between (a double click). A user who has given `limit` orders in the last `span_s`
-is refused until the span has passed. An order still on its way when its twin comes waits for it
-and shares its answer. Ids are kept `keep_s`."""
+"""The web process's gate on orders, before any goes on to the simulation."""
 from __future__ import annotations
 
 import asyncio
@@ -26,8 +20,7 @@ class OrderGate:
         self.counts = {"given": 0, "again": 0, "busy": 0}
 
     async def give(self, user: str | None, oid: str | None, body: dict, send) -> tuple[str, object]:
-        """('given', send()'s answer), or ('again', the answer the first one had). An exception
-        send() raised is raised again for its twins too. Busy if the user has given too many."""
+        """('given', send()'s answer), or ('again', the answer the first one had)."""
         now = time.monotonic()
         self._forget(now)
         twin = self._ids.get((user, oid)) if oid else None

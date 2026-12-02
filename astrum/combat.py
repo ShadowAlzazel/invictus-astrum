@@ -1,27 +1,4 @@
-"""The combat book: each ship's weapons, her combat state, and what happened (docs/COMBAT.md).
-
-A ship's weapons are her class's batteries, read once from the registry, of two kinds in the
-physics: energy (the spinal stacks, the optics: lands the moment it is fired, light-speed at the
-ranges that matter) and projectiles, kinetic (the guns' rounds: free fall) or propelled (the
-cells' missiles: a g and a burn, then free fall). Her combat state is columns of the fleet's
-arrays (astrum/classis.py: her quarters, each battery damaged or disabled, her damage), so a
-checkpoint keeps it and a re-fly sets it back with everything else. What happened is the log:
-every shot fired, when it lands and on whom. The order book is what was ordered; the log is what
-the flight made of it, so a re-fly forgets it from its moment and makes it again (forget).
-
-A shot is resolved by what fires it (RESOLVE). Light-speed weapons where they are fired: a stack's
-salvo (astrum/salvo.py: its channels land about her aim, on the target's presented silhouette or
-not; trained off her spine past the stack's trim, out of arc), an optical battery's dwell
-(astrum/optics.py: its panels held on her for the tick). A battery fires again once its stack has
-cycled (alternately, a stack at a time, its cycle over its stacks); at a merged tick one order
-fires the tick's cycles at once (salvos), each salvo its own draw. Projectiles are launched
-(launch): a kinetic round is to fly as a coasting row, a missile as a row with its own seeker and
-burn; neither is flown yet.
-
-The damage function is called when a shot lands (an energy weapon's: at the moment it is fired
-plus its light time; a projectile's, later: when it bursts or strikes) and hands it to the damage
-model (astrum/damage.py); the combat step, every block, for every ship engaging, does nothing yet.
-"""
+"""The combat book: each ship's weapons, her combat state, and what happened (docs/COMBAT.md)."""
 from __future__ import annotations
 
 import math
@@ -44,9 +21,7 @@ QUARTERS = {GQ: "general quarters", ATTACK: "attack", WATCH: "watching"}
 
 @dataclass(frozen=True)
 class Weapon:
-    """One of a class's batteries, as combat reads it: which (its index among the class's
-    batteries, its id and label), what kind (in the physics, and its mount: stack, strip, dome,
-    panel, turret, cell), how many barrels or cells, where it engages, and whether it is her focus."""
+    """One of a class's batteries, as combat reads it."""
     n: int
     id: str
     label: str
@@ -63,16 +38,15 @@ class Weapon:
 
     @property
     def interval_s(self) -> float | None:
-        """How often the battery can fire a salvo (none stated, or light held as long as she likes: None)."""
+        """How often the battery can fire a salvo (none stated, or light held as long as she likes:
+        None)."""
         if self.stack is None:
             return None
         return self.stack.cycle_s if self.together else self.stack.cycle_s / self.stacks
 
     @property
     def reach_km(self) -> float | None:
-        """How far she uses it on a ship: an optical battery's dazzle range (else its engagement
-        range), a stack's farthest rated reach (a few channels in a hundred still land, and upset her
-        far beyond where they open her), any other's engagement range."""
+        """How far she uses it on a ship."""
         if self.optic is not None:
             return self.optic.dazzle_km or self.engage_km
         return self.far_km or self.engage_km
@@ -115,7 +89,7 @@ def weapons_of(sc) -> list[Weapon]:
                              float(f.get("trim_deg") or 0.0))
         elif b.get("kind") in ("strip", "panel") and f.get("panels") and f.get("panel"):
             op = optics.Optic(int(f["panels"]), float(f["panel"]["aperture_m"]), float(f["panel"]["output_mw"]), f.get("dazzle_km"))
-        elif b.get("kind") == "dome" and f.get("count") and f.get("full_phase_aperture_m"):    # each dome phased whole
+        elif b.get("kind") == "dome" and f.get("count") and f.get("full_phase_aperture_m"):
             op = optics.Optic(int(f["count"]), float(f["full_phase_aperture_m"]), float(f["output_mw"]) / int(f["count"]),
                               f.get("dazzle_km"))
         out.append(Weapon(n, str(raw.get("id") or n), raw.get("label") or str(raw.get("id") or n), kind,
@@ -127,15 +101,13 @@ def weapons_of(sc) -> list[Weapon]:
 
 
 def _radiators(sc) -> int:
-    """How many radiators her class has ([damage.systems.radiator] count; else RADIATORS)."""
     k = (((sc.doc.get("damage") or {}).get("systems") or {}).get("radiator") or {}).get("count") if sc is not None else None
     k = k.get("value") if isinstance(k, dict) else k
     return int(k) if isinstance(k, (int, float)) and k > 0 else RADIATORS
 
 
 def hull_of(sc, rules) -> salvo.Hull | None:
-    """A class as a salvo sees her: her length and beam (wings spread, and folded), her citadel's
-    (her layout's, else her rate's)."""
+    """A class as a salvo sees her."""
     if sc is None:
         return None
     h, rate = sc.doc.get("hull") or {}, rules.rates.get(sc.rate or "", {})
@@ -157,11 +129,7 @@ GUNNERY_DRAWS = 4000
 
 def gunnery(registry, cid: str, target: str, tier: str = "rated", hp: float | None = None, aspect: str = "broadside",
             battery: str | None = None) -> dict:
-    """A class's stack battery against another's hull, by range: what one channel's fluence is there,
-    the share of a hull-opening it counts for, what a salvo takes off her if every channel lands (on
-    her hull, on her citadel), what one takes off on the average (GUNNERY_DRAWS salvos of the
-    simulation's own, at her crew's aim, the target unmoving at the aspect), and how many salvos, and
-    how long, to her hit points; and what one channel there still takes a system of each kind to. The ranges: GUNNERY_KM, her envelope and her farthest reach."""
+    """A class's stack battery against another's hull, by range."""
     classes, rules = registry.classes, registry.rules
     sc, tc = classes[cid], classes[target]
     stacks = [w for w in weapons_of(sc) if w.stack is not None]
@@ -229,7 +197,7 @@ class CombatBook:
                 sc = classes.get(cid)
                 by_class[cid] = (weapons_of(sc) if sc else [], hull_of(sc, rules) if sc and rules else None, sc)
             ws, hull, sc = by_class[cid]
-            self.weapons.append(list(ws))                # (hers: what is operational of them, astrum/systems.py)
+            self.weapons.append(list(ws))
             self.hulls.append(hull)
             tier = getattr(contacts.get(sid), "veterancy", None) or "rated"
             a = (sc.aim.get(tier) or sc.aim.get("rated")) if sc is not None and sc.aim else None
@@ -255,10 +223,7 @@ class CombatBook:
 
     def fire(self, fleet, i: int, t: float, g) -> Event | None:
         """A WeaponEngageOrder given to her at t (g: the order as given; target {weapon, dir,
-        targets, salvos, dwell_s}): logged, and resolved by what fires it (RESOLVE). An energy shot
-        lands now, plus its light time to its first target, and the damage function is handed it; a
-        projectile is launched. None if she has no such weapon, it is disabled, she is destroyed, or
-        it has not cycled."""
+        targets, salvos, dwell_s})."""
         c, tg = fleet.c, g.target
         w = self.weapon(i, tg.get("weapon", ""))
         if w is None or self.out(fleet, i):
@@ -284,8 +249,6 @@ class CombatBook:
         return ev
 
     def _geometry(self, fleet, i: int, j: int, t: float):
-        """Where j is from her when light she sends at t reaches her (it carries the shooter's
-        motion), the light time, and both hulls' axes and wings at t: as flown, for a row past it."""
         c = fleet.c
         r = np.array([c.r[k] + c.v[k] * (t - c.t[k]) for k in (i, j)])
         v, hull_dir, cold = c.v[[i, j]].astype(float), c.dir[[i, j]].astype(float), c.cold[[i, j]].astype(float)
@@ -306,7 +269,6 @@ class CombatBook:
             ev.what = "out of arc" if ev.result is None else "fired"
 
     def _optic(self, fleet, ev: Event, w: Weapon, tg: dict) -> None:
-        """Light held on her for the dwell (the tick it was ordered for): at her range, by her aim."""
         at, light, _, _ = self._geometry(fleet, ev.ship, ev.targets[0], ev.t)
         ev.lands = ev.t + light
         aim = self.aim[ev.ship] * self.harm.aim_factor(ev.ship, ev.t)
@@ -321,8 +283,6 @@ class CombatBook:
 
     def _salvo(self, fleet, i: int, j: int, w: Weapon, t: float, at: np.ndarray, aim: np.ndarray, hull_dir, cold,
                salvos: int = 1) -> dict | None:
-        """Her salvo at j (at: where j is from her when it reaches her; aim: its direction): None if
-        her spine is off the aim by more than the stack's trim."""
         spine = np.asarray(hull_dir[0], dtype=float)
         if not np.isfinite(spine).all() or np.linalg.norm(spine) < 0.5:
             return None
@@ -340,13 +300,11 @@ class CombatBook:
                           salvos)
 
     def _add(self, ev: Event) -> None:
-        """A shot into the log and its indices, in time order (one fired into the past falls in place)."""
         insort(self.log, ev, key=_t)
         insort(self._mine.setdefault(ev.ship, []), ev, key=_t)
         insort(self._shots.setdefault((ev.ship, ev.weapon), []), (ev.t, self._last_of(ev)))
 
     def _last_of(self, ev: Event) -> float:
-        """A shot's last salvo: a merged tick's cycles after its first."""
         w = self.weapon(ev.ship, ev.weapon)
         return ev.t + (ev.salvos - 1) * ((w.interval_s or 0.0) if w is not None else 0.0)
 
@@ -375,15 +333,14 @@ class CombatBook:
         return fleet.c.damage[:n] >= self.harm.hp[:n]
 
     def disarmed_rows(self, fleet, n: int) -> np.ndarray:
-        """Out of the fight, or silenced: every battery she had out (a target to pass over)."""
+        """Out of the fight, or silenced."""
         out = self.out_rows(fleet, n)
         d = self.systems.disarmed_rows()
         out[: min(n, len(d))] |= d[:n]
         return out
 
     def partners(self, t: float, rows: set[int]) -> set[int]:
-        """Whoever fired at these rows from t on, or was fired at by them: flown again with them,
-        so the shots between them are made again on both."""
+        """Whoever fired at these rows from t on, or was fired at by them."""
         out = set()
         for e in self.log[bisect_left(self.log, t - 1e-9, key=_t):]:
             if e.ship in rows or rows & set(e.targets):
@@ -392,13 +349,12 @@ class CombatBook:
         return out - rows
 
     def mend(self, fleet, t: float, rows=None) -> None:
-        """Her damage control by t (Systems.mend): every ship's, or the given rows'."""
+        """Her damage control by t (Systems.mend)."""
         if self.systems.mend(fleet, t, None if rows is None else set(int(x) for x in rows)):
             self.changed()
 
     def forget(self, t: float, rows=None) -> None:
-        """What happened from t on goes (it is flown again): every shot, or those of the given rows
-        (fired by them, or at them). Only the log from t on is read."""
+        """What happened from t on goes (it is flown again)."""
         rows = None if rows is None else set(int(x) for x in rows)
         k = bisect_left(self.log, t - 1e-9, key=_t)
         tail = self.log[k:]
@@ -418,8 +374,7 @@ class CombatBook:
         self.changed()
 
     def state(self, fleet, i: int, t: float | None = None) -> dict:
-        """Her combat state, as the map reads it: at t, her quarters as her last quarters order
-        before it set them (with the label it gave them: her automaton's state); else as flown."""
+        """Her combat state, as the map reads it."""
         c, label = fleet.c, None
         down = {id(o.key): o.state for s in OUT for o in self.systems.lists[s] if o.row == i and o.kind == "weapon"}
         mine = self.weapons[i] if i < len(self.weapons) else []
@@ -458,10 +413,11 @@ RESOLVE = {"stack": "_stack", "strip": "_optic", "dome": "_optic", "panel": "_op
 
 def damage(fleet, event: Event, target: int, t: float) -> dict:
     """The damage function: what a shot does to her when it lands (an energy weapon's at once, plus
-    its light time; a projectile's when it bursts or strikes), by the damage model (astrum/damage.py)."""
+    its light time; a projectile's when it bursts or strikes), by the damage model
+    (astrum/damage.py)."""
     return fleet.combat.harm.hit(fleet, event, target, t)
 
 
 def step(fleet, T0: float, T1: float, rows: np.ndarray) -> None:
-    """The combat step: every block, for every ship engaging (rows). Does nothing yet."""
+    """The combat step: every block, for every ship engaging (rows)."""
     return None

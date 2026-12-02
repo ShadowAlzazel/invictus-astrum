@@ -19,8 +19,7 @@ def _app(tmp_path):
 
 
 def test_a_profile_is_an_engagement_map(tmp_path):
-    """A shared profile carries its engagement (nodes, their actions and ways on); a commander's
-    flies a shared one's map with its own targets and ranges, and carries no stance."""
+    """A shared profile carries its engagement (nodes, their actions and ways on)."""
     shared = load_shared(ROOT / "data" / "profiles.toml")
     root = shared[ROOT_PROFILE]
     assert root.targets == ("hostile",) and root.engagement.start == "close"
@@ -43,11 +42,7 @@ def test_a_profile_is_an_engagement_map(tmp_path):
 
 
 def test_the_registry_reads_a_stack_against_a_hull_by_range(tmp_path):
-    """The Armament tab's gunnery, the simulation's own salvos: a PAPILION's eight channels on a
-    PHALAENA broadside open her hull whole close in (91.2 MJ a channel, a citadel hit twice) and
-    take her 5,000 MJ in under four salvos; at her envelope a quarter of each counts; far out a
-    channel no longer opens her but still damages what it lands on; another target, aspect or hit
-    points move it."""
+    """The Armament tab's gunnery, the simulation's own salvos."""
     c, world = _app(tmp_path)
     g = c.get("/api/ships/papilion/gunnery", params={"target": "phalaena"}).json()
     rows = {r["km"]: r for r in g["rows"]}
@@ -119,7 +114,7 @@ def test_a_stance_is_ordered_inherited_and_kept_in_the_ledger(tmp_path):
     assert c.post("/api/order", json={**o, "unit": "kiki", "profile": "nope"}).status_code == 400
     e = c.get("/api/engagement/sol-demo/kiki-2", params={**q, "t": t + 120}).json()
     assert e["stance"] == "guard" and e["stance_from"]["by"] == "tf-1" and e["profile"] == "wall" and e["readiness"] == 1
-    assert [x["kind"] for x in e["ledger"]] == ["stance", "active", "quarters"]      # the CAPTAIN's readiness, at once
+    assert [x["kind"] for x in e["ledger"]] == ["stance", "active", "quarters"]
     assert e["ledger"][2]["label"] == "Guard: readiness I" and e["ledger"][2]["source"] == "ai"
     f = c.get("/api/engagement/sol-demo/tf-1", params={**q, "t": t + 120}).json()
     assert f["stance"] == "guard" and f["profile"] is None and f["ships"] > 3
@@ -148,10 +143,10 @@ def test_a_patrol_shuttles_and_a_queue_follows_the_same_after_a_rewind(tmp_path)
     assert len(patrol) > 4 and all(l.startswith("patrol to") for _, l in patrol)
     assert [a for a, _ in patrol] == sorted(a for a, _ in patrol) and all(abs((a - fleet.t0) / 600 - round((a - fleet.t0) / 600)) < 1e-6 for a, _ in patrol)
     assert [l[:3] for _, l in queue] == ["180", "270"]
-    fleet.advance(t + 3 * 3600)                       # set back: what it gave itself since is struck, and given again
+    fleet.advance(t + 3 * 3600)
     fleet.reach(t + 86400)
     assert (_legs(fleet, "kiki-1"), _legs(fleet, "kiki-2")) == (patrol, queue)
-    c.post("/api/order", json={**o, "unit": "kiki", "t": t + 3 * 3600, "stance": "guard"})   # flown again from then
+    c.post("/api/order", json={**o, "unit": "kiki", "t": t + 3 * 3600, "stance": "guard"})
     fleet.reach(t + 86400)
     assert (_legs(fleet, "kiki-1"), _legs(fleet, "kiki-2")) == (patrol, queue)
 
@@ -170,7 +165,6 @@ def test_an_order_onto_another_sides_ship_engages_at_her_focus_range(tmp_path):
 
 
 def _ai(fleet, kinds=None):
-    """The AI's orders in the book: (moment, ship, kind, label, target), of these kinds only."""
     B = fleet.book
     names = {v: k for k, v in KIND.items()}
     return [(float(B.at[e]), fleet.c.ids[B.ship[e]], names[int(B.kind[e])], B.of(e).label or B.of(e).burn.get("label"),
@@ -178,7 +172,6 @@ def _ai(fleet, kinds=None):
 
 
 def _hunt(c, t, stance="aggressive", unit="tf-3", map="hold-the-line", **range_km):
-    """Her stance, and a profile of the commander's that engages bogeys too (flying a shared map)."""
     c.post("/api/profiles", json={"player": "arcvs", "name": "Hunters", "map": map,
                                   "targets": ["hostile", "unknown"], "range": range_km})
     return c.post("/api/order", json={"scenario": "sol-demo", "player": "arcvs", "unit": unit, "t": t,
@@ -186,7 +179,6 @@ def _hunt(c, t, stance="aggressive", unit="tf-3", map="hold-the-line", **range_k
 
 
 def _drive(c, t0, t1):
-    """The fleet flown to t1: the AI is handed it at its front edge, at the moments it asks for."""
     fleet = c.app.state.world.fleet(c.app.state.world.scenarios["sol-demo"])
     fleet.reach(t1)
     return fleet
@@ -203,34 +195,34 @@ def test_the_ai_reads_only_its_sides_picture(tmp_path):
     assert np.isfinite(sp.r[own]).all() and set(sp.said) == set(np.flatnonzero(own).tolist())
     unseen = ~own & ~sp.shown
     assert unseen.any() and np.isnan(sp.r[unseen]).all() and np.isnan(sp.v[unseen]).all()
-    got = _ai(fleet)                                # at the flight's front edge, the first block: readiness to order;
-    assert {x[0] for x in got} == {fleet.t0 + 600}           # nothing the sweep holds is near any ship: no more
+    got = _ai(fleet)
+    assert {x[0] for x in got} == {fleet.t0 + 600}
     assert {x[3] for x in got if x[2] == "quarters"} == {"Hold ground: readiness II", "Return fire: readiness II", "Guard: readiness I"}
-    assert {x[1] for x in got if x[2] == "active"} == {f"raider-{k}" for k in range(1, 11)}       # (on guard, they ping)
+    assert {x[1] for x in got if x[2] == "active"} == {f"raider-{k}" for k in range(1, 11)}
     assert host.ai.wants(sc, fleet, t + 60) == {}
 
 
 def test_aggressive_ships_enter_combat_on_what_they_see_and_the_book_keeps_it(tmp_path):
     """Aggressive: general quarters (a quarters order, her sensors pinging), and a target of her
-    profile's in range takes her into her engagement: station on it. A replay gives the same."""
+    profile's in range takes her into her engagement: station on it."""
     c, world = _app(tmp_path)
     fleet = world.fleet(world.scenarios["sol-demo"])
     t = fleet.t0 + 600
     assert _hunt(c, t) == 200
     _drive(c, t, t + 6 * 3600)
     mine = [x[2:] for x in _ai(fleet) if x[1] == "tf3-es-1"]
-    k = mine.index(("quarters", "Aggressive: readiness I", None))      # (before it, at the first block: her written stance's)
+    k = mine.index(("quarters", "Aggressive: readiness I", None))
     assert mine[k:k + 2] == [("quarters", "Aggressive: readiness I", None), ("active", None, None)]
     assert mine[k + 2][:2] == ("goto", "station on bogey") and mine[k + 2][2].startswith("ghost-")
     cap = c.app.state.sim.host.ai.overseer(world.scenarios["sol-demo"], fleet)
     i = fleet.c.row["tf3-es-1"]
     on = [cap.captains[k].m.at.target for k in cap.engaged if fleet.c.ids[k].startswith("tf3")]
     ghosts = sum(fleet.c.ids[k].startswith("ghost") for k in range(fleet.c.n) if fleet.c.spec[k] is not None)
-    assert len(set(on)) == min(len(on), ghosts)                    # (spread: one to a target before two)
+    assert len(set(on)) == min(len(on), ghosts)
     assert cap.captains[i].m.at.node == "close" and i in cap.engaged and fleet.pinging(t + 6 * 3600)[i]
-    assert fleet.c.stand[i] == pytest.approx(0.9 * 1000e3)            # her focus battery's envelope (the domes' point defence)
+    assert fleet.c.stand[i] == pytest.approx(0.9 * 1000e3)
     got = _ai(fleet)
-    fleet.advance(t + 3600)                           # a replay gives them as given; the AI does not decide again
+    fleet.advance(t + 3600)
     _drive(c, t + 3600, t + 6 * 3600)
     assert _ai(fleet) == got
 
@@ -245,12 +237,12 @@ def test_a_map_order_overrules_the_ais_later_orders(tmp_path):
     assert mine("tf3-es-1") and mine("tf3-es-2")
     c.post("/api/order", json={"scenario": "sol-demo", "player": "arcvs", "unit": "tf3-es-1", "t": t + 300, "g": 0})
     after = lambda sid: [x for x in mine(sid) if x[0] > t + 300]
-    assert not after("tf3-es-1") and after("tf3-es-2")  # hers after it go; the others' stand
+    assert not after("tf3-es-1") and after("tf3-es-2")
     cap = c.app.state.sim.host.ai.overseer(world.scenarios["sol-demo"], fleet)
-    assert not cap.captains[fleet.c.row["tf3-es-1"]].m.engaged                  # her MINERVA set back too
+    assert not cap.captains[fleet.c.row["tf3-es-1"]].m.engaged
     front = fleet.t
-    _drive(c, t + 300, front + 3600)                 # and it decides for her again, at its next moment
-    again = after("tf3-es-1")                        # (her readiness ordered again, then her station)
+    _drive(c, t + 300, front + 3600)
+    again = after("tf3-es-1")
     assert [x[2] for x in again] == ["quarters", "active", "goto"] and all(x[0] >= front - 1e-6 for x in again)
 
 
@@ -264,9 +256,9 @@ def test_return_fire_enters_combat_on_a_ship_engaging_her(tmp_path):
     assert r.json()["ship"]["goal"]["target"]["engage"]
     _drive(c, t, t + 3600)
     assert ("tf3-es-1", "goto", "station on bogey", "ghost-1") in {x[1:] for x in _ai(fleet)}
-    assert not any(x[1] == "tf3-es-2" for x in _ai(fleet, ("goto", "fire")))   # not engaged: holds her fire
+    assert not any(x[1] == "tf3-es-2" for x in _ai(fleet, ("goto", "fire")))
     e = c.get("/api/engagement/sol-demo/tf3-es-2", params={"player": "arcvs", "t": t + 3600}).json()
-    assert (e["stance"], e["readiness"], e["combat"]["quarters"]) == ("return-fire", 2, 2)     # (readiness II as she stood: no new order)
+    assert (e["stance"], e["readiness"], e["combat"]["quarters"]) == ("return-fire", 2, 2)
 
 
 def test_hold_ground_faces_its_target_and_never_moves(tmp_path):
@@ -295,7 +287,7 @@ def test_guard_loses_her_target_waits_and_goes_back_to_her_post(tmp_path):
     import math
     from astrum.frames import to_aer
     from astrum.sim import Order
-    brg, el, _ = to_aer(fleet.c.r[j] - fleet.c.r[i])           # GHOST 1 burns away from her, harder than she chases
+    brg, el, _ = to_aer(fleet.c.r[j] - fleet.c.r[i])
     fleet.command(Order("ghost-1", t + 1800, "burn", burn={"bullseye": "system", "bearing": math.degrees(brg),
                                                            "elevation": math.degrees(el), "g": 0.63, "duration_s": 12 * 3600},
                         source="map"))
@@ -317,15 +309,15 @@ def test_turn_points_her_hull_and_flies_nothing(tmp_path):
     t = fleet.t0 + 600
     o = {"scenario": "sol-demo", "player": "arcvs", "t": t, "g": 0.3}
     r = c.post("/api/order", json={**o, "unit": "kiki-1", "mode": "turn", "target": {"body": "moon"}})
-    assert r.status_code == 200 and r.json()["ship"]["mode"] == "station"          # she holds where she is
+    assert r.status_code == 200 and r.json()["ship"]["mode"] == "station"
     i = fleet.c.row["kiki-1"]
     pos = world.table("sol").positions(t)
     u = pos["moon"] - fleet.positions_at(t)["kiki-1"]
     assert float(fleet.c.dir[i] @ (u / np.linalg.norm(u))) > 0.9999
-    c.post("/api/order", json={**o, "unit": "kiki-2", "target": {"body": "mars"}})              # flying an order:
+    c.post("/api/order", json={**o, "unit": "kiki-2", "target": {"body": "mars"}})
     c.post("/api/order", json={**o, "unit": "kiki-2", "t": t + 1800, "mode": "turn", "target": {"bullseye": "burn", "aer": [90, 0, 1000]}})
     fleet.reach(t + 3600)
     j = fleet.c.row["kiki-2"]
-    assert not fleet.c.goal[j] and fleet.c.thrust[j] == 0                            # she drops it, and turns
+    assert not fleet.c.goal[j] and fleet.c.thrust[j] == 0
     last = c.get("/api/engagement/sol-demo/kiki-2", params={"player": "arcvs", "t": t + 3600}).json()["ledger"][0]
-    assert last["kind"] == "face" and last["label"].startswith("turn to 090°")         # one order: dropped, and turned
+    assert last["kind"] == "face" and last["label"].startswith("turn to 090°")

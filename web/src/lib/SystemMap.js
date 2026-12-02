@@ -167,11 +167,7 @@ export class SystemMap {
     }
   }
 
-  // Pictures are asked for a little ahead of the clock; each frame draws the clock's own moment,
-  // every position drawn straight between the two pictures around it (or carried on from the last
-  // two, if the next is late), so motion is smooth however the pictures arrive. A picture replaces
-  // any asked for at or after its moment (an order changed what they showed). The state is made
-  // once at the start of a frame, so the scene, the overlay and the cursor all draw the same instant.
+  // Pictures are asked for a little ahead of the clock.
   setState(state) {
     const keep = this._frames.filter((f) => f.system === state.system && f.t < state.t - 1e-6);
     this._frames = [...keep, state].slice(-12);         // (a third of a second of pictures pushed even 40 a second: the clock draws 0.1 s behind the newest)
@@ -189,13 +185,13 @@ export class SystemMap {
     this.rings = [1, 2, 3, 4, 5].map(() => { const l = new THREE.Line(circle, this.ringMat); this.bullGroup.add(l); return l; });
     const spokes = [];
     for (let b = 30; b < 360; b += 30) {
-      const t = (b * Math.PI) / 180;            // clockwise from 000 seen from Eve: local (cos, 0, sin) in three
+      const t = (b * Math.PI) / 180;
       spokes.push(new THREE.Vector3(Math.cos(t) * 0.2, 0, Math.sin(t) * 0.2), new THREE.Vector3(Math.cos(t), 0, Math.sin(t)));
     }
     this.spokes = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(spokes), this.spokeMat);
     this.north = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 0, 0), new THREE.Vector3(1.08, 0, 0),           // 000
-      new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.25, 0)]), this.northMat);   // Eve
+      new THREE.Vector3(0, 0, 0), new THREE.Vector3(1.08, 0, 0),
+      new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.25, 0)]), this.northMat);
     this.bullGroup.add(this.spokes, this.north);
     for (const o of this.bullGroup.children) o.frustumCulled = false;
   }
@@ -243,7 +239,7 @@ export class SystemMap {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight, n = rel.length / 3;
     const ox = origin[0] - this.focus[0], oy = origin[1] - this.focus[1], oz = origin[2] - this.focus[2];
     for (let k = 0; k < n; k++) {
-      const X = ox + rel[3 * k], Y = oz + rel[3 * k + 2], Z = -(oy + rel[3 * k + 1]);      // (as toThree)
+      const X = ox + rel[3 * k], Y = oz + rel[3 * k + 2], Z = -(oy + rel[3 * k + 1]);
       const vx = v[0] * X + v[4] * Y + v[8] * Z + v[12], vy = v[1] * X + v[5] * Y + v[9] * Z + v[13];
       const vz = v[2] * X + v[6] * Y + v[10] * Z + v[14];
       if (vz >= 0) { out[2 * k] = out[2 * k + 1] = NaN; continue; }
@@ -260,7 +256,7 @@ export class SystemMap {
     return s ? (r / s.depth) * this._pxPerRad : 0;
   }
 
-  // which button does what to the view: left pans, or (a selection box drawn with it) the middle does
+  // which button does what to the view.
   setLeftDrag(how) {
     this.controls.mouseButtons = how === 'pan' ? { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
       : { LEFT: -1, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
@@ -295,7 +291,7 @@ export class SystemMap {
     return (off <= this.camera.position.length() && this.planeAt(px, py)) || this.planeAt(px, py, this.focus);
   }
 
-  // bearing, elevation, range from the active bullseye (display geometry on server-sent axes)
+  // bearing, elevation, range from the active bullseye (display geometry on server-sent axes).
   aer(p) {
     const b = this.bullseye();
     if (!b) return null;
@@ -361,9 +357,7 @@ export class SystemMap {
   }
 
   // one eased step of zoom. The target sits at the scene origin, so zoom is scaling the camera's
-  // offset. Zooming in with nothing followed keeps the point under the cursor under the cursor:
-  // the target slides toward it (the slide becomes a focus shift in _recentre). Zooming out
-  // stays centred, or repeated zoom-outs would drift the view into empty space.
+  // offset.
   _zoomStep() {
     if (Math.abs(this._zoomPending) < 1e-4) { this._zoomPending = 0; return; }
     const step = this._zoomPending * 0.3;
@@ -385,7 +379,7 @@ export class SystemMap {
     if (shift) { this.camera.position.add(shift); this.controls.target.add(shift); }
   }
 
-  // nothing may sit inside a body: push the camera back out to just above the surface
+  // nothing may sit inside a body.
   _keepOutside() {
     if (!this.state) return;
     const cam = fromThree(this.camera.position);
@@ -404,11 +398,10 @@ export class SystemMap {
   }
 
   _recentre() {
-    // keep the camera's target at the scene origin: move the float64 focus instead
     const t = this.controls.target;
     if (t.lengthSq() === 0) return;
     const d = fromThree(t);
-    if (this.follow && !this._fly) this.follow = null;     // the user panned away from the body
+    if (this.follow && !this._fly) this.follow = null;
     this.focus = [this.focus[0] + d[0], this.focus[1] + d[1], this.focus[2] + d[2]];
     this.camera.position.sub(t);
     t.set(0, 0, 0);
@@ -431,7 +424,6 @@ export class SystemMap {
     this.controls.update();
     this._recentre();
     this._keepOutside();
-    // last line of defence: a non-finite camera would blank the map for good
     const c = this.camera.position;
     if (!(isFinite(c.x) && isFinite(c.y) && isFinite(c.z)) || c.lengthSq() === 0 || !this.focus.every(isFinite)) {
       this.camera.position.copy(this._lastGood);
@@ -448,7 +440,7 @@ export class SystemMap {
     const fs = this._frames, n = fs.length;
     if (!n) return null;
     let i = fs.findIndex((f) => f.t >= T);
-    if (i < 0) i = n - 1;                                // past the last picture: carry on from the last two
+    if (i < 0) i = n - 1;
     if (T == null || i === 0 || Math.abs(fs[i].t - T) < 1e-6) return fs[i];
     const a = fs[i - 1], b = fs[i], u = Math.min((T - a.t) / (b.t - a.t), 2);
     const mix = (A, B) => {
@@ -481,7 +473,7 @@ export class SystemMap {
     this._stalk(this.stalks[1], hp);
   }
 
-  // drop line from a point to the bullseye plane: the third dimension at a glance
+  // drop line from a point to the bullseye plane.
   _stalk(line, p) {
     const f = p && this.layers.bullseye ? this.footOf(p) : null;
     line.visible = !!f && Math.hypot(...sub(p, f)) > 1e-6 * Math.hypot(...sub(p, this.focus)) + 1;

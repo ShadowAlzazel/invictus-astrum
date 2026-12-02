@@ -1,17 +1,9 @@
-"""Gravity wells and zones.
-
-Each body owns nested regions, innermost first:
-
-    interior   below the surface
-    orbis      the surface out to the authored Orbis edge: the shore, joint command's ground
-    well       the body's sphere of influence (Laplace): its gravity dominates the parent's
-    hill       the Hill sphere: where a satellite can stay bound to it at all
-    astrum     everything outside every well: the system's open space
-
-Stars also carry a habitable zone and a snow line; magnetised bodies a magnetopause.
-Formulas are the standard first-order ones and say so; they are for judging space, not for
-integrating trajectories (that is `fields.py`).
-"""
+"""Gravity wells and zones. Each body owns nested regions, innermost first: interior below the
+surface orbis the surface out to the authored Orbis edge: the shore, joint command's ground well
+the body's sphere of influence (Laplace): its gravity dominates the parent's hill the Hill
+sphere: where a satellite can stay bound to it at all astrum everything outside every well: the
+system's open space Stars also carry a habitable zone and a snow line; magnetised bodies a
+magnetopause."""
 from __future__ import annotations
 
 import math
@@ -67,7 +59,7 @@ def body_zones(system: StellarSystem, b: Body) -> BodyZones:
 
 
 def wind_pressure(system: StellarSystem, positions: dict[str, np.ndarray], x: np.ndarray) -> float:
-    """Stellar-wind dynamic pressure at x, Pa: each star's 1 AU value falling as 1/r²."""
+    """Stellar-wind dynamic pressure at x, Pa."""
     p = 0.0
     for s in system.stars():
         r = np.linalg.norm(x - positions[s.id])
@@ -78,8 +70,7 @@ def wind_pressure(system: StellarSystem, positions: dict[str, np.ndarray], x: np
 
 def magnetopause(system: StellarSystem, positions: dict[str, np.ndarray], b: Body) -> float | None:
     """Sub-stellar magnetopause stand-off distance from the body's centre, m (Chapman–Ferraro
-    pressure balance for a compressed dipole). Dipole-only: Jupiter's and Saturn's real
-    magnetospheres are inflated by internal plasma and sit 1.5–2× further out."""
+    pressure balance for a compressed dipole)."""
     if b.magnetic is None:
         return None
     p = wind_pressure(system, positions, positions[b.id])
@@ -94,11 +85,7 @@ def all_zones(system: StellarSystem) -> dict[str, BodyZones]:
 
 
 def classify(system: StellarSystem, positions: dict[str, np.ndarray], x) -> dict:
-    """Which body's space a point is in, and how deep.
-
-    Walk down the tree from the root, entering a child whenever the point is inside its sphere
-    of influence. Inside a binary, the component that pulls harder at the point dominates.
-    """
+    """Which body's space a point is in, and how deep."""
     x = np.asarray(x, dtype=float)
     zones = all_zones(system)
     current = system[system.root]
@@ -111,7 +98,7 @@ def classify(system: StellarSystem, positions: dict[str, np.ndarray], x) -> dict
             if z.soi is not None and np.linalg.norm(x - positions[c.id]) < z.soi:
                 nxt = c
                 break
-        if current.components:                                   # descend into the heavier pull
+        if current.components:
             pulls = [(system[c].gm / max(np.linalg.norm(x - positions[c]), 1.0) ** 2, c) for c in current.components]
             comp = system[max(pulls)[1]]
             if nxt is None:
@@ -124,7 +111,7 @@ def classify(system: StellarSystem, positions: dict[str, np.ndarray], x) -> dict
     dom = current
     r = float(np.linalg.norm(x - positions[dom.id]))
     z = zones[dom.id]
-    region = "astrum" if dom.kind == "star" else "well"         # open space is the stars' own
+    region = "astrum" if dom.kind == "star" else "well"
     if z.orbis is not None and r < z.orbis:
         region = "orbis"
     if dom.radius > 0 and r < dom.radius:

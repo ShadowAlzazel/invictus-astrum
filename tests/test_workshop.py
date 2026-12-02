@@ -16,7 +16,7 @@ def doc_of(name):
 def test_writer_round_trips_every_shipped_system(name):
     doc = doc_of(name)
     again = tomllib.loads(workshop.dumps(doc))
-    again.setdefault("binary", [])                       # an empty table list is not written
+    again.setdefault("binary", [])
     assert again == doc
     assert build_system(again).bodies.keys() == build_system(doc).bodies.keys()
 

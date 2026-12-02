@@ -30,7 +30,7 @@ def test_ecliptic_pole_and_galactic_frame():
 
 
 def test_pole_frame_node_is_iau_convention():
-    F = pole_frame(math.radians(268.0566), math.radians(64.4953))   # Jupiter
+    F = pole_frame(math.radians(268.0566), math.radians(64.4953))
     ra, dec = vec_to_radec(F[:, 0])
     assert math.degrees(ra) == pytest.approx(358.0566, abs=1e-6) and abs(dec) < 1e-12
 
@@ -38,7 +38,7 @@ def test_pole_frame_node_is_iau_convention():
 def test_sky_frame_axes():
     S = sky_frame(math.radians(10), math.radians(20))
     assert np.allclose(S[:, 2], radec_to_vec(math.radians(10), math.radians(20)))
-    assert S[2, 0] > 0                                                # north has positive z
+    assert S[2, 0] > 0
     assert np.allclose(S.T @ S, np.eye(3))
 
 

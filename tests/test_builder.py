@@ -12,7 +12,7 @@ def star(b):
 def test_every_error_is_reported_at_once():
     b = SystemBuilder("x", "X")
     star(b)
-    b.body("p", "planet", parent="s", radius_km=1000, orbit={"a_au": 1})               # no mass
+    b.body("p", "planet", parent="s", radius_km=1000, orbit={"a_au": 1})
     b.body("q", "planet", parent="nowhere", gm_km3s2=1, radius_km=1, orbit={"a_au": 1})
     b.body("r", "planet", parent="s", gm_km3s2=1, radius_km=1, orbit={"a_au": 1, "e": 1.2})
     with pytest.raises(BuildError) as err:

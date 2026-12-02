@@ -28,16 +28,12 @@
   $: name = ordering ? map?.contactName?.(ordering.unit) ?? ordering.unit : '';
   $: selShips = chosen ? new Set(shipsUnder(contacts, state, chosen)) : new Set();
 
-  // what the cursor points at now; App asks for it when the order is given
   export function aim() { return ordering && map ? aimAt(map, ordering.unit, ordering.ships, cursor, ordering.tilt, ordering.plane) : null; }
-  // Eve and Haid from her own height, or from the bullseye (level: on its plane)
   function togglePlane() { ordering.plane = ordering.plane === 'bullseye' ? 'her' : 'bullseye'; ordering.tilt = 0; ordering = ordering; }
   $: onBull = ordering?.plane === 'bullseye';
   $: note = onBull ? (ordering.tilt ? `${elev(ordering.tilt)} of the bullseye` : 'level with the bullseye')
                    : (ordering?.tilt ? `${elev(ordering.tilt)} from her` : 'level with her, along the bullseye');
 
-  // keys while aiming (lib/keys.js): the telegraph up and down (Shift: by 0.01 g), tilt toward Eve
-  // or Haid, and Eve and Haid from her own height or from the bullseye's plane
   export function key(e) {
     if (!ordering || !grp) return false;
     if (is(e, 'up') || is(e, 'down')) {
@@ -89,17 +85,15 @@
     ctx.clearRect(0, 0, W, H);
     if (!map?.state || !style) return;
     const F = style.palette.fuchsia, C = style.palette.cyan ?? '#9ff0ff', E = style.palette.engage ?? '#ff3046';
-    // orders being flown: every ship's vector, the selected one bright with its time to target
     for (const [id, s] of Object.entries(state?.ships ?? {})) {
       if (!s.goal?.aim_km) continue;
       const a = map.project(map.position({ kind: 'contact', id })), b = map.project(s.goal.aim_km);
       if (!a || !b) continue;
-      const on = selShips.has(id), hue = s.goal.target?.engage ? E : C;      // an engage in red
+      const on = selShips.has(id), hue = s.goal.target?.engage ? E : C;
       line(a, b, col(hue, on ? 0.85 : 0.3), on ? 1.4 : 1, [6, 4]);
       diamond(b, on ? 5 : 3.5, col(hue, on ? 0.9 : 0.35));
       if (on && !ordering && sel?.id === id) label([`${s.goal.label}`, `ETA ${hms(s.goal.eta_s)} · ${s.goal.g} g`, `${km(s.goal.range_km)} to go`], b.x, b.y, hue);
     }
-    // the order being aimed
     const aimed = aim();
     if (aimed) {
       const a = map.project(aimed.from), b = map.project(aimed.to);
@@ -107,7 +101,7 @@
         const pass = ordering.mode === 'attack' && ordering.then === 'pass';
         const ballistic = (ordering.mode === 'move' && ordering.then === 'ballistic') || pass, est = estimate(aimed, shown, ballistic), hd = heading(map, aimed);
         line(a, b, col(F, 0.95), 1.6);
-        if (ordering.ships.length > 1 || ordering.ships[0] !== ordering.unit) {      // each ship's own line, offset kept
+        if (ordering.ships.length > 1 || ordering.ships[0] !== ordering.unit) {
           for (const id of ordering.ships) {
             const p = map.position({ kind: 'contact', id });
             if (!p) continue;

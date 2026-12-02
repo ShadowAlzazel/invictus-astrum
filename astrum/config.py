@@ -1,12 +1,4 @@
-"""The two settings files, loaded strictly.
-
-config.toml  how the tools run: paths, server, clock, orbit sampling.
-style.toml   how the map looks: palette, affiliation frames and colours, echelon marks,
-             display sizes by tactical role. Edit freely; the map reloads it live.
-
-Neither changes what is true: systems, players and scenarios live in data/.
-Unknown keys are errors and every problem is listed at once, so a typo fails loudly.
-"""
+"""The two settings files, loaded strictly."""
 from __future__ import annotations
 
 import re
@@ -144,7 +136,7 @@ def load_style(path: str | Path) -> dict:
             problems.append(f"[formation_role.{r}] words is a list of callsign words or phrases")
     if problems:
         raise ConfigError(path.name, problems)
-    for spec in doc.get("formation_role", {}).values():     # what the map draws and names, made from the blocks
+    for spec in doc.get("formation_role", {}).values():
         spec["marks"] = [blocks[b]["draw"] for b in spec["blocks"]]
         spec.setdefault("label", " ".join(blocks[b].get("label", b.title()) for b in spec["blocks"]))
     return doc

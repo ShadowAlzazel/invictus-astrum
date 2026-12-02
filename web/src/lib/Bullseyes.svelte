@@ -1,11 +1,5 @@
 <script>
-  // The bullseyes, one to a row: bearings and ranges everywhere read from the one chosen. The star
-  // centre (the stellar plane) is always first and always there; players.toml's come next; a
-  // commander's own, made here, can be deleted here (orders already given off one keep flying).
-  // A new one stands at what is selected: a body, a unit's place now, or a point picked on the map
-  // (carried with the body whose space it is in, unless told otherwise). Under the list: whether
-  // orders aim level with the chosen bullseye's plane (a formation above it comes down to it) or
-  // keep the ship's own height; B while aiming switches it too.
+  // The bullseyes, one to a row.
   import { api } from './api.js';
   import { cap, keymap } from './keys.js';
 
@@ -48,7 +42,7 @@
     } catch (e) { error = String(e.message ?? e); }
   }
   async function drop(b) {
-    if (dropping !== b.id) { dropping = b.id; return; }        // a second click deletes
+    if (dropping !== b.id) { dropping = b.id; return; }
     dropping = null;
     try {
       await api.dropBullseye(playerId, b.id);

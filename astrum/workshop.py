@@ -1,16 +1,4 @@
-"""The system workshop: build, check and save stellar systems from the map.
-
-The map's builder edits a *document*: the same structure a system TOML file has, as JSON
-({system, frame, body[], binary[], ephemeris?}). The server is the only judge of it:
-
-    schema()            what the form may offer: kinds, units, planes, frames, roles, presets
-    check(doc)          build it; every error and warning, and the built system if it built
-    save(doc, ...)      write it to data/systems/<id>.toml, atomically
-    source(path)        a system file as a document, to edit or copy
-
-Files the workshop writes start with WORKSHOP_MARK. Only those may be overwritten from the map;
-hand-written files (sol.toml, with its comments and sources) are copied, never replaced.
-"""
+"""The system workshop: build, check and save stellar systems from the map."""
 from __future__ import annotations
 
 import json
@@ -95,7 +83,7 @@ def save(doc: dict, folder: Path, overwrite: bool = False) -> Path:
             raise WorkshopError(f"{path.name} was written by hand; save under a new id to keep it intact")
         if not overwrite:
             raise WorkshopError(f"{path.name} exists; confirm to overwrite it")
-    for other in folder.glob("*.toml"):                 # one id, one file
+    for other in folder.glob("*.toml"):
         if other != path:
             try:
                 with other.open("rb") as f:
@@ -143,7 +131,7 @@ def _table(name: str, d: dict, array: bool) -> str:
     lines = [head]
     simple = [(a, b) for a, b in d.items() if b is not None and not isinstance(b, dict)]
     nested = [(a, b) for a, b in d.items() if isinstance(b, dict)]
-    lines += [f"{_key(a)} = {_value(b)}" for a, b in simple + nested]   # inline tables after scalars
+    lines += [f"{_key(a)} = {_value(b)}" for a, b in simple + nested]
     return "\n".join(lines)
 
 

@@ -1,31 +1,4 @@
-"""Drives: from the bench's technical patterns to the figures the simulation flies on.
-
-    data/ships/drives.toml
-      [fuel.<id>]     what burns: ceiling_kms (perfect burn and nozzle), split by mass, density, catalyst
-      [tamper.<id>]   what it burns in: density, mean charge, how it confines, what neutron capture adds
-      [mark.<id>]     the pattern: phi (burn fraction), eta (nozzle efficiency), hull heat share, and
-                      what one of its engines and its tank are rated to (rated_engine_mn, rated_dv_kms)
-      [mix.<id>]      standard stores: f (fuel's share of the propellant), fuel, tamper, n_frac
-      [block.<id>]    the engines: banks × per_bank, and hz, reactions per engine per second (a drive
-                      may fit several blocks: block = ["a", "b", "b"], all at one hz)
-      [stores]        the standardised antimatter bunker
-      [drive.<id>]    what a class connects to: a mark, a mix and a block (and thrust_mn); or the
-                      simulation's figures typed directly. A figure typed on a drive wins over the
-                      one the pattern gives, so the bench can be overruled one figure at a time.
-
-The simulation reads four figures from a drive: thrust_mn, exhaust_kms, pulse_rate_hz and
-hull_heat_fraction. The translation from the pattern:
-
-    k    = phi · eta                                                 share of the yield in the jet
-    X    = f · (1 − confinement · f²) · (1 + capture · n · (1 − f))  the mix's yield
-    vₑ   = ceiling · √(k · X)
-    rate = Σ banks · per_bank · hz
-
-vₑ² ∝ k is exact on the bench's mark ladder. confinement and capture belong to the tamper and
-are fitted to DRIVE_TEST_AND_BENCH: every exhaust velocity there comes back within 0.3%.
-Everything per class (propellant split, antiprotons, tank volume, pellet, energy per pulse)
-follows from these and the class's thrust and propellant; see block_figures and store_figures.
-"""
+"""Drives: from the bench's technical patterns to the figures the simulation flies on."""
 from __future__ import annotations
 
 import math
@@ -61,7 +34,7 @@ def exhaust_kms(ceiling: float, phi: float, eta: float, x: float) -> float:
 
 @dataclass
 class Built:
-    """A drive resolved from its pattern: the technical figures and the four the simulation uses."""
+    """A drive resolved from its pattern."""
     mark: str
     mix: str
     block: str | list | None
@@ -183,7 +156,8 @@ class Catalogue:
 
     # ---- translating ------------------------------------------------------------------------------
     def build(self, mark: str, mix: str, block: str | list | None = None) -> Built:
-        """A pattern resolved: any mark with any mix and block (or blocks), so patterns can be swapped freely."""
+        """A pattern resolved: any mark with any mix and block (or blocks), so patterns can be
+        swapped freely."""
         m, x = self.mark[mark], self.mix[mix]
         fuel = self.fuel[x["fuel"]]
         tamper = self.tamper.get(x.get("tamper"), {})
@@ -198,7 +172,7 @@ class Catalogue:
 
     def resolve(self, drive_id: str) -> tuple[dict, Built | None]:
         """A drive's simulation figures (raw, in the registry's figure forms) and, if it is built
-        from a pattern, the pattern. A figure typed on the drive wins over the pattern's."""
+        from a pattern, the pattern."""
         d = self.drive[drive_id]
         built = self.build(d["mark"], d["mix"], d.get("block")) if "mark" in d and "mix" in d else None
         sim = {}
@@ -215,7 +189,7 @@ class Catalogue:
         return {**sim, "typed": typed}, built
 
     def block_name(self, block: str | list | None) -> str | None:
-        """A drive's blocks by name, the same ones counted: "Old Forest block, 1 × 5 + Old Forest block, 2 × 3 (2)"."""
+        """A drive's blocks by name, the same ones counted."""
         ids = blocks_of(block)
         return " + ".join(self.block[b]["name"] + (f" ({ids.count(b)})" if ids.count(b) > 1 else "")
                           for b in dict.fromkeys(ids)) or None

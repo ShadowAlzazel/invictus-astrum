@@ -1,19 +1,4 @@
-"""The order book: every order given to a fleet, as rows.
-
-An order as given (Given) is said once: its id, the unit it was given to (a ship, or a formation),
-what it is (go to, burn, a new g, cut the drive), its target, its label, its g. It goes to one or
-more ships: a row for each (an event, applied to her at its moment), pointing at what was given
-and saying her own part of it (her place in the formation). Ships flying an order point at their
-event (Classis column `order`); what the map shows of an order is read from the book.
-
-Events are kept in time order (`queue`). The fleet applies them as it flies, and after setting
-back to a checkpoint it finds where it is in them by time: a checkpoint at t has given every
-event before t, none at t or after. Nothing is ever counted, so an order given into the past
-cannot shift what a checkpoint has given.
-
-The book only grows while the fleet lives: an order set back by a rewind is flown again from it,
-not given again.
-"""
+"""The order book: every order given to a fleet, as rows."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -91,19 +76,18 @@ class OrderBook:
         return self.given[int(self.gid[e])]
 
     def before(self, t: float) -> int:
-        """How many events come before t (a checkpoint at t has given exactly these). Moments are
-        seconds from J2000, ~1e9: a microsecond tells them apart where a nanosecond cannot."""
+        """How many events come before t (a checkpoint at t has given exactly these)."""
         return int(np.searchsorted(self._qat, t - 1e-6, side="right"))
 
     def last_of(self, kinds: tuple[int, ...], t: float) -> tuple[np.ndarray, np.ndarray]:
-        """Of the events of these kinds before t, each ship's last: (ships, their events)."""
+        """Of the events of these kinds before t, each ship's last."""
         q = self.queue[: self.before(t)][::-1]
         q = q[np.isin(self.kind[q], kinds)]
         ships, first = np.unique(self.ship[q], return_index=True)
         return ships, q[first]
 
     def last_set(self, ship: int, key: str, t: float) -> int:
-        """Her last STANCE event before t that sets this key (stance, profile); -1 if none."""
+        """Her last STANCE event before t that sets this key (stance, profile)."""
         q = self.queue[: self.before(t)]
         for e in q[(self.kind[q] == STANCE) & (self.ship[q] == ship)][::-1]:
             if key in self.of(e).target:
@@ -111,7 +95,7 @@ class OrderBook:
         return -1
 
     def queued(self, ship: int, after: str, t: float) -> int:
-        """Her QUEUE event before t that follows the order with this id; -1 if none."""
+        """Her QUEUE event before t that follows the order with this id."""
         q = self.queue[: self.before(t + 2e-6)]
         for e in q[(self.kind[q] == QUEUE) & (self.ship[q] == ship)][::-1]:
             if self.of(e).target.get("after") == after:
@@ -130,7 +114,7 @@ class OrderBook:
         return ev
 
     def strike(self, events: np.ndarray) -> np.ndarray:
-        """Take events out of the queue (withdrawn). Returns where in the queue each was."""
+        """Take events out of the queue (withdrawn)."""
         where = np.flatnonzero(np.isin(self.queue, events))
         self.struck[events] = True
         self.queue, self._qat = np.delete(self.queue, where), np.delete(self._qat, where)
@@ -144,6 +128,6 @@ class OrderBook:
 
     def given_since(self, t0: float, given: int, ships: np.ndarray) -> np.ndarray:
         """Of the first `given` events of the queue (those a fleet has given), the ones from t0 on
-        for the given ships, in time order: what flying those ships again from t0 gives again."""
+        for the given ships, in time order."""
         ev = self.queue[self.before(t0):given]
         return ev[np.isin(self.ship[ev], ships)]

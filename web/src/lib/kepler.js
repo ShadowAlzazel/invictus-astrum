@@ -13,9 +13,7 @@ export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * 
 export const len = (a) => Math.hypot(a[0], a[1], a[2]);
 export const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 
-// the body whose well a point is in: the smallest well about it; in a binary's, the component
-// that pulls harder; out of every well, the star (bodies: the system's, as /api/system gives them,
-// byId: the same by id, at: where each is)
+// the body whose well a point is in.
 export function dominant(bodies, byId, at, p) {
   let best = null;
   for (const b of bodies) {
@@ -64,37 +62,36 @@ export function conic(r, v, mu, limit, n = 96, half = null) {
   return { pts, closed: false };
 }
 
-// the orbit she goes onto, going free at rel off a body of mu: circular, prograde about the
-// system's up (as the simulation puts her on one, sim.Fleet._go_free); its velocity off the body
+// the orbit she goes onto, going free at rel off a body of mu.
 export function ontoVelocity(rel, mu) {
   const R = len(rel), up = Math.abs(rel[2]) < 0.95 * R ? [0, 0, 1] : [1, 0, 0], along = cross(up, rel);
   return scale(along, Math.sqrt(mu / R) / len(along));
 }
 export const onto = (rel, mu, n, half = null) => conic(rel, ontoVelocity(rel, mu), mu, 3 * len(rel), n, half);
 
-// an orbit's figures off r, v: semi-major axis, period (Infinity unbound), apsides
+// an orbit's figures off r, v.
 export function figures(r, v, mu) {
   const rn = len(r), a = 1 / (2 / rn - dot(v, v) / mu);
   const e = len(sub(scale(cross(v, cross(r, v)), 1 / mu), scale(r, 1 / rn)));
   return { a, e, period: a > 0 ? 2 * Math.PI * Math.sqrt(a ** 3 / mu) : Infinity, peri: a * (1 - e), apo: a > 0 ? a * (1 + e) : Infinity };
 }
 
-// Stumpff's c2, c3
+// Stumpff's c2, c3.
 function stumpff(psi) {
   if (psi > 1e-6) { const s = Math.sqrt(psi); return [(1 - Math.cos(s)) / psi, (s - Math.sin(s)) / (s * psi)]; }
   if (psi < -1e-6) { const s = Math.sqrt(-psi); return [(1 - Math.cosh(s)) / psi, (Math.sinh(s) - s) / (s * -psi)]; }
   return [1 / 2, 1 / 6];
 }
 // where she is dt after r, v off a body of mu, on any conic (Kepler's equation in the universal
-// variable, Lagrange's f and g): r off the body
+// variable, Lagrange's f and g).
 export function drift(r, v, mu, dt) {
   const rn = len(r), sm = Math.sqrt(mu), rv = dot(r, v) / sm, alpha = 2 / rn - dot(v, v) / mu;
   let x = Math.abs(alpha) > 1e-12 ? sm * dt * alpha : (sm * dt) / rn;
-  if (alpha < -1e-12) {                              // a hyperbola's starter
+  if (alpha < -1e-12) {
     const a = 1 / alpha, sg = Math.sign(dt) || 1;
     x = sg * Math.sqrt(-a) * Math.log((-2 * mu * alpha * dt) / (dot(r, v) + sg * Math.sqrt(-mu * a) * (1 - rn * alpha)) || 1);
   }
-  for (let it = 0; it < 60; it++) {                  // Newton on x
+  for (let it = 0; it < 60; it++) {
     const psi = x * x * alpha, [c2, c3] = stumpff(psi);
     const rr = x * x * c2 + rv * x * (1 - psi * c3) + rn * (1 - psi * c2);
     const dx = (sm * dt - x * x * x * c3 - rv * x * x * c2 - rn * x * (1 - psi * c3)) / rr;
@@ -105,12 +102,10 @@ export function drift(r, v, mu, dt) {
   return add(scale(r, f), scale(v, g));
 }
 
-// BALLISTIC, as the simulation aims it (simhost.ballistic_order): from r0 moving at v0, burning at
-// a along one line for half the way, then coasting through P(T) (where the target is T after now)
-// at the speed reached. Returns { u, tb, T }: the line, how long the burn, when she is there
+// BALLISTIC, as the simulation aims it (simhost.ballistic_order).
 export function ballisticAim(r0, v0, a, P) {
   let T = 0, D = null, tb = 0;
-  for (let k = 0; k < 30; k++) {                     // until when she is there settles
+  for (let k = 0; k < 30; k++) {
     D = sub(P(T), add(r0, scale(v0, T)));
     tb = Math.sqrt(len(D) / a);
     const was = T;
@@ -119,8 +114,7 @@ export function ballisticAim(r0, v0, a, P) {
   }
   return { u: scale(D, 1 / len(D)), tb, T };
 }
-// where she is t after the order: on the burn's line while it lasts, then coasting about the body
-// (at: where it is t after now, mu: its pull; null: no pull, a straight line)
+// where she is t after the order.
 export function ballisticAt(r0, v0, a, aim, t, body) {
   const tb = Math.min(t, aim.tb);
   const p = add(add(r0, scale(v0, tb)), scale(aim.u, 0.5 * a * tb * tb));

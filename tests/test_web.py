@@ -1,5 +1,5 @@
 """The map's own logic that runs in the browser (the adjutant, the two-body estimates), checked by
-node: each of web/tests/*.test.mjs."""
+node."""
 import shutil
 import subprocess
 

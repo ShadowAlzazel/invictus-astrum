@@ -1,11 +1,5 @@
-"""Simulation time.
-
-The simulation clock is TDB seconds since J2000.0 (2000-01-01 12:00:00 TDB), a plain float64.
-That is the time scale JPL ephemerides use. TDB and TT differ by under 2 ms, which is far
-below anything this simulation resolves, so TT is used for TDB here.
-
-UTC exists only at the edge, for people: parsing dates they type and printing dates they read.
-"""
+"""Simulation time. The simulation clock is TDB seconds since J2000.0 (2000-01-01 12:00:00 TDB), a
+plain float64."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -27,8 +21,7 @@ _LEAP = [(datetime(*d, tzinfo=timezone.utc), s) for d, s in _LEAP]
 
 
 def tai_minus_utc(utc: datetime) -> float:
-    """Leap seconds in force at a UTC instant. Before 1972 the offset is taken as 10 s
-    (the pre-1972 rubber-second era is not modelled)."""
+    """Leap seconds in force at a UTC instant."""
     off = 10
     for when, s in _LEAP:
         if utc >= when:
@@ -42,8 +35,7 @@ def _parse(s: str) -> datetime:
 
 
 def utc_to_tdb(utc: str | datetime) -> float:
-    """UTC (ISO-8601 string or aware datetime) -> TDB seconds since J2000.
-    The string "J2000" means the epoch itself, which is a TDB instant, not a UTC one."""
+    """UTC (ISO-8601 string or aware datetime) -> TDB seconds since J2000."""
     if isinstance(utc, str) and utc.strip().upper() in ("J2000", "J2000.0"):
         return 0.0
     d = _parse(utc) if isinstance(utc, str) else utc

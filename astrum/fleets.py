@@ -1,21 +1,4 @@
-"""Fleets: formations and their ships, what they are, kept apart from where any scenario puts them.
-
-    data/fleets/<id>.toml    [fleet] id, name, faction, notes; and its [[unit]]s: each
-                             its id, callsign, echelon, the formation above it, a ship's class
-                             and hull number, and what a formation hands down (affiliation,
-                             faction, veterancy, stance, profile, flag, role)
-
-A unit says nothing of where or how she starts: that is the scenario's ([[contact]] fleet, unit,
-position, mode, propellant, load, status; astrum/loader.py). A scenario loads the fleets it names
-([[fleet]] id) and places the units it has contacts for; the rest are undeployed. A unit with no
-formation above it takes the fleet's faction unless it states its own. A level plays a copy of
-its scenarios and fleets as they stood when it started (app.World.played), so a fleet edited
-meanwhile changes the next start, not the game.
-
-edit() changes units in a fleet file in place (a unit's callsign and veterancy, a ship's hull
-number or class, a formation's flag: the ship that leads it; the top formation's flag is the
-fleet's flagship), line by line, so the file keeps its comments and its order.
-"""
+"""Fleets: formations and their ships, what they are, kept apart from where any scenario puts them."""
 from __future__ import annotations
 
 import json
@@ -68,7 +51,7 @@ def load_fleet(path: str | Path) -> FleetFile:
     by = {u.get("id"): u for u in units}
     for u in units:
         f = u.get("flag")
-        if f:                                             # a formation's leader is one of its own ships
+        if f:
             x, up = by.get(f), set()
             while x is not None and x.get("formation") and x["formation"] not in up:
                 up.add(x["formation"])
@@ -94,10 +77,7 @@ def load_fleets(folder: str | Path) -> tuple[dict[str, FleetFile], dict[str, str
 
 
 def edit(text: str, changes: dict[str, dict]) -> str:
-    """A fleet file's text with its units changed: {unit id: {callsign, hull_number, class, veterancy,
-    flag}}, each line replaced where the unit has it, else added after its callsign; a veterancy or
-    flag left empty, its line taken out. ValueError for a unit the
-    file has not, or a key that cannot be edited."""
+    """A fleet file's text with its units changed."""
     for uid, ch in changes.items():
         bad = set(ch) - set(EDITABLE)
         if bad:

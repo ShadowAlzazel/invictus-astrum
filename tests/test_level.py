@@ -1,5 +1,4 @@
-"""A game LEVEL (astrum/level.py): its clock on the server, the systems and scenarios it holds, and
-every picture and order of it at its moment."""
+"""A game LEVEL (astrum/level.py)."""
 import time
 from types import SimpleNamespace
 
@@ -16,8 +15,8 @@ def test_levels_are_checked_and_every_system_is_a_level_alone(tmp_path):
     systems = {"sol": SimpleNamespace(name="Sol"), "tr": SimpleNamespace(name="TRAPPIST-1")}
     scenarios = {"demo": SimpleNamespace(system="sol"), "far": SimpleNamespace(system="tr")}
     _write(tmp_path, "a.toml", '[level]\nid = "a"\nname = "A"\nwarp = 600\n[[system]]\nid = "sol"\nscenario = "demo"\n[[system]]\nid = "tr"\n')
-    _write(tmp_path, "b.toml", '[level]\nid = "b"\n[[system]]\nid = "sol"\nscenario = "demo"\n')       # demo is a's
-    _write(tmp_path, "c.toml", '[level]\nid = "c"\n[[system]]\nid = "sol"\nscenario = "far"\n')        # far is tr's
+    _write(tmp_path, "b.toml", '[level]\nid = "b"\n[[system]]\nid = "sol"\nscenario = "demo"\n')
+    _write(tmp_path, "c.toml", '[level]\nid = "c"\n[[system]]\nid = "sol"\nscenario = "far"\n')
     _write(tmp_path, "d.toml", '[level]\nid = "d"\n[[system]]\nid = "nowhere"\n')
     levels, problems = load_levels(tmp_path, systems, scenarios)
     a = levels["a"]
@@ -42,9 +41,7 @@ def test_the_clock_runs_at_its_warp_and_stands_paused():
 
 
 def test_a_level_is_started_by_the_host_and_its_moment_is_the_servers():
-    """Nothing runs before the host starts it; then a picture of it is at its clock (the lead it
-    asks for on), an order on it is given at its clock (the map's t is not asked), and its fleets
-    start at the level's start. Restarted, its fleets are built afresh at its start; stopped, none."""
+    """Nothing runs before the host starts it."""
     import json
     from astrum.app import create_app
     from astrum.simhost import SimHost
@@ -63,8 +60,8 @@ def test_a_level_is_started_by_the_host_and_its_moment_is_the_servers():
     host.handle("level", {"id": "cislunar", "do": "warp", "warp": 600})
     host.handle("level", {"id": "cislunar", "do": "run"})
     m = json.loads(host.frame({**req, "lead": 0.2}))
-    lead = m["t"] - m["clock"]["t"]                                         # that much of the clock's wall time on,
-    assert 600 * 0.2 - 1 <= lead < 600 * (0.2 + 0.05) + 1                   # up to the side's next shared moment
+    lead = m["t"] - m["clock"]["t"]
+    assert 600 * 0.2 - 1 <= lead < 600 * (0.2 + 0.05) + 1
     o = host.handle("order", {"scenario": "sol-demo", "unit": "kiki-1", "player": "arcvs", "t": start - 1e6, "g": 0.3,
                               "target": {"bullseye": "burn", "aer": [90, 0, 30000]}})
     issued = o["reply"]["ship"]["goal"]["issued"]
@@ -74,15 +71,14 @@ def test_a_level_is_started_by_the_host_and_its_moment_is_the_servers():
     host.handle("level", {"id": "cislunar", "do": "restart"})
     assert "sol-demo" not in world.fleets and host.clocks["cislunar"].now() == pytest.approx(start, abs=60)
     json.loads(host.frame(req))
-    assert world.fleets["sol-demo"] is not fleet and not world.fleets["sol-demo"].c.goal.any()      # her order went with it
+    assert world.fleets["sol-demo"] is not fleet and not world.fleets["sol-demo"].c.goal.any()
     assert host.handle("level", {"id": "cislunar", "do": "stop"}) == {"ok": True, "clock": None}
     assert "cislunar" not in host.clocks and "sol-demo" not in world.fleets
     host.stop()
 
 
 def test_a_running_level_is_flown_watched_or_not():
-    """The run-ahead is the levels' tick: a started level's fleets are flown ahead of its clock
-    with no picture asked for."""
+    """The run-ahead is the levels' tick."""
     from astrum.app import create_app
     from astrum.simhost import SimHost
     world = create_app().state.world
@@ -95,7 +91,7 @@ def test_a_running_level_is_flown_watched_or_not():
         while "sol-demo" not in world.fleets and time.monotonic() < deadline:
             time.sleep(0.05)
         f = world.fleets["sol-demo"]
-        while f.t < now + 600 and time.monotonic() < deadline:          # paused: ten minutes ahead, the least it keeps
+        while f.t < now + 600 and time.monotonic() < deadline:
             time.sleep(0.05)
         assert f.t >= now + 600
     finally:
@@ -104,8 +100,7 @@ def test_a_running_level_is_flown_watched_or_not():
 
 def test_the_battle_tick_is_the_host_s():
     """A level's clock carries its battle tick, one of the MINERVA's (data/minerva.toml ticks),
-    engaged_s until the host sets another; every picture says it, and the run-ahead hands it to the
-    ship AI, which looks at an engaged ship that often."""
+    engaged_s until the host sets another."""
     import json
     from astrum.app import create_app
     from astrum.simhost import SimHost
@@ -114,7 +109,7 @@ def test_the_battle_tick_is_the_host_s():
     try:
         r = host.handle("level", {"id": "cislunar", "do": "start"})
         assert r["clock"]["tick_s"] == world.minerva.engaged_s and r["clock"]["ticks"] == list(world.minerva.ticks)
-        assert host.handle("level", {"id": "cislunar", "do": "tick", "tick_s": 7})["status"] == 400   # not one of them
+        assert host.handle("level", {"id": "cislunar", "do": "tick", "tick_s": 7})["status"] == 400
         assert host.handle("level", {"id": "cislunar", "do": "tick", "tick_s": 60})["clock"]["tick_s"] == 60
         m = json.loads(host.frame({"level": "cislunar", "system": "sol", "player": "arcvs"}))
         assert m["clock"]["tick_s"] == 60
@@ -128,7 +123,7 @@ def test_the_battle_tick_is_the_host_s():
 
 def test_the_front_edge_stays_near_the_clock_while_ships_are_engaged():
     """The run-ahead keeps three seconds of the clock's wall time ahead, at least a block, on the
-    block grid; while ships are engaged, half a second, at least a battle tick, on the tick's grid."""
+    block grid."""
     from astrum.simhost import front_of
     assert front_of(0.0, 100.0, 1.0) == 1200.0 and front_of(0.0, 100.0, 3600.0) == 11400.0
     assert front_of(0.0, 100.0, 1.0, 10.0) == 110.0 and front_of(0.0, 100.0, 60.0, 10.0) == 130.0
@@ -136,8 +131,8 @@ def test_the_front_edge_stays_near_the_clock_while_ships_are_engaged():
 
 
 def test_a_side_s_picture_is_made_once_for_every_map_of_it():
-    """Two maps of one side, asking at once, are sent one picture (one moment, made once), each
-    only what changed since its own last; another side's is its own; an order makes it again."""
+    """Two maps of one side, asking at once, are sent one picture (one moment, made once), each only
+    what changed since its own last."""
     import json
     from astrum.app import create_app
     from astrum.simhost import SimHost
@@ -149,9 +144,9 @@ def test_a_side_s_picture_is_made_once_for_every_map_of_it():
     a, b = json.loads(host.frame(ask, "a")), json.loads(host.frame(ask, "b"))
     assert a["t"] == b["t"] and a["full"] and b["full"] and a["ships"] == b["ships"] and len(host._shared) == 1
     a2 = json.loads(host.frame(ask, "a"))
-    assert not a2["full"] and a2["ships"] == {} and len(host._shared) == 1           # made once, nothing new for it
+    assert not a2["full"] and a2["ships"] == {} and len(host._shared) == 1
     g = json.loads(host.frame({**ask, "view": "ghost", "player": "ghost"}, "c"))
-    assert len(host._shared) == 2 and set(g["ships"]) != set(a["ships"])             # another side: its own
+    assert len(host._shared) == 2 and set(g["ships"]) != set(a["ships"])
     host.handle("order", {"scenario": "sol-demo", "unit": "kiki-1", "player": "arcvs", "view": "arcvs", "g": 0.3,
                           "target": {"bullseye": "burn", "aer": [90, 0, 30000]}})
     assert host._shared == {}

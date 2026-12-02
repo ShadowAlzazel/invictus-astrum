@@ -1,5 +1,4 @@
-// What a selection opens in a formation tree: the same rule as astrum/display.py `reveal`,
-// over the tree the server sends with each unit (parent, children, ancestors).
+// What a selection opens in a formation tree.
 export function reveal(byId, selected, sel) {
   const out = { open: new Set(), children: new Set(), parents: new Set() };
   const s = byId[selected];

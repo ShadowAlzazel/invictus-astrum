@@ -1,16 +1,4 @@
-"""Factions: who a unit belongs to (data/factions.toml), in one shape.
-
-A faction is its own (ARCVS), a branch of one (AVC, AAG: the same state, a service of its own), or
-a member world's force (the JADF: its own, answering to ARCVS). Factions holds every one, by id,
-and answers what the simulation and the map ask of them:
-
-    head(f)       the faction it answers to: the one it is a branch or member of, else itself
-    owner(f)      the faction a branch belongs to (a member's force is its own), else itself
-    mine(view)    the factions whose units are the view's own: its own and its branches'
-    label(f)      how the map names a side: its prefix, else its name (ARCVS, JADF, Bandits)
-    journal(view) the ship classes its side can make out (its head's knows; None: every class)
-    for_map(f)    what the map is told of it (names, not ids; not its journal)
-"""
+"""Factions: who a unit belongs to (data/factions.toml), in one shape."""
 from __future__ import annotations
 
 import tomllib

@@ -1,9 +1,4 @@
-"""Fields at a point: gravity and magnetism.
-
-Gravity sums every massive body as a point mass plus its J2 oblateness. Magnetism sums each
-body's tilted, offset dipole, turning with the body. Both take positions from an Ephemeris
-at the same instant, so a caller evaluating many points pays for the ephemeris once.
-"""
+"""Fields at a point: gravity and magnetism."""
 from __future__ import annotations
 
 import numpy as np
@@ -33,14 +28,13 @@ def gravity(system: StellarSystem, eph: Ephemeris, positions: dict, x) -> np.nda
 
 
 def potential(system: StellarSystem, positions: dict, x) -> float:
-    """Gravitational potential at x, J/kg (point masses). Negative: the depth of the well."""
+    """Gravitational potential at x, J/kg (point masses)."""
     x = np.asarray(x, dtype=float)
     return -sum(b.gm / max(float(np.linalg.norm(x - positions[b.id])), 1.0) for b in system.massive())
 
 
 def magnetic(system: StellarSystem, eph: Ephemeris, positions: dict, x, t: float) -> np.ndarray:
-    """Magnetic field at x from every body's dipole, tesla. The interplanetary field (the
-    stellar wind's own) is not modelled; outside magnetospheres this reads near zero."""
+    """Magnetic field at x from every body's dipole, tesla."""
     x = np.asarray(x, dtype=float)
     B = np.zeros(3)
     for b in system:
@@ -53,7 +47,7 @@ def magnetic(system: StellarSystem, eph: Ephemeris, positions: dict, x, t: float
         centre = positions[b.id] + F @ (np.asarray(m.offset) * R)
         d = x - centre
         r = float(np.linalg.norm(d))
-        if r < 0.5 * R:                       # the dipole model means nothing deep inside the body
+        if r < 0.5 * R:
             continue
         u = d / r
         B += m.b_eq * (R / r) ** 3 * (3 * np.dot(axis, u) * u - axis)

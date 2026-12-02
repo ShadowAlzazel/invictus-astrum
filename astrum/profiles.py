@@ -1,14 +1,4 @@
-"""Combat profiles: what a ship does in combat, the engagement of her MINERVA (astrum/shipai).
-
-A profile is an engagement map (its nodes: what she does, and the ways on), whom she engages (its
-targets), and, for any stance, how far out a target takes her into combat (else the stance's own).
-data/profiles.toml holds the shared profiles, every commander's and not changed on the map: the
-root among them, the fallback. Each commander (a player) keeps profiles of their own besides, made
-on the map and kept by the server (profiles.toml beside bullseyes.toml, not committed): a copy of
-a shared one, flying its map, with its own targets and ranges.
-
-A range is a preset, read off each ship's own figures (RANGES), or a number of km.
-"""
+"""Combat profiles: what a ship does in combat, the engagement of her MINERVA (astrum/shipai)."""
 from __future__ import annotations
 
 import re
@@ -88,8 +78,7 @@ def load_shared(path: str | Path) -> dict[str, Profile]:
 
 
 def load_made(path: str | Path) -> dict[str, dict[str, Profile]]:
-    """The profiles commanders made on the map: player -> id -> Profile (none if no file; one
-    written before profiles flew maps, or that no longer reads, is left out)."""
+    """The profiles commanders made on the map."""
     path, out = Path(path), {}
     if not path.exists():
         return out

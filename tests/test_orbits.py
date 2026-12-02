@@ -57,5 +57,4 @@ def test_elements_from_state_inverts_the_orbit(e, i):
     el = elements_from_state(r, v, MU)
     assert el["a"] == pytest.approx(o.a, rel=1e-9) and el["e"] == pytest.approx(e, abs=1e-9)
     assert el["i"] == pytest.approx(i, abs=1e-9)
-    # the along-track angle (node + peri + mean anomaly) is what places the body, and it survives
     assert math.remainder(el["node"] + el["peri"] + el["m"] - (1.3 + 4.0 + 2.2), 2 * math.pi) == pytest.approx(0, abs=1e-6)

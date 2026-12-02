@@ -1,12 +1,4 @@
-"""MINERVA: each ship's AI, one automaton (docs/COMBAT.md), as data and as it runs for one ship.
-
-Its ReadyStances (data/minerva.toml) are where she stands out of combat: her readiness, what takes
-her into combat, and what she does once out of it. The engagement between them is her combat
-profile's map (data/profiles.toml): nodes, each with what she does entering it and its ways out,
-the first whose condition holds taken from the next tick on. The machine here only keeps where she
-is in it and since when; the CAPTAIN (astrum/shipai/captain.py) reads the picture, says which
-conditions hold and gives the orders.
-"""
+"""MINERVA: each ship's AI, one automaton (docs/COMBAT.md), as data and as it runs for one ship."""
 from __future__ import annotations
 
 import tomllib
@@ -189,10 +181,7 @@ def load_minerva(path: str | Path) -> Minerva:
 
 @dataclass(frozen=True)
 class Place:
-    """Where she stands in her MINERVA from a moment on: at her ReadyStance (READY) or in an
-    engagement's node, on which target, what to go back to after (back: the move she was on; post:
-    where she stood), what she has passed, and what her readiness orders last said. Her shots are
-    kept apart (Machine.shots): a tick's shots are no new place."""
+    """Where she stands in her MINERVA from a moment on."""
     since: float
     node: str = READY
     target: int = -1
@@ -205,8 +194,7 @@ class Place:
 
 
 class Machine:
-    """One ship's MINERVA running: where she stands (Place), with its history, and her shots, so a
-    set-back (an order of the map's in the past) takes her back to where she stood then."""
+    """One ship's MINERVA running."""
 
     def __init__(self, t: float):
         self.history: list[Place] = [Place(t)]
@@ -233,8 +221,7 @@ class Machine:
         return p
 
     def note(self, **change) -> None:
-        """A change to where she stands that is not a move (what she has seen of her target):
-        kept from when she got there, so it moves no wait on."""
+        """A change to where she stands that is not a move (what she has seen of her target)."""
         self.history[-1] = replace(self.history[-1], **change)
 
     def fired(self) -> dict:
@@ -251,8 +238,7 @@ class Machine:
             self.shots = self.shots[-2048:]
 
     def next(self, t: float, node: Node, holds) -> str | None:
-        """The way out of her node taken at t (holds: condition -> whether it holds now), if any:
-        none until the tick after she entered it, nor while it makes her wait."""
+        """The way out of her node taken at t (holds: condition -> whether it holds now), if any."""
         if t - self.at.since < max(node.wait_s, 1e-6):
             return None
         return next((go for c, go in node.on if holds(c)), None)

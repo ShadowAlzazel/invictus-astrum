@@ -38,7 +38,7 @@ def test_surface_gravity_with_j2(sol):
     p = eph.positions(0.0)
     g_pole = np.linalg.norm(gravity(sol, eph, p, p["earth"] + eph.equator("earth")[:, 2] * 6356.75e3))
     g_eq = np.linalg.norm(gravity(sol, eph, p, p["earth"] + eph.equator("earth")[:, 0] * 6378.137e3))
-    assert g_pole == pytest.approx(9.832, abs=0.01)                 # gravitation only, no spin
+    assert g_pole == pytest.approx(9.832, abs=0.01)
     assert g_eq == pytest.approx(9.814, abs=0.01)
 
 
@@ -47,7 +47,7 @@ def test_dipole_field_strengths(sol):
     t = sol.default_epoch
     p = eph.positions(t)
     surf = np.linalg.norm(magnetic(sol, eph, p, p["earth"] + np.array([0, 0, 6378e3]) * 1.0, t)) * 1e9
-    assert 25_000 < surf < 60_000                                   # between the equatorial and polar values
+    assert 25_000 < surf < 60_000
     far = np.linalg.norm(magnetic(sol, eph, p, p["earth"] + np.array([0, 0, 10 * 6378e3]), t)) * 1e9
     assert far == pytest.approx(surf / 1000, rel=0.15)              # 1/r³
 
@@ -55,5 +55,5 @@ def test_dipole_field_strengths(sol):
 def test_magnetopause_standoffs(sol):
     p = Ephemeris(sol).positions(sol.default_epoch)
     assert magnetopause(sol, p, sol["earth"]) / 6378e3 == pytest.approx(9.5, abs=1.5)
-    assert 30 < magnetopause(sol, p, sol["jupiter"]) / 71492e3 < 50   # dipole-only: below the real 45–100
+    assert 30 < magnetopause(sol, p, sol["jupiter"]) / 71492e3 < 50
     assert magnetopause(sol, p, sol["venus"]) is None

@@ -1,22 +1,4 @@
-"""How what a ship sees reaches her side's fleet flagship.
-
-Every formation has a leader: its flag (one line in the scenario, `flag = "<ship>"`), else the ship
-it is placed on, else its first ship. The leader of a side's top formation is its fleet flagship:
-where the side's picture is, and what its player is shown. A ship's report goes up the leaders,
-hop by hop: from her formation's leader to the next formation's, and so on to the flagship
-(data/ships/rules.toml [relay]):
-
-    between leaders           at `fast` times c
-    from a Vigil              straight to the flagship, at `fast` times c
-    from any other ship       to her leader at `slow` times c, or through the nearest Vigil (at
-                              `fast`) if that comes in sooner
-
-The hops are fixed by the scenario (Relay), and they make a tree: every ship's path ends at the
-flagship, and two that meet go on the same way. How long they take is worked out at the moment of
-each report, from where everyone is then (Relay.delays, kernels.relay_delays): up the tree from
-the ship's node, each node's time worked out once a minute, so a report from a ship already heard
-from that minute, or under one, costs a lookup.
-"""
+"""How what a ship sees reaches her side's fleet flagship."""
 from __future__ import annotations
 
 import numpy as np
@@ -28,9 +10,7 @@ C = 299_792_458.0           # m/s
 
 def chain(contacts, ships: list[str], vigils: set[str]) -> dict:
     """A side's chain of command as the scenario fixes it, from its units (contacts) and its own
-    ships, in order: each formation's leader (its flag, else the ship it is placed on, else its
-    first ship), the fleet flagship (the leader of the top formation with most of its ships), and
-    each ship's path of hops to it (a Vigil straight to the flagship)."""
+    ships, in order."""
     ships_set = set(ships)
     kids: dict[str, list[str]] = {}
     for cid, x in contacts.items():
@@ -53,7 +33,7 @@ def chain(contacts, ships: list[str], vigils: set[str]) -> dict:
         unit = x.position.get("unit")
         return unit if unit in ships_set else first_ship(cid)
 
-    up = {sid: [] for sid in ships}                      # her formations, lowest first
+    up = {sid: [] for sid in ships}
     for sid in ships:
         f = contacts[sid].formation if sid in contacts else None
         while f and f in contacts and f not in up[sid]:
@@ -85,7 +65,7 @@ def chain(contacts, ships: list[str], vigils: set[str]) -> dict:
 
 
 class Relay:
-    """One side's chain of command for its reports: per ship of its, the hops to the flagship."""
+    """One side's chain of command for its reports."""
 
     def __init__(self, fleet, own: np.ndarray, rules: dict | None = None):
         rules = rules or {}
@@ -125,7 +105,7 @@ class Relay:
             hops.setdefault(o, []).append((a, v))
         for o, path in hops.items():
             k = 0
-            for a, v in reversed(path):                     # from the flagship down to her
+            for a, v in reversed(path):
                 up, k = k, child.get((k, a))
                 if k is None:
                     k = child[(up, a)] = len(node_row)
@@ -142,8 +122,7 @@ class Relay:
         return self.delays_many(r[None])[0]
 
     def delays_many(self, R: np.ndarray, rows: np.ndarray | None = None) -> np.ndarray:
-        """delays at many moments at once (R: every row at each, T x n x 3) -> T x n; only for the
-        given rows (the rest NaN), if given: the ships whose reports are asked about."""
+        """delays at many moments at once (R: every row at each, T x n x 3) -> T x n."""
         ask = self.mine if rows is None else np.asarray(rows, dtype=np.int64)
         return kernels.relay_delays(np.ascontiguousarray(R[:, :self.n], dtype=float), ask, *self.tree)
 

@@ -1,14 +1,6 @@
 """Fetch the major moons' real orbital phases from JPL Horizons and print TOML to paste in.
 
     python tools/fetch_horizons.py [EPOCH]        EPOCH defaults to J2000 (2000-01-01 12:00 TDB)
-
-For each moon whose phase is a placeholder in data/systems/sol.toml, this asks Horizons for its
-state vector relative to its planet (ICRF), turns it into osculating elements in the planet's
-equatorial frame (the plane the TOML uses), and prints an `orbit = {...}` line with the real
-node, periapsis and mean anomaly at the epoch. The period stays the published mean one.
-
-Needs network access to ssd.jpl.nasa.gov. Not yet run against the live service: the request
-format follows the Horizons API documentation (https://ssd-api.jpl.nasa.gov/doc/horizons.html).
 """
 from __future__ import annotations
 
@@ -50,7 +42,7 @@ def main(epoch: str = "2000-01-01 12:00") -> None:
         if b.phase != "placeholder" or b.id not in NAIF:
             continue
         parent = sol[b.parent]
-        planet = parent.components[0] if parent.components else parent.id     # Charon orbits Pluto
+        planet = parent.components[0] if parent.components else parent.id
         r, v = state(NAIF[b.id], NAIF[planet], epoch)
         E = pole_frame(*sol[planet].pole)                                   # planet equator, in ICRS
         mu = sol[planet].gm + b.gm

@@ -1,10 +1,4 @@
-"""The picture's switches, in one place (astrum/picture.py: the functions they turn on).
-
-Each is a key of config.toml [picture], which gives the server's defaults; a map switches its own
-from Settings, Game, sent with every picture it asks for. Here is everything about each: its
-default's type is its type (true/false, or a number held to its range), and its label is what
-the Game tab calls it.
-"""
+"""The picture's switches, in one place (astrum/picture.py: the functions they turn on)."""
 from __future__ import annotations
 
 SWITCHES = {
@@ -22,7 +16,7 @@ def _is_bool(key: str) -> bool:
 
 
 def check(values: dict) -> list[str]:
-    """What is wrong with config.toml [picture]: every switch, each of its type and in its range."""
+    """What is wrong with config.toml [picture]."""
     problems = [f"[picture] unknown key {k!r}" for k in set(values) - set(SWITCHES)]
     for k, spec in SWITCHES.items():
         v = values.get(k)
@@ -36,9 +30,7 @@ def check(values: dict) -> list[str]:
 
 
 def resolve(defaults: dict | None, asked: dict | None = None) -> dict:
-    """The switches as one picture reads them: each from what the map asked (as its type, a number
-    held to its range), else the server's default (config.toml), else the table's. Keys not here
-    are ignored."""
+    """The switches as one picture reads them."""
     out = {}
     for k, spec in SWITCHES.items():
         v = (asked or {}).get(k, (defaults or {}).get(k, spec["default"]))

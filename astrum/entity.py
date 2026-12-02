@@ -1,21 +1,4 @@
-"""The ship entity: a hull in the simulation.
-
-A ship class (astrum/ships.py) is the constructor. It is read once into a ShipSpec, which keeps
-only what the simulation uses: length, the hull's masses, the tanks, and the drive. Lore, names,
-batteries and everything else stay with the class. A Ship is one hull: a spec, and a state that
-changes as she flies.
-
-    ShipSpec    frozen: length, hull mass per ammunition load (tanks dry), tank capacity,
-                thrust at the pulse ceiling, exhaust velocity, pulse rate, cruise band, and her heat:
-                her thermal store, what she sheds at rest, how long she can run cold
-    ShipState   what changes: time, position and velocity (system frame, SI), propellant,
-                what the drive is doing, Δv spent
-    Ship        a spec, a load, a state; the rocket's arithmetic
-
-Units are SI throughout: kg, m, s, N. The rocket equation is exact over a step:
-    constant thrust F:   m₁ = m₀ − F·dt / vₑ
-    constant accel a:    m₁ = m₀ · exp(−a·dt / vₑ)
-"""
+"""The ship entity: a hull in the simulation."""
 from __future__ import annotations
 
 import copy
@@ -34,7 +17,7 @@ class SpecError(ValueError):
 
 @dataclass(frozen=True)
 class ShipSpec:
-    """What the simulation takes from a ship class. Central values of the class's figures."""
+    """What the simulation takes from a ship class."""
     class_id: str
     name: str
     symbol: str
@@ -80,7 +63,7 @@ class ShipSpec:
         val = lambda q: q.value if q is not None and q.lo is not None else None
         if d and d["masses"]:
             hull_kg = {k or "hull": q.value * 1e3 for k, q in d["masses"].items()}
-        else:                                                    # no drive: the stated masses, as they stand
+        else:
             from .ships import _masses
             hull_kg = {k or "hull": q.value * 1e3 for k, q in _masses(sc.doc).items()}
         if not hull_kg:
@@ -112,11 +95,7 @@ class ShipSpec:
 
 
 def heat_figures(endurance: dict) -> dict:
-    """Her heat as the simulation keeps it, from her class's [endurance] as the canon states it:
-    her thermal store (thermal_store_tj); how long she runs cold with her wings folded (cold_h's
-    "wings folded", or a "cold" entry of working_days); what she sheds at rest (quiet_mw if stated,
-    else what fills the store in that time: store / cold time). No cold figure: she cannot fold
-    her wings (or it is not stated) and never runs cold."""
+    """Her heat as the simulation keeps it, from her class's [endurance] as the canon states it."""
     num = lambda x: x.get("value") if isinstance(x, dict) and "value" in x else x if isinstance(x, (int, float)) else None
     store = (num(endurance.get("thermal_store_tj")) or 0.0) * 1e12
     cold_s = 0.0
@@ -195,7 +174,7 @@ class Ship:
 
     # ---- the rocket ---------------------------------------------------------------------------
     def spend(self, dv: float) -> float:
-        """Spend dv (m/s) from the tanks, all at once. Returns the dv actually had."""
+        """Spend dv (m/s) from the tanks, all at once."""
         ve = self.spec.exhaust_ms
         if dv <= 0 or not ve:
             return 0.0
@@ -206,8 +185,7 @@ class Ship:
         return dv
 
     def thrust_for(self, g: float | None = None, throttle: float | None = None) -> float:
-        """The thrust a burn order asks for now: a held acceleration (g), or a share of the
-        drive's ceiling (throttle). Never more than the drive gives."""
+        """The thrust a burn order asks for now."""
         if not self.spec.has_drive or self.state.propellant_kg <= 0:
             return 0.0
         want = g * G0 * self.mass_kg if g is not None else (throttle if throttle is not None else 1.0) * self.spec.thrust_n
@@ -215,7 +193,7 @@ class Ship:
 
     def burn_for(self, dt: float) -> tuple[float, float]:
         """Burn at the current thrust for dt, the rocket equation exact over it, held acceleration
-        or held thrust as the order says. Returns (seconds actually burned, Δv gained)."""
+        or held thrust as the order says."""
         F, ve = self.state.thrust_n, self.spec.exhaust_ms
         if F <= 0 or not ve or self.state.propellant_kg <= 0:
             return 0.0, 0.0
@@ -227,7 +205,7 @@ class Ship:
             t = min(dt, t_dry)
             m1 = m0 * math.exp(-a * t / ve)
             dv = a * t
-        else:                                         # F held: m falls linearly
+        else:
             t = min(dt, self.state.propellant_kg * ve / F)
             m1 = m0 - F * t / ve
             dv = ve * math.log(m0 / m1)

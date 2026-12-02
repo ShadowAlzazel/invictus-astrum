@@ -1,63 +1,4 @@
-"""The simulation: a scenario's ships, flown forward in time.
-
-A Fleet is built from a scenario. Every contact that names a ship class becomes a Ship
-(astrum/entity.py). A ship is in one of two modes:
-
-    station   she holds her place in the scenario (an AER from a bullseye, or a body offset), and
-              pays for it: every 5 minutes her tanks are charged the Δv it took to follow that
-              place against gravity, |Δv_place − g·dt|
-    free      she flies: gravity from every body (point masses and J2) and her own thrust,
-              integrated kick-drift-kick
-
-Orders change her mode:
-
-    burn      points her drive along a bearing and elevation in a bullseye's frame (fixed in space
-              for the burn) and holds an acceleration (g) or a throttle for a duration; she coasts after
-    goto      flies her to a target and stops her there: a point (an AER from a bullseye, so it moves
-              with that frame), a unit, or a body. She holds the ordered acceleration, capped at her
-              most, steering her relative velocity toward what she can still brake from in the
-              distance left, √(2·(0.9·a − pull)·d), the pull being the gravity at the stop point
-              relative to the target: flip-and-burn, closed loop, the gravity she feels relative to
-              the target cancelled as she goes. Arrived, she holds station there (short of a unit, or
-              of a body: three radii out, and out where its pull is at most half what she holds)
-    coast     cuts the drive
-
-    cold      folds her wings: she runs cold, shedding little, while her thermal store fills at her
-              quiet load; full, she must spread them. warm spreads them: she sheds her quiet load and
-              empties her store, glowing the brighter for it (_heat)
-
-No ship passes a body's surface: one that would is put back on it, her velocity into it taken away.
-
-An order given to a formation is flown together: a Lead (a point) flies it to the target by the
-same flip-and-burn, at what the slowest ship can hold less a margin, and every ship keeps her
-place on it, her offset when the order was given. When the lead arrives, each ship takes her own
-place at the target and holds station there. Time to target is flown ahead under gravity
-(_predict), not guessed along a line, and not while anyone waits: the flight shows the
-one-dimensional estimate at once and leaves the question (_eta); Fleet.arrivals answers it after,
-outside the lock (the SimHost runs it in a thread of its own).
-
-Orders come from the scenario file or from the map while it runs (Fleet.command), and go into the
-fleet's order book (astrum/orders.py): each order as given once, an event for each ship it goes to,
-in time order. Ships flying an order point at their event. An order given in the past flies again
-only the rows it touches (_refly); one from the map can be taken back (Fleet.withdraw), as if it
-had never been given.
-
-The fleet keeps checkpoints, so the map's clock can run forward cheaply and be scrubbed back. A
-checkpoint is a copy of the Classis's arrays (some 40 KiB for a hundred ships); what it has given
-is every event before its moment. One is taken every block and kept for a day and a half behind
-the fleet, and the scenario's start always: further back, the fleet flies again from the start.
-Time before the scenario starts shows every ship on station with full tanks.
-
-The fleet is a Classis (astrum/classis.py): every hull and every formation lead is a row of
-arrays, and a block of flight is one call of the compiled step (kernels.fly) per group of units
-that want the same steps. Targets are made into tracks first (a flying ship read live off her row,
-anything else worked out every minute and drawn straight between); station ships are placed all
-at once and pay for their places on a 5 minute grid.
-
-The fleet runs in whatever thread asks for it, never the server's event loop, and in short
-chunks under its lock: an order can be taken between two chunks, and a caller with a time budget
-(the map) gets the fleet as far as it got, rather than waiting for all of it (Fleet.advance).
-"""
+"""The simulation: a scenario's ships, flown forward in time."""
 from __future__ import annotations
 
 import bisect
@@ -119,8 +60,6 @@ PREDICT_MAX_STEPS = 20000
 
 
 def _pulls(system, eph):
-    """What gravity_many needs of a system, gathered once: every pulling body's GM, and the
-    oblate ones' J2, radius and equator."""
     got = getattr(eph, "_pulls_cache", None)
     if got is None or got[0] is not system:
         bodies = system.massive()
@@ -133,9 +72,7 @@ def _pulls(system, eph):
 
 
 def gravity_many(system, eph, positions: dict, X: np.ndarray, j2: bool = True) -> np.ndarray:
-    """Gravity at many points at once (N×3, m), m/s²: point masses and J2, as fields.gravity.
-    Every body at once: N points × M bodies in one array; J2 for the few oblate ones (j2=False
-    leaves it out, for estimates)."""
+    """Gravity at many points at once (N×3, m), m/s²."""
     X = np.atleast_2d(np.asarray(X, dtype=float))
     _, ids, gm, oblate, packed = _pulls(system, eph)
     if kernels.HAVE_NUMBA:
@@ -163,7 +100,6 @@ def gravity_times(system, eph, bodies: dict, X: np.ndarray, j2: bool = True) -> 
 
 
 def _room(cache: dict, most: int) -> None:
-    """Make room in a small cache, the oldest out first; safe while another thread adds to it."""
     while len(cache) > most:
         cache.pop(next(iter(list(cache))), None)
 
@@ -203,8 +139,7 @@ class Mend:
 
 
 def eta_s(d: float, closing: float, lateral: float, a: float) -> float:
-    """Time to stop at a point d away, closing at `closing` (negative: opening), holding a:
-    bang-bang in one dimension, plus the time to null any velocity across the line."""
+    """Time to stop at a point d away, closing at `closing` (negative: opening), holding a."""
     if a <= 0:
         return d / closing if closing > 0 else math.inf
     if closing >= 0:
@@ -226,14 +161,12 @@ _NO_SAMPLES = (0.0, 0.0, np.zeros(0, dtype=np.int64), np.zeros((1, 1, 3)), np.ze
 
 
 def quarters_level(g) -> int:
-    """The quarters a quarters order sets: 1 general quarters, 2 attack, 3 watching."""
+    """The quarters a quarters order sets."""
     return min(max(int(g.target.get("level", combat.WATCH)), combat.GQ), combat.WATCH)
 
 
 class Fleet:
-    """A scenario's ships, as a Classis (astrum/classis.py): a row per hull and per formation lead.
-    `place(t)` gives (body positions, contact positions, resolved bullseyes) at t, as the map
-    places them; the fleet asks it where its station ships stand."""
+    """A scenario's ships, as a Classis (astrum/classis.py)."""
 
     def __init__(self, scenario, system, eph, registry, place, t0: float, orders: list[Order] | None = None,
                  bullseyes=None, bullseyes_many=None):
@@ -272,7 +205,7 @@ class Fleet:
             cl.r[i], cl.v[i], cl.t[i] = placed[c.id], (ahead[c.id] - behind[c.id]) / (2 * PROBE_S), t0
             cl.prop[i] = spec.propellant_kg * (1.0 if c.propellant is None else c.propellant)
             cl.mode[i] = FREE if c.mode == "free" else STATION
-            cl.cold[i] = "cold" in (c.status or ()) and spec.can_cold      # the scenario's cold ships start cold
+            cl.cold[i] = "cold" in (c.status or ()) and spec.can_cold
         self.ships: dict[str, Ship] = {cl.ids[i]: ship_view(cl, i) for i in range(cl.n)}   # live, on their rows
         self.leads: dict[str, LeadView] = {}            # order id -> the lead of a formation flying it
         self.t = t0
@@ -315,7 +248,7 @@ class Fleet:
         self._front_t, self._front_due = -math.inf, -math.inf
         self._moments: list[tuple] = []                     # the AI's moments, as facts of the flight: (t, its next, rows ticked)
         self._fine: set[int] = set()                        # the rows it ticks finely (the engaged, and whom they engage)
-        self._ahead, self._piece_end = None, -math.inf       # in a split piece: the rest, flown on to its end (_split)
+        self._ahead, self._piece_end = None, -math.inf
         self._stations_ahead = False                        # ... station ships among them
 
     # ---- the timeline: what the map reads ----------------------------------------------------
@@ -330,12 +263,8 @@ class Fleet:
             return self.timeline
 
     def picture(self, t: float) -> dict:
-        """Every row at t, for the map: off the timeline (Timeline.at), or as the rows stand at the
-        fleet's own moment (or one the timeline does not hold: before the scenario starts). What
-        each row was given is the version she was on at t. Station ships off the timeline are where
-        its samples have them (within a metre of their places, and 2 cm/s); as the rows stand, they
-        are placed where their places are at t."""
-        if self.mending is not None:                     # an order's rows flying again: up to the sample after t
+        """Every row at t, for the map."""
+        if self.mending is not None:
             self._mend(self.t0 + (math.floor((t - self.t0) / TIMELINE_S + 1e-9) + 1) * TIMELINE_S)
         c, n, tl, V = self.c, self.c.n, self.timeline, self.versions
         read = tl is not None and tl.covers(t) and abs(t - self.t) > 1e-6
@@ -344,7 +273,7 @@ class Fleet:
             self._wings_between(pic, t)
         else:
             pic, ver = {name: getattr(c, name)[:n].copy() for name in FIELDS}, c.mver[:n].copy()
-            if self._ahead is not None and tl is not None:   # in a split piece: the rest flown on, so off the timeline
+            if self._ahead is not None and tl is not None:
                 got, was = tl.at(t, n, V)
                 for name in FIELDS:
                     pic[name][self._ahead] = got[name][self._ahead]
@@ -358,9 +287,6 @@ class Fleet:
         return pic
 
     def _wings_between(self, pic: dict, t: float) -> None:
-        """Folded or spread at t exactly, not as at the sample before: the wing orders given since
-        that sample (at it included) are taken (a store filling between samples spreads them at
-        the next)."""
         tl, B, c = self.timeline, self.book, self.c
         ta = tl.time(min(max(math.floor(tl.k_of(t) + 1e-9), tl.lo), tl.hi))
         ev = B.queue[B.before(ta):B.before(t + 2e-6)]
@@ -370,9 +296,7 @@ class Fleet:
 
     def past(self, ts: np.ndarray, rows: np.ndarray) -> dict:
         """The given rows each at her own moment ts (none after the fleet's own moment), as the
-        fleet flew them: off the timeline's samples either side (every ship's, station ships' too),
-        her position and velocity by cubic Hermite between them, the rest as at the minute before.
-        Moments older than the timeline are read at its oldest."""
+        fleet flew them."""
         tl, n = self.timeline, len(self.c.row)
         rows = np.asarray(rows, dtype=np.int64)
         if tl is None or tl.lo is None:
@@ -386,7 +310,7 @@ class Fleet:
         sa, sb = k % MAX_SAMPLES, kb % MAX_SAMPLES
         out = {name: getattr(tl, name)[sa, rows].copy() for name in ("thrust", "dir", "heat", "cold")}
         out["mode"] = np.zeros(len(rows), dtype=np.int8)
-        for kk in np.unique(k):                          # as she was given then
+        for kk in np.unique(k):
             pick = k == kk
             out["mode"][pick] = self.versions.mode[self.versions.at(self.t0 + kk * TIMELINE_S, n)][rows[pick]]
         r0, v0, r1, v1 = tl.r[sa, rows], tl.v[sa, rows], tl.r[sb, rows], tl.v[sb, rows]
@@ -394,11 +318,11 @@ class Fleet:
         u = np.where(h > 1e-9, (ts[:, None] - ta[:, None]) / np.where(h > 1e-9, h, 1.0), 0.0)
         u2, u3 = u * u, u * u * u
         out["r"] = np.where(h > 1e-9, (2 * u3 - 3 * u2 + 1) * r0 + (u3 - 2 * u2 + u) * h * v0 + (3 * u2 - 2 * u3) * r1
-                            + (u3 - u2) * h * v1, r0 + v0 * (ts - ta)[:, None])    # (past the newest sample: on from it)
+                            + (u3 - u2) * h * v1, r0 + v0 * (ts - ta)[:, None])
         with np.errstate(invalid="ignore", divide="ignore"):
             out["v"] = np.where(h > 1e-9, ((6 * u2 - 6 * u) * r0 + (6 * u - 6 * u2) * r1) / np.where(h > 1e-9, h, 1.0)
                                 + (3 * u2 - 4 * u + 1) * v0 + (3 * u2 - 2 * u) * v1, v0)
-        bad = ~np.isfinite(out["r"]).all(axis=1)        # not there then (no sample): as she is now
+        bad = ~np.isfinite(out["r"]).all(axis=1)
         if bad.any():
             now = self.picture(self.t)
             for name in out:
@@ -406,8 +330,7 @@ class Fleet:
         return out
 
     def pinging(self, t: float) -> np.ndarray:
-        """Which rows sweep their active sensors at t: as each one's last active or passive order
-        before it says (none: passive). Read off the book, so nothing is flown for it."""
+        """Which rows sweep their active sensors at t."""
         out = np.zeros(len(self.c.row), dtype=bool)
         B = self.book
         q = B.pings[: B.pings_before(t)][::-1]
@@ -423,8 +346,7 @@ class Fleet:
         return out
 
     def pinging_many(self, ts: np.ndarray) -> np.ndarray:
-        """pinging at many moments at once (ascending) -> len(ts) x rows: as at the first, then each
-        active or passive order between taken from its moment on."""
+        """pinging at many moments at once (ascending) -> len(ts) x rows."""
         out = np.repeat(self.pinging(float(ts[0]))[None], len(ts), axis=0)
         B = self.book
         for e in B.pings[B.pings_before(float(ts[0])):B.pings_before(float(ts[-1]) + 1e-6)]:
@@ -432,14 +354,10 @@ class Fleet:
         return out
 
     def _forget(self, t: float) -> None:
-        """What was seen from the whole minute before t on: swept again as it is flown again. Before
-        it, every row flies as it did (the replay gives the same orders), so it stands."""
         k0 = math.floor((t - self.t0) / TIMELINE_S)
         self.sweeper.forget(k0)
 
     def _touch(self, i: int) -> None:
-        """What she was given (her order, her place, her burn) changed at _now: a new version, with
-        where she is (as of her row's own time) and what it says."""
         c, B = self.c, self.book
         e, goal = int(c.order[i]), None
         if c.goal[i] and e >= 0:
@@ -459,17 +377,11 @@ class Fleet:
 
     def _record(self, slots: np.ndarray, scope: np.ndarray, flown: np.ndarray, whole: bool = False,
                 T0: float | None = None) -> None:
-        """What the compiled step does not write at the block's sample times: for the rows in
-        scope, when their orders get them there; for those not flown in the block (station ships,
-        gone leads), their state as it stands (whole: every row's, from the rows). A station ship's
-        samples are her steps' on the station grid (_station_track), on from her last one past it,
-        so the samples alone say where every ship was each minute (the sensor sweep reads only
-        them), the same however the flight was cut."""
         tl, c = self.timeline, self.c
         if tl is None or not len(slots) or not len(scope):
             return
         tl.grow(c.n)
-        still = scope if whole else np.setdiff1d(scope, flown)           # (her heat through the block is _heat's)
+        still = scope if whole else np.setdiff1d(scope, flown)
         held = still[c.mode[still] == STATION] if T0 is not None else still[:0]
         k1 = math.floor(tl.k_of(T0) + 1e-9) + 1 if T0 is not None else 0
         ts = tl.time(k1) + tl.dt * np.arange(len(slots))
@@ -479,9 +391,6 @@ class Fleet:
                        *(getattr(c, name) for name in FIELDS if name not in ("r", "v")))
 
     def _station_track(self, rows: np.ndarray, P1: np.ndarray, V1: np.ndarray, t1: float) -> None:
-        """The timeline's samples of station ships (rows) from their last step to this one (at t1,
-        where her place has her, moving at V1): by cubic Hermite between the two, exact at both,
-        metres between. The same samples whatever the flight's pieces were."""
         tl, c = self.timeline, self.c
         if tl is None or tl.lo is None or not len(rows):
             return
@@ -510,7 +419,7 @@ class Fleet:
         if t <= self._front_t:
             self._moment_at(t)
         self._setback[-1] = self._setback.get(-1, 0) + 1
-        unanswered = np.isnan(self.c.arrive_at[: self.c.n])    # asked before the checkpoint, answered after: ask again
+        unanswered = np.isnan(self.c.arrive_at[: self.c.n])
         self.c.predicted[: self.c.n][unanswered] = math.nan
         self._place_cache.clear()
         if self.timeline is not None:
@@ -518,16 +427,7 @@ class Fleet:
 
     # ---- orders from the map: only what they touch is flown again -----------------------------
     def command(self, *orders: Order) -> dict[str, Ship] | None:
-        """Take orders while the clock runs. If the fleet has already flown past them, only the rows
-        they touch are flown again (_affected: the ships ordered, their formations and leads, and
-        whoever chases them or holds on them): set back to the last checkpoint before the orders and
-        flown on, their own orders replayed on the way, the checkpoints and the timeline mended as
-        they go (_mend). Every other ship keeps her flight. They are flown at once only up to the
-        orders; the rest of the way to where the fleet had got goes a chunk at a time after (the
-        run-ahead worker carries it on, and a picture takes it as far as its own moment), so neither
-        the order nor the map waits on all of it. Returns the ordered ships as they stand once the
-        orders are given (copies), or None if the fleet has not got there yet (they are given as it
-        does, and nothing waits for that)."""
+        """Take orders while the clock runs."""
         with self.lock:
             B = self.book
             given = self._enter(orders)
@@ -538,22 +438,20 @@ class Fleet:
             t_o = float(B.at[given].min())
             if self.t < t_o - 1e-9:
                 return None
-            if t_o >= self.t - 1e-9 and self.mending is None:   # at the fleet's own moment: given now
+            if t_o >= self.t - 1e-9 and self.mending is None:
                 self._run(self.t)
                 return {self.c.ids[B.ship[e]]: self.c.ship(B.ship[e]) for e in given}
-            self._qi += int((B.at[given] < self.t).sum())   # given before where the fleet is: flown again below
-            ships = {self.c.ids[B.ship[e]] for e in given}       # (a shot's targets too: what it does to them flies)
+            self._qi += int((B.at[given] < self.t).sum())
+            ships = {self.c.ids[B.ship[e]] for e in given}
             ships |= {u for e in given if B.kind[e] == FIRE for u in B.of(e).target.get("targets", ()) if u in self.c.row}
             return self._refly(ships, t_o, set(given), float(B.at[given].max()))
 
     def refuel(self, ship: str, t: float, kg: float, source: str = "map") -> dict[str, Ship] | None:
-        """Propellant taken on by a ship at t, up to her tanks: an order like any other, so a fleet
-        flown again from before it (an order into the past, a setback) takes it on again."""
+        """Propellant taken on by a ship at t, up to her tanks."""
         return self.command(Order(ship, t, "refuel", target={"kg": kg}, source=source))
 
     def overrule(self, ships: list[str], t: float) -> None:
-        """The AI's orders to these ships after t struck: an order of the map's at t stands over them
-        (it flies them again from t, as any order in the past does)."""
+        """The AI's orders to these ships after t struck."""
         with self.lock:
             B = self.book
             q = B.queue[B.before(t + 2e-6):]
@@ -562,41 +460,36 @@ class Fleet:
                 self._qi -= int((B.strike(ev) < self._qi).sum())
 
     def withdraw(self, oid: str) -> bool:
-        """Take back an order given from the map: struck from the book, and if the fleet has flown
-        past it, the ships it went to (and whoever their flight bears on) fly again from before it,
-        as if it had never been given. False if there is no such order (or it is the scenario's)."""
+        """Take back an order given from the map."""
         with self.lock:
             B = self.book
             events = B.events_of(oid)
             if not len(events) or any(B.of(e).source != "map" for e in events):
                 return False
             t_o = float(B.at[events].min())
-            given = B.strike(events) < self._qi           # those the fleet has given: taken back below
+            given = B.strike(events) < self._qi
             self._qi -= int(given.sum())
             if given.any() or self.mending is not None:
                 self._refly({self.c.ids[B.ship[e]] for e in events}, min(t_o, self.t), set(), t_o)
             return True
 
     def _refly(self, ships: set[str], t_o: float, given: set[int], t_end: float) -> dict[str, Ship] | None:
-        """Fly again from the last checkpoint before t_o the rows these ships' flight bears on, at
-        once up to t_end and the rest of the way after (Mend). Returns the given events' ships as
-        they stand once given."""
         B = self.book
         rows = self._affected(ships, set())
-        if self.mending is not None:                      # an earlier order's rows still on their way: with these
+        if self.mending is not None:
             rows |= self.mending.rows
             t_o = min(t_o, self.mending.t)
         self._forget(t_o)
         k = max(bisect.bisect_right([c[0] for c in self._checkpoints], t_o) - 1, 0)
         t_k, snap, st_t = self._checkpoints[k]
-        while True:                                       # the rows they touch, then and now, and whom they fought
+        while True:
             self._restore_rows(snap, rows)
             more = self._affected(set(), rows) | self.combat.partners(t_k, rows)
             if more <= rows:
                 break
             rows |= more
         scope = np.array(sorted(rows), dtype=np.int64)
-        self.combat.forget(t_k, scope)                    # what they did from there on: done again as they fly
+        self.combat.forget(t_k, scope)
         self._strike_auto(t_k, scope)
         replay = B.given_since(t_k, self._qi, scope)
         self._free_leads(snap[0]["n"], {B.of(e).oid for e in replay if B.kind[e] == GOTO})
@@ -605,8 +498,6 @@ class Fleet:
         return m.reply
 
     def _enter(self, orders) -> list[int]:
-        """Orders into the book: what was given once for each order (the ships of a formation's
-        share it), an event for each ship it goes to. Returns the events (unknown ships have none)."""
         B, c = self.book, self.c
         shared, out = {}, []
         for o in orders:
@@ -627,8 +518,6 @@ class Fleet:
         return out
 
     def _free_leads(self, nk: int, oids: set[str]) -> None:
-        """Leads made since the checkpoint (rows from nk) for orders about to be flown again: their
-        rows go to the leads the replay makes, not to new rows."""
         c = self.c
         for j in range(nk, c.n):
             if c.kind[j] == LEAD and c.ids[j] in oids and j not in self._spare:
@@ -640,8 +529,6 @@ class Fleet:
                 self._spare.append(j)
 
     def _affected(self, ids: set[str], rows: set[int]) -> set[int]:
-        """The rows the given ships' (and rows') flight bears on: their formation (its lead, its
-        ships), the ships that chase them or hold station on them, and so on."""
         c, n = self.c, self.c.n
         rows = set(rows) | {c.row[u] for u in ids if u in c.row}
         while True:
@@ -661,8 +548,6 @@ class Fleet:
             rows |= add
 
     def _restore_rows(self, snap: tuple, rows: set[int]) -> None:
-        """Set the given rows back as a checkpoint has them; a row made since (a formation's lead)
-        is gone."""
         cols, leads = snap
         c, nk = self.c, snap[0]["n"]
         for i in rows:
@@ -673,7 +558,7 @@ class Fleet:
                     getattr(c, name)[i] = cols[name][i]
                 if math.isnan(c.arrive_at[i]):
                     c.predicted[i] = math.nan
-            else:                                       # made since: gone, and its row free for the next lead
+            else:
                 c.mode[i], c.goal[i], c.mver[i] = DEAD, False, 0
                 self._spare.append(i)
             self.versions.cut(i, int(c.mver[i]))
@@ -685,28 +570,24 @@ class Fleet:
                 self.leads[oid] = LeadView(c, j)
 
     def _forget_mend(self) -> None:
-        """Set back while an order's rows are still on their way: the checkpoints they had not
-        reached never got the order, so they go (the fleet makes them again as it flies past)."""
         if self.mending is not None:
             self._checkpoints = [cp for cp in self._checkpoints if cp[0] <= self.mending.t + 1e-9]
             self.mending = None
 
     def _mend(self, t_end: float, until: float = math.inf) -> None:
-        """Fly an order's rows on (command), up to t_end (its orders given) or until the wall clock
-        passes `until`; done when they reach the rest of the fleet."""
         c, m = self.c, self.mending
         while m is not None:
             B, applied, had = self.book, [], {L.row for L in self.leads.values()}
             while m.q < len(m.replay) and B.at[m.replay[m.q]] <= m.t + 1e-9:
                 e = int(m.replay[m.q])
-                if c.mode[B.ship[e]] == STATION:          # (only an order to a station ship changes what they pay)
+                if c.mode[B.ship[e]] == STATION:
                     m.st_t = self._station_grid(m.st_t, float(B.at[e]), m.scope, partial=True)
                 self._apply(e)
                 applied.append(e)
                 m.q += 1
             if applied:
                 made = {L.row for L in self.leads.values()} - had
-                if made:                              # a lead the orders made is flown with them
+                if made:
                     m.scope = np.union1d(m.scope, sorted(made)).astype(np.int64)
                 self._fly(m.t, m.t, steer_only=True, scope=m.scope)
                 if m.given & set(applied):
@@ -729,14 +610,13 @@ class Fleet:
                 if abs(cp[0] - T1) < 1e-6:
                     self._patch(cp[1], m.scope)
                 else:
-                    self._checkpoints.remove(cp)        # off the grid: it cannot be mended, so it goes
+                    self._checkpoints.remove(cp)
             m.t = T1
 
     def _patch(self, snap: tuple, scope: np.ndarray) -> None:
-        """Mend a checkpoint: the given rows as they are now (the checkpoint's own moment)."""
         cols, leads = snap
         c = self.c
-        if cols["n"] < c.n:                               # rows made since: room for them
+        if cols["n"] < c.n:
             for name, (shape, dtype, fill) in COLUMNS.items():
                 old = cols[name]
                 new = np.full((c.n, *shape), fill, dtype=dtype)
@@ -761,21 +641,18 @@ class Fleet:
             return {sid: pic["r"][i].copy() for sid, i in self.c.row.items() if np.isfinite(pic["r"][i]).all()}
 
     def reach(self, t: float, budget_s: float | None = None) -> float:
-        """Get the fleet ready to be pictured at t (Fleet.picture), within a budget of wall seconds:
-        flown up to t if it is not there yet (to the next whole minute, so the timeline holds t),
-        flown again if t is older than the timeline, an order's rows still on their way brought as
-        far as t. Returns t, or the moment it got ready for instead (as far as it got)."""
+        """Get the fleet ready to be pictured at t (Fleet.picture), within a budget of wall seconds."""
         deadline = time.monotonic() + budget_s if budget_s is not None else math.inf
         with self.lock:
             tl = self.keep_timeline()
             if t <= self.t0:
-                self.advance(t, view=lambda _: None)        # before it starts: everyone on station
+                self.advance(t, view=lambda _: None)
                 return t
-            if tl.lo is not None and t < tl.time(tl.lo):    # older than the timeline: fly it again
+            if tl.lo is not None and t < tl.time(tl.lo):
                 self.advance(self.t0 + math.floor((t - self.t0) / BLOCK_S) * BLOCK_S, view=lambda _: None)
             sample = lambda k: self.t0 + k * TIMELINE_S
             k = (t - self.t0) / TIMELINE_S
-            if self.mending is not None:                    # the sample after t is theirs again
+            if self.mending is not None:
                 self._mend(sample(math.floor(k + 1e-9) + 1), deadline)
                 m = self.mending
                 if m is not None and m.t < sample(math.floor(k + 1e-9) + 1) - 1e-6:
@@ -792,9 +669,7 @@ class Fleet:
 
     def advance(self, t: float, budget_s: float | None = None, view=None) -> tuple[float, object]:
         """Run the fleet to t, from the nearest state at or before it, in chunks of CHUNK_S under
-        the lock. With a budget (wall seconds) it stops when that is spent, short of t if need be.
-        Returns (the time it reached, view(ships)); view runs under the lock (ships are live views
-        on their rows), and by default copies them."""
+        the lock."""
         view = view or (lambda ships: {i: self.c.ship(self.c.row[i]) for i in ships})
         deadline = time.monotonic() + budget_s if budget_s is not None else math.inf
         while True:
@@ -805,7 +680,7 @@ class Fleet:
                     self._forget_mend()
                     i = bisect.bisect_right([c[0] for c in self._checkpoints], t) - 1
                     self._restore(*self._checkpoints[max(i, 0)])
-                if self.mending is not None:              # an order's rows reach the rest of the fleet first
+                if self.mending is not None:
                     self._mend(math.inf, time.monotonic() + CHUNK_S)
                     done = False
                 else:
@@ -814,15 +689,11 @@ class Fleet:
                     shown = self._show(self.t)
                     try:
                         return self.t, view(self.ships)
-                    finally:                          # (back where the grid has them: a row's r goes with its t)
+                    finally:
                         if shown is not None:
                             self.c.r[shown[0]] = shown[1]
 
     def _show(self, t: float) -> tuple | None:
-        """Station ships stand at their place at t for the view of them: one placement, all of
-        them. What holding it costs is paid on the station grid (_stations_to), not here, and so
-        each is put back where the grid has her after (returned: her rows, and where). Left at t,
-        her position would run ahead of her own moment (c.t) and be carried on from it twice."""
         if t - self._station_t < 1e-6:
             return None
         rows, P = self._station_positions(t)
@@ -833,7 +704,6 @@ class Fleet:
         return rows, was
 
     def _before_start(self, t: float) -> dict[str, Ship]:
-        """Before the scenario starts, everyone is on station with the tanks she starts with."""
         self._forget_mend()
         self._restore(*self._checkpoints[0])
         _, placed, _ = self._placed(t)
@@ -843,25 +713,24 @@ class Fleet:
         return self.ships
 
     def _run(self, t_end: float, until: float = math.inf) -> bool:
-        """Fly on toward t_end until the wall clock passes `until`. True when it got there."""
         c = self.c
         while True:
             given, B = False, self.book
             while self._qi < len(B.queue) and B.at[B.queue[self._qi]] <= self.t:
                 e = int(B.queue[self._qi])
-                if c.mode[B.ship[e]] == STATION:           # station ships pay up to an order to one of them first
+                if c.mode[B.ship[e]] == STATION:
                     self._stations_to(float(B.at[e]), partial=True)
                 self._apply(e)
                 self._qi += 1
                 given = True
-            if given:                                   # first thrusts, and when they get there
+            if given:
                 self._fly(self.t, self.t, steer_only=True)
             if self.t >= t_end - 1e-6:
                 return True
             if time.monotonic() > until:
                 return False
             ahead = B.queue[self._qi:]
-            if self.front is not None:                  # (the AI's orders fall on its own moments: cut there, by due)
+            if self.front is not None:
                 ahead = ahead[~B.ai[ahead]]
             nxt = float(B.at[ahead[0]]) if len(ahead) else math.inf
             n = c.n
@@ -885,16 +754,10 @@ class Fleet:
             if self.t - cps[-1][0] >= CHECKPOINT_S - 1e-6:
                 cps.append((self.t, self._snapshot(), self._station_t))
                 while len(cps) > 2 and cps[1][0] < self.t - CHECKPOINT_KEEP_S:
-                    del cps[1]                          # the scenario's start stays: further back flies from there
+                    del cps[1]
             self._front()
 
     def _front(self) -> None:
-        """The ship AI at the flight's front edge: at a moment it is due and has not yet seen (a
-        replay from a checkpoint gives its orders again from the book), handed the fleet as it
-        stands; its orders are given at that moment, so nothing flies again for them (one to a ship
-        flown on to the end of a split piece: at its end). It says which rows it ticks finely. A
-        moment flown again is as it was the first time (_moments), so a replay stops and ticks
-        where the flight did: the same pieces, the same battle."""
         if self.front is None or self.t < self._front_due - 1e-6:
             return
         if self.t <= self._front_t + 1e-9:
@@ -911,15 +774,11 @@ class Fleet:
             self._enter(orders)
 
     def _moment_at(self, t: float) -> None:
-        """The AI's moment at or before t, as it was: when it wanted the fleet next, and whom it ticked."""
         k = bisect.bisect_right(self._moments, t + 1e-9, key=lambda m: m[0]) - 1
         if k >= 0:
             _, self._front_due, self._fine = self._moments[k]
 
     def _ticked(self) -> np.ndarray:
-        """The rows the AI ticks finely (the engaged and whom they engage), with their formations,
-        whoever chases them and whom they chase (a flying target is read live off her row, so she
-        flies with her chasers): flying rows alone, a station ship being placed, not flown."""
         c, B = self.c, self.book
         rows = {i for i in self._fine if i < c.n}
         while rows:
@@ -935,17 +794,11 @@ class Fleet:
         return np.array(sorted(i for i in rows if c.mode[i] == FREE), dtype=np.int64)
 
     def _split(self, T0: float, T1: float, fine: np.ndarray) -> None:
-        """A piece with ships engaged and the AI due inside it: the rest of the fleet flown whole,
-        station ships placed through it too (unless one holds station on a ticked row: then they
-        are placed each tick), then the ticked rows (fine) tick by tick through it, their samples
-        and heat, their shots, and the AI at each tick, as a whole-fleet piece would. The rest keeps
-        its blocks: an order the AI gives one of them in it is given at its end, and a picture in it
-        reads them off the timeline."""
         c, B = self.c, self.book
         rest = np.setdiff1d(np.arange(c.n), fine)
         slots, flown = self._fly(T0, T1, scope=rest)
         if not any(c.mode[j] == STATION for j in self._affected(set(), set(fine.tolist()))):
-            self._stations_to(T1)                         # none holds on a ticked row: station ships placed through it too
+            self._stations_to(T1)
             ahead, self._stations_ahead = rest, True
         else:
             ahead, self._stations_ahead = flown, False
@@ -954,7 +807,7 @@ class Fleet:
         self._ahead, self._piece_end = ahead, T1
         others = np.setdiff1d(np.arange(c.n), ahead)
         try:
-            while self.t < T1 - 1e-6:                    # (the orders at its end are given after: a checkpoint there is before them)
+            while self.t < T1 - 1e-6:
                 given = False
                 while self._qi < len(B.queue) and B.at[B.queue[self._qi]] <= self.t:
                     e = int(B.queue[self._qi])
@@ -978,8 +831,6 @@ class Fleet:
             self._ahead = None
 
     def _combat_step(self, T0: float, T1: float, scope: np.ndarray | None = None) -> None:
-        """Damage control by T1 (among scope, if given), and the combat step (astrum/combat.py) for
-        every ship engaging."""
         c, B = self.c, self.book
         self.combat.mend(self, T1, scope)
         rows = np.flatnonzero(c.goal[: c.n] & (c.order[: c.n] >= 0))
@@ -990,19 +841,14 @@ class Fleet:
             combat.step(self, T0, T1, rows)
 
     def _grid_next(self, t: float) -> float:
-        """The next block boundary after t: blocks lie on a grid from the scenario's start, so
-        their ends (and the timeline's samples, and the checkpoints) fall at the same moments
-        whoever asks the fleet for what."""
         return self.t0 + (math.floor((t - self.t0) / BLOCK_S + 1e-9) + 1) * BLOCK_S
 
     # ---- a block: units, their steps, their targets, then kernels.fly --------------------------
     def _units(self, scope: np.ndarray | None = None) -> list[np.ndarray]:
-        """What steps together: a formation's lead and the ships keeping their places on it, or a
-        ship on her own. Rows (only those in scope, if given)."""
         c, n = self.c, self.c.n
         key = (c.mode[:n].tobytes(), c.lead[:n].tobytes(), c.goal[:n].tobytes(), c.solo[:n].tobytes(), c.kind[:n].tobytes(),
                tuple(L.row for L in self.leads.values()))
-        if self._units_kept[0] != key:                 # kept until a row's mode, lead, order or formation changes
+        if self._units_kept[0] != key:
             self._units_kept = (key, self._units_all())
         units = self._units_kept[1]
         if scope is None:
@@ -1012,7 +858,6 @@ class Fleet:
         return [u for u in units if inside[u].any()]
 
     def _units_all(self) -> list[np.ndarray]:
-        """Every unit of the fleet (kept by _units until it changes)."""
         c, n = self.c, self.c.n
         free = (c.mode[:n] == FREE)
         lead = c.lead[:n]
@@ -1024,9 +869,6 @@ class Fleet:
         return units
 
     def _unit_steps(self, units) -> np.ndarray:
-        """The step each unit wants: 0.5% of the dynamical time to the nearest pull of any of its
-        rows (10 s – 10 min), a minute at most under thrust or on an order, and a fiftieth of the
-        time left (at least 1 s) as an order arrives (kernels.fly shrinks it further as it closes)."""
         c = self.c
         allrows = np.concatenate(units)
         owner = np.concatenate([np.full(len(u), k) for k, u in enumerate(units)])
@@ -1036,12 +878,6 @@ class Fleet:
                                   STEP_ETA, STEP_MIN_S, STEP_MAX_S, STEP_BURN_MAX_S, CLOSE_SHARE, CLOSE_MIN_S, KEEP_MIN_S)
 
     def _fly(self, T0: float, T1: float, steer_only: bool = False, scope: np.ndarray | None = None) -> tuple:
-        """Fly every flying unit from T0 to T1, each in as many equal steps as it wants (block time
-        steps): a ship closing on her target in 1 s steps does not hold a coasting fleet to them.
-        Units do not pull on each other, so their steps need not line up inside a block; units that
-        want the same number are flown together, in one call of kernels.fly. With steer_only: set
-        every order's first thrust and how it stands at T0, nothing flown. With the timeline kept,
-        the step writes the sample times inside the block; returns (their slots, the rows flown)."""
         none = (np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64))
         self._now = T0
         span = T1 - T0
@@ -1088,28 +924,23 @@ class Fleet:
         c = self.c
         for oid, L in list(self.leads.items()):
             members = (c.lead[: c.n] == L.row) & (c.mode[: c.n] == FREE) & c.goal[: c.n] & ~c.solo[: c.n]
-            if c.mode[L.row] != FREE or not members.any():   # arrived, or no ship flies it any more
+            if c.mode[L.row] != FREE or not members.any():
                 c.mode[L.row], c.goal[L.row] = DEAD, False
                 self._touch(L.row)
                 del self.leads[oid]
                 self._dead[L.row] = self._now
 
     def _old_lead(self, t: float) -> int | None:
-        """A lead's row given up (her flight over, or lost) since before anything looks or flies back
-        from t (the timeline's day and a half, the checkpoints' kept span): for a new lead, so a long
-        war of orders to formations does not grow the fleet. None if none is."""
         c, live = self.c, {L.row for L in self.leads.values()}
         for j, gone in self._dead.items():
             if gone < t - LEAD_KEEP_S and j < c.n and c.kind[j] == LEAD and j not in live:
                 del self._dead[j]
                 self.versions.cut(j, 0)
-                c.lead[: c.n][c.lead[: c.n] == j] = -1            # (ships that flew with her, long since)
+                c.lead[: c.n][c.lead[: c.n] == j] = -1
                 return j
         return None
 
     def _settle(self, t: float, scope: np.ndarray | None = None) -> None:
-        """What happened in the block, put in words: ships that arrived take station; a formation
-        whose lead arrived flies its last leg ship by ship; every order's time to target."""
         c = self.c
         for i in np.flatnonzero(~np.isnan(c.arr_t[: c.n])):
             ta = float(c.arr_t[i])
@@ -1117,7 +948,7 @@ class Fleet:
             self._now = ta
             if c.kind[i] == LEAD:
                 for j in np.flatnonzero((c.lead[: c.n] == i) & c.solo[: c.n] & c.hashold[: c.n] & c.goal[: c.n]):
-                    self._touch(int(j))                   # her ships fly the last of the way alone (the step set them so)
+                    self._touch(int(j))
                 c.goal[i] = False
                 self._touch(int(i))
                 self.leads.pop(c.ids[i], None)
@@ -1130,7 +961,7 @@ class Fleet:
         for i in np.flatnonzero(mine):
             L = int(c.lead[i])
             if c.kind[i] == SHIP and L >= 0 and not c.solo[i] and c.mode[L] == FREE:
-                continue                                  # in formation: the lead's time to target is hers
+                continue
             a = c.amax[i] if c.kind[i] == LEAD else min(c.gg[i] * G0, c.max_accel(i))
             c.eta[i] = self._eta(i, t, min(c.gg[i] * G0, a))
             at = c.arrive_at[i]
@@ -1138,10 +969,6 @@ class Fleet:
         self._bingo(t, scope)
 
     def _bingo(self, t: float, scope: np.ndarray | None = None) -> None:
-        """Bingo: a ship flying an order with less Δv left than she closes on its target at (her
-        formation's lead's, in formation) can no longer stop there: she drops it and goes free,
-        keeping what she has (an orbit only if that is enough to go onto one; else coasting). So
-        does one whose tanks are dry."""
         c, n = self.c, self.c.n
         fly = c.goal[:n] & (c.kind[:n] == SHIP) & (c.mode[:n] == FREE) & (c.fmax[:n] > 0) & (c.ve[:n] > 0)
         if scope is not None:
@@ -1161,23 +988,19 @@ class Fleet:
 
     # ---- her heat: a stamina bar ------------------------------------------------------------------
     def _heat(self, T0: float, T1: float, rows: np.ndarray, slots: np.ndarray) -> None:
-        """Her thermal store from T0 to T1, every ship among rows at once, and at the samples between.
-        Wings folded, it fills at her quiet load (her class's cold time fills it from empty); full,
-        she must spread them, at that very moment. Wings spread, it empties `recover` times faster.
-        Written to the timeline at the block's samples (slots)."""
         c, tl = self.c, self.timeline
         rows = rows[(c.kind[rows] == SHIP) & (c.store[rows] > 0)]
         if not len(rows) or T1 <= T0:
             return
         cold, h0, store, quiet = c.cold[rows], c.heat[rows], c.store[rows], c.quiet[rows]
-        shed = self.signature.recover * quiet * c.shed[rows]        # (her radiators that work: astrum/systems.py)
+        shed = self.signature.recover * quiet * c.shed[rows]
         rate = np.where(cold, quiet, -shed)
         with np.errstate(divide="ignore", invalid="ignore"):
             full_at = np.where(cold & (quiet > 0), T0 + (store - h0) / np.where(quiet > 0, quiet, 1.0), math.inf)
 
         def at(ts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
             ts = ts[:, None]
-            spread = cold & (ts >= full_at)                  # full: her wings spread then, and it empties since
+            spread = cold & (ts >= full_at)
             with np.errstate(invalid="ignore"):              # (never full, and no radiators: 0 · inf, not taken)
                 h = np.where(spread, store - shed * (ts - full_at), h0 + rate * (ts - T0))
             return np.clip(h, 0.0, store), cold & ~spread
@@ -1193,14 +1016,9 @@ class Fleet:
 
     # ---- targets as tracks -----------------------------------------------------------------------
     def _tracks(self, rows: np.ndarray, T0: float, T1: float):
-        """Every target the given rows fly to, as a track for the block: a flying ship is read
-        live off her row; anything else (a point off a bullseye, a body, a unit on station, a
-        formation) is worked out every TRACK_DT from a step before T0 (how it falls at T0 is read
-        about the knot there) and drawn straight between. Rows whose target cannot be found have
-        lost it."""
         c, B = self.c, self.book
         keys: dict[str, int] = {}
-        of_given: dict[int, int] = {}                     # an order as given -> its track (its ships share it)
+        of_given: dict[int, int] = {}
         kinds, trow, knots, hold = [], [], [], []
         K, k0 = max(2, math.ceil((T1 - T0) / TRACK_DT) + 2) + 1, T0 - TRACK_DT
         for i in rows:
@@ -1214,7 +1032,7 @@ class Fleet:
                     c.track[i] = of_given[gid]
                 continue
             spec = {k: v for k, v in B.given[gid].target.items() if k in WHERE}
-            key = repr(sorted(spec.items()))           # (where it is, alone: chasers of one ship share her track)
+            key = repr(sorted(spec.items()))
             if key not in keys:
                 j = c.row.get(spec.get("unit")) if "unit" in spec else None
                 if j is not None and c.mode[j] == FREE:
@@ -1225,7 +1043,7 @@ class Fleet:
                         keys[key] = -1
                         continue
                     kinds.append(0); trow.append(-1); knots.append(np.array(pts))
-                hold.append("bullseye" not in spec and "at_m" not in spec)     # a point: flown to, not stood off
+                hold.append("bullseye" not in spec and "at_m" not in spec)
                 keys[key] = len(kinds) - 1
             of_given[gid] = keys[key]
             if keys[key] < 0:
@@ -1254,9 +1072,6 @@ class Fleet:
             self._touch(i)
 
     def _nodes(self, t0: float, t1: float):
-        """The pulling bodies at the table's nodes over [t0, t1]: (first node's time, step,
-        positions, velocities), for kernels.fly and kernels.predict. An ephemeris without a table
-        is sampled."""
         if hasattr(self.eph, "nodes"):
             node_t0, NP, NV = self.eph.nodes(t0, t1, self._pull_cols())
             return node_t0, self.eph.h, NP, NV
@@ -1274,7 +1089,6 @@ class Fleet:
         return self._cols
 
     def _bodies(self, t: float) -> dict:
-        """Body positions at t; a step's end is the next step's start, so the last few are kept."""
         c = self._body_cache
         if t in c:
             return c[t]
@@ -1291,9 +1105,6 @@ class Fleet:
         return got
 
     def _station_plan(self, ver: np.ndarray) -> tuple:
-        """How ships on station are placed, by the versions they are on: her scenario place, or the
-        place an order left her holding (off a bullseye, its local vectors; off a body, its offsets;
-        off a unit). Made once for each set of versions."""
         key = tuple(ver.tolist())
         plan = self._plans.get(key)
         if plan is not None:
@@ -1305,7 +1116,7 @@ class Fleet:
         for k, sa in enumerate(places):
             if sa is None:
                 scen.append(k)
-            elif "orbit" in sa:                        # free: on an orbit about a body (Kepler), not held
+            elif "orbit" in sa:
                 held.setdefault(("k", sa["body"]), []).append(k)
             elif "bullseye" in sa:
                 held.setdefault(("b", sa.get("player"), sa["bullseye"]), []).append(k)
@@ -1316,31 +1127,23 @@ class Fleet:
         groups = []
         for how, ks in held.items():
             off = np.array([places[k].get("offset_m", (0.0, 0.0, 0.0)) for k in ks], dtype=float)
-            if how[0] == "k":                          # each orbit as it was at its start: (r0, v0, t0) off the body
+            if how[0] == "k":
                 o = [places[k]["orbit"] for k in ks]
                 L = (np.array([x["r0"] for x in o]), np.array([x["v0"] for x in o]), np.array([x["t0"] for x in o]))
             else:
                 aer = [places[k].get("aer") for k in ks]
                 L = np.array([from_aer(math.radians(a[0]), math.radians(a[1]), a[2]) for a in aer]) if how[0] == "b" else None
             groups.append((how, np.array(ks), L, off))
-        free = np.array([bool(sa and "orbit" in sa) for sa in places], dtype=bool)   # pays nothing: free fall
+        free = np.array([bool(sa and "orbit" in sa) for sa in places], dtype=bool)
         plan = self._plans[key] = (scen, groups, units, free)
         return plan
 
     def _station_positions(self, t: float, only: np.ndarray | None = None, ver: np.ndarray | None = None) -> tuple:
-        """Where the ships on station (among `only`, if given) stand at t: (rows, positions), those
-        whose place is not there left out."""
         rows, P = self._station_positions_many([t], only, ver)
         ok = ~np.isnan(P[0]).any(axis=1)
         return rows[ok], P[0][ok]
 
     def _station_positions_many(self, ts, only: np.ndarray | None = None, ver: np.ndarray | None = None) -> tuple:
-        """Where the ships on station (among `only`, if given; by the version each is on, now if not
-        given) stand at each of the moments ts, all at once: (rows, T × rows × 3, NaN where her place
-        rests on what is not there). The scenario's placement for those on their scenario place, one
-        product per bullseye and one sum per body for those holding where an order left them (each
-        bullseye and the bodies worked out once for every moment), and a look for the few holding on
-        a unit. A moment's figures are the same bits whatever else is asked with it."""
         c = self.c
         ver = c.mver[: len(c.row)] if ver is None else ver
         rows = np.flatnonzero(self.versions.mode[ver] == STATION)
@@ -1350,9 +1153,9 @@ class Fleet:
         if not len(rows):
             return rows, P
         scen, groups, units, _ = self._station_plan(ver[rows])
-        if scen and self.bullseyes is not None:       # placed by the scenario's plan: only these rows
+        if scen and self.bullseyes is not None:
             P[:, scen] = self._scenario_places_many(ts, rows[scen])
-        elif scen:                                     # placed by a place() of its own (tools, tests)
+        elif scen:
             for j, t in enumerate(ts):
                 _, placed, _ = self._placed(t)
                 for k in scen:
@@ -1382,15 +1185,12 @@ class Fleet:
         return self._scenario_places_many([t], rows)[0]
 
     def _scenario_places_many(self, ts, rows: np.ndarray) -> np.ndarray:
-        """Where these rows' scenario places are at each of the moments ts (T × rows × 3; NaN: resting
-        on what is not there): their rows of the scenario's placement plan, from the bullseyes and
-        bodies it rests on, and no other contact."""
         pl = plan(self.scenario)
         if self._plan_rows is None or self._plan_rows[0] is not pl:
             self._plan_rows = (pl, {cid: k for k, cid in enumerate(pl.ids)}, {})
         at, kept = self._plan_rows[1], self._plan_rows[2]
         ks = kept.get(rows.tobytes())
-        if ks is None:                                   # the plan's rows for these, kept by the rows asked for
+        if ks is None:
             if len(kept) > 64:
                 kept.clear()
             ks = kept[rows.tobytes()] = np.array([at.get(self.c.ids[i], -1) for i in rows], dtype=np.int64)
@@ -1398,7 +1198,7 @@ class Fleet:
         ok = ks >= 0
         if not ok.any():
             return out
-        base = self._base_cache.get(ts[0]) if len(ts) == 1 else None    # (one moment: kept, every row asked then shares it)
+        base = self._base_cache.get(ts[0]) if len(ts) == 1 else None
         if base is None:
             bulls = {bid: got for bid in pl.by_bull if (got := self._bulls_at(None, bid, ts)) is not None}
             base = pl.base_many(bulls, self._bodies_at(ts), len(ts))
@@ -1407,9 +1207,9 @@ class Fleet:
                 self._base_cache[ts[0]] = base
         one = pl.one[ks[ok]]
         X = np.empty((len(ts), len(one), 3))
-        X[:, one >= 0] = base[:, one[one >= 0]]          # placed directly: its base row (the product's own bits)
+        X[:, one >= 0] = base[:, one[one >= 0]]
         mix = np.flatnonzero(one < 0)
-        if len(mix):                                     # a weighted sum: every moment's product at once
+        if len(mix):
             W = pl.W[ks[ok][mix]]
             unplaced = np.isnan(base).any(axis=2)
             Y = np.matmul(W[None], np.where(unplaced[..., None], 0.0, base))
@@ -1420,20 +1220,9 @@ class Fleet:
         return out
 
     def _stations_to(self, t_end: float, partial: bool = False) -> None:
-        """Every station ship pays for her place up to t_end, on a grid STATION_S apart from the
-        scenario's start (partial: up to t_end itself, before an order)."""
         self._station_t = self._station_grid(self._station_t, t_end, None, partial)
 
     def _station_grid(self, st_t: float, t_end: float, rows: np.ndarray | None, partial: bool = False) -> float:
-        """Charge station ships (those among rows, if given) on the grid from st_t to t_end;
-        returns the time they are paid up to. Where they stand at each moment of the grid (and a
-        probe after it) is worked out STATION_AHEAD_S at a time, and kept while the same ships hold
-        the same places (an order or an arrival changes that): charging moves no ship off her place,
-        and a place moves by the clock alone. Unless one holds on a unit, which may be flying. So is
-        what each step of the grid costs a ship that rode her place through the step before: what
-        she pays from one grid moment to the next is the place's alone. Those she pays summed, once
-        (the rocket equation's integral: what each step takes off her mass, it takes as a factor);
-        the first step on a place, and a step off the grid, step by step (_charge)."""
         steps = []                                     # (t1, from, its grid moment's number or None)
         while True:
             n = math.floor((st_t - self.t0) / STATION_S + 1e-9) + 1
@@ -1448,7 +1237,7 @@ class Fleet:
                 break
         c = self.c
         if not steps or (rows is not None and not (c.mode[rows] == STATION).any()):
-            return st_t                                # (none of them on station: nothing to pay)
+            return st_t
         ver = c.mver[: len(c.row)]
         on = np.flatnonzero(self.versions.mode[ver] == STATION)
         if rows is not None:
@@ -1459,14 +1248,14 @@ class Fleet:
         _, _, units, free = self._station_plan(ver[on])
         kept, owed = self._st_ahead[1], np.zeros(len(on))
         for t1, t_prev, n in steps:
-            if n is None:                              # off the grid (an order's moment): worked out alone
+            if n is None:
                 _, P = self._station_positions_many([t1 - PROBE_S, t1, t1 + PROBE_S], on, ver)
                 self._charge(t1, t_prev, on, P[1], (P[2] - P[0]) / (2 * PROBE_S), free)
                 continue
             if n not in kept:
                 self._station_ahead(kept, on, ver, free, n, len(units) == 0)
             P1, V1, dv = kept[n]
-            before = kept.get(n - 1)                   # rode her place through the step before: the place's cost alone
+            before = kept.get(n - 1)
             rode = np.zeros(len(on), dtype=bool)
             if before is not None and t_prev == self._grid(n - 1):
                 rode = (c.t[on] == t_prev) & np.isfinite(dv) & (c.v[on] == before[1]).all(axis=1)
@@ -1477,20 +1266,14 @@ class Fleet:
             if not rode.all():
                 self._charge(t1, t_prev, on[~rode], P1[~rode], V1[~rode], free[~rode])
         pay = (owed > 0) & (c.ve[on] > 0)
-        if pay.any():                                  # the rocket equation, every ship at once
+        if pay.any():
             self._pay(on[pay], owed[pay])
         return st_t
 
     def _grid(self, n: int) -> float:
-        """The station grid's n-th moment from the scenario's start."""
         return self.t0 + n * STATION_S
 
     def _station_ahead(self, kept: dict, on: np.ndarray, ver: np.ndarray, free: np.ndarray, n1: int, ahead: bool) -> None:
-        """The grid's moments from its n1-th (STATION_AHEAD_S of them if ahead, else that one alone),
-        into kept by number: where each ship rides her place then (P1), its velocity (V1, the central
-        difference PROBE_S either side), and what a ship riding it from the grid moment before pays to
-        get there (dv, as _charge works it out: NaN where the place was not there, 0 on an orbit).
-        Every moment's places at once, and gravity at every step's middle in one call."""
         ns = list(range(n1, n1 + int(STATION_AHEAD_S / STATION_S))) if ahead else [n1]
         if len(kept) > 4 * len(ns):
             kept.clear()
@@ -1502,13 +1285,12 @@ class Fleet:
         g = gravity_times(self.system, self.eph, self._bodies_at([0.5 * (self._grid(n - 1) + self._grid(n)) for n in ns]),
                           np.nan_to_num(mid))
         dv = np.where(free[None], 0.0, np.linalg.norm(V1 - before - g * STATION_S, axis=2))
-        if prev is None:                               # (the first moment: nothing kept before it to ride from)
+        if prev is None:
             dv[0] = np.nan
         for k, n in enumerate(ns):
             kept[n] = (P1[k], V1[k], dv[k])
 
     def _pay(self, rows: np.ndarray, dv: np.ndarray) -> None:
-        """What holding her place cost each of rows (dv, m/s), off her tanks by the rocket equation."""
         c = self.c
         ve, m0 = c.ve[rows], c.dry[rows] + c.prop[rows]
         d = np.minimum(dv, ve * np.log(m0 / c.dry[rows]))
@@ -1516,9 +1298,6 @@ class Fleet:
         c.dvs[rows] += d
 
     def _charge(self, t1: float, t_prev: float, rows: np.ndarray, P1: np.ndarray, V1: np.ndarray, free: np.ndarray) -> None:
-        """Bring the station ships among rows up to t1: she rides her place (P1 at t1, moving at V1:
-        NaN where it is not there) and pays what it cost against gravity since she was last
-        brought up to date, |Δv_place − g·Δt|, all of them at once; on an orbit (free), nothing."""
         c = self.c
         ok = ~(np.isnan(P1).any(axis=1) | np.isnan(V1).any(axis=1))
         rows, P1, V1, free = rows[ok], P1[ok], V1[ok], free[ok]
@@ -1536,8 +1315,6 @@ class Fleet:
 
     # ---- where things are ---------------------------------------------------------------------
     def _bull(self, player: str | None, bid: str, t: float):
-        """One of a player's bullseyes at t, resolved once per moment: every ship flying to a
-        point asks for the same one at the same time."""
         key = (player or self.scenario.player, bid, t)
         c = self._bull_cache
         if key not in c:
@@ -1549,26 +1326,20 @@ class Fleet:
         return c[key]
 
     def _bulls_at(self, player: str | None, bid: str, ts) -> tuple | None:
-        """One of a player's bullseyes at each of the moments ts: (origins T × 3, axes T × 3 × 3), or
-        None if it is not there. Many at once off the table (resolve_many: the same bits as one by
-        one); one alone, kept like any other (_bull)."""
         if len(ts) > 1 and self.bullseyes_many is not None and hasattr(self.eph, "positions_many"):
             return self.bullseyes_many(player or self.scenario.player, bid, ts)
         got = [self._bull(player, bid, t) for t in ts]
         return None if any(b is None for b in got) else (np.array([b.origin for b in got]), np.array([b.axes for b in got]))
 
     def _bodies_at(self, ts) -> dict:
-        """Every body at each of the moments ts: {id: T × 3}, the same bits as _bodies at each."""
         if len(ts) > 1 and hasattr(self.eph, "positions_many"):
             return dict(zip(self.eph.ids, self.eph.positions_many(ts).transpose(1, 0, 2)))
         got = [self._bodies(t) for t in ts]
         return {k: np.array([g[k] for g in got]) for k in got[0]}
 
     def _point(self, spec: dict, t: float, placed: dict | None = None, depth: int = 0) -> np.ndarray | None:
-        """Where a target or a station is at t (system frame, m): an AER from a bullseye, a unit,
-        or a body (or a point carried with it: at_m off its centre), each with an optional fixed offset."""
         off = np.asarray(spec.get("offset_m", (0.0, 0.0, 0.0)), dtype=float) + np.asarray(spec.get("at_m", (0.0, 0.0, 0.0)), dtype=float)
-        if "bullseye" in spec or "body" in spec:      # the same for every ship that asks: worked out once a moment
+        if "bullseye" in spec or "body" in spec:
             key = (spec.get("player"), spec.get("bullseye"), tuple(spec.get("aer") or ()), spec.get("body"), t)
             p = self._point_cache.get(key)
             if p is None:
@@ -1598,10 +1369,6 @@ class Fleet:
         return None
 
     def _points(self, spec: dict, ts: list[float], ahead: int = 0) -> list:
-        """_point at many moments: a bullseye's or a body's point worked out for all of those not
-        kept yet at once (bullseyes_many, the table's positions_many), the rest one by one. ahead:
-        on a miss, that many moments more on the same grid after the last are worked out with them
-        (the next blocks' knots: each moment's point the same bits however many are asked at once)."""
         if not ("bullseye" in spec or "body" in spec) or not ts:
             return [self._point(spec, t) for t in ts]
         key = (spec.get("player"), spec.get("bullseye"), tuple(spec.get("aer") or ()), spec.get("body"))
@@ -1627,12 +1394,12 @@ class Fleet:
 
     def _station_pos(self, i: int, t: float, placed: dict | None = None, depth: int = 0) -> np.ndarray | None:
         sa = self.c.place_of(i)
-        if sa and "orbit" in sa:                       # on an orbit: where it has carried her by t
+        if sa and "orbit" in sa:
             o, bid = sa["orbit"], sa["body"]
             return self._bodies(t)[bid] + drift_many(np.asarray(o["r0"]), np.asarray(o["v0"]), self.system[bid].gm, t - o["t0"])
         if sa:
             return self._point(sa, t, placed, depth)
-        if placed is None and self.bullseyes is not None:   # her scenario place: her row of the plan, no other
+        if placed is None and self.bullseyes is not None:
             p = self._scenario_places(t, np.array([i]))[0]
             return None if np.isnan(p).any() else p
         if placed is None:
@@ -1641,8 +1408,6 @@ class Fleet:
         return None if p is None else np.array(p, dtype=float)
 
     def _raw_target(self, goal: dict, t: float) -> tuple[np.ndarray, np.ndarray] | None:
-        """Where a go-to's target is at t and how it moves (central difference), with the place a
-        formation's ship keeps in it once the formation has arrived (hold_m)."""
         tg = goal["target"]
         Rb, R0, R1 = self._point(tg, t - PROBE_S), self._point(tg, t), self._point(tg, t + PROBE_S)
         if Rb is None or R0 is None or R1 is None:
@@ -1654,12 +1419,6 @@ class Fleet:
 
     # ---- when it gets there: flown ahead, gravity and all ---------------------------------------
     def _eta(self, i: int, t: float, a: float) -> float:
-        """Time to target: read off her flight ahead under gravity (kernels.predict), or until that
-        is flown, the one-dimensional estimate. The flight ahead is asked for here and flown after
-        (arrivals): when the order is given or changed, and again every half hour, or every tenth
-        of what is left if that is longer. The estimate also stands in where the flight has nothing
-        to say (it ran past its horizon, or she is late on it), and closer than ten minutes, where
-        it is as good."""
         c = self.c
         eta1, at, asked = float(c.eta1[i]), float(c.arrive_at[i]), float(c.predicted[i])
         if eta1 < PREDICT_MIN_S and math.isnan(at):
@@ -1679,9 +1438,7 @@ class Fleet:
 
     def arrivals(self) -> int:
         """Fly ahead what _eta asked, newest first, each outside the lock (only taking the question
-        and the answer hold it), so neither pictures nor the flight wait on it. An answer is taken
-        only if she still flies that order and has not been set back since; it goes to her row and
-        to the timeline from the moment it was asked. Returns how many were taken."""
+        and the answer hold it), so neither pictures nor the flight wait on it."""
         taken = 0
         while True:
             with self.lock:
@@ -1701,20 +1458,13 @@ class Fleet:
                 taken += 1
 
     def _predict(self, goal: dict, t0: float, r: np.ndarray, v: np.ndarray, a: float, R0: np.ndarray, V0: np.ndarray) -> float:
-        """When she (or a formation's lead) gets there, from where she and her target (R0, V0) are
-        at t0: her guidance flown forward as a point under gravity (point masses), semi-implicit
-        Euler, steps a fiftieth of the time left (1 s – 2 min), in kernels.predict. What it reads is
-        gathered here first, out to a horizon of three times the one-dimensional estimate and an
-        hour (60 days at most): the target every ten minutes (a unit she chases is taken to keep
-        its present velocity), the bodies at the table's nodes. Returns the arrival time, or
-        infinity past the horizon. It reads nothing of the fleet's rows: it runs outside the lock."""
         if a <= 0:
             return math.inf
         moving = "unit" in goal["target"]
         d = float(np.linalg.norm(R0 - r))
         est = eta_s(d, 0.0, float(np.linalg.norm(v - V0)), a)
         horizon = min(PREDICT_HORIZON_S, 3 * est + 3600.0)
-        hold = np.zeros(3) if goal.get("hold_m") is None else np.asarray(goal["hold_m"], dtype=float)   # (an array, from _eta)
+        hold = np.zeros(3) if goal.get("hold_m") is None else np.asarray(goal["hold_m"], dtype=float)
         # where the target is, on a grid from the scenario's start: every ship flying to it, and every
         # time it is flown ahead again, reads the same moments (Fleet._point keeps them)
         g0 = t0 if moving else self.t0 + math.floor((t0 - self.t0) / PREDICT_KNOT_S) * PREDICT_KNOT_S
@@ -1739,19 +1489,15 @@ class Fleet:
         return at
 
     def _knots(self, spec: dict, g0: float, k0: int, k1: int, hold: np.ndarray, before: np.ndarray, R0: np.ndarray) -> np.ndarray:
-        """A target's knots k0..k1-1 on the grid from g0 (PREDICT_KNOT_S apart), held off it by hold:
-        a bullseye's or a body's point kept as an array by grid index, worked out for all those not
-        kept yet at once (each moment the same bits however many are asked); any other target, and a
-        point not there, as _points has them (a missing one: the knot before)."""
         if k1 <= k0:
             return np.zeros((0, 3))
         n0 = round((g0 - self.t0) / PREDICT_KNOT_S)
-        a, b = n0 + k0, n0 + k1                          # grid indices from the scenario's start
+        a, b = n0 + k0, n0 + k1
         if ("bullseye" in spec or "body" in spec) and hasattr(self.eph, "positions_many"):
             key = (spec.get("player"), spec.get("bullseye"), tuple(spec.get("aer") or ()), spec.get("body"))
             got = self._knot_cache.get(key)
             if got is None or a < got[0] or a > got[0] + len(got[1]):
-                got = (a, np.zeros((0, 3)))              # (not kept, or not running on from what is: afresh)
+                got = (a, np.zeros((0, 3)))
             end = got[0] + len(got[1])
             if b > end:
                 P = self._points_many(spec, [self.t0 + n * PREDICT_KNOT_S for n in range(end, b)])
@@ -1769,7 +1515,6 @@ class Fleet:
         return np.array(out)
 
     def _points_many(self, spec: dict, ts: list[float]) -> np.ndarray | None:
-        """A bullseye's or a body's point at many moments at once (T × 3; no offset), else None."""
         if "body" in spec:
             return self.eph.positions_many(ts, np.array([self.eph.ids.index(spec["body"])]))[:, 0]
         if self.bullseyes_many is not None:
@@ -1779,8 +1524,6 @@ class Fleet:
         return None
 
     def _nodes_ahead(self, t0: float, t1: float):
-        """_nodes for time to target: a window of them kept, each answer a slice of it (the same
-        nodes from the same first one), made again longer when one runs past it."""
         if not hasattr(self.eph, "nodes"):
             return self._nodes(t0, t1)
         h = self.eph.h
@@ -1794,20 +1537,18 @@ class Fleet:
 
     # ---- orders ---------------------------------------------------------------------------------
     def _arrive(self, i: int, t: float, aim: np.ndarray) -> None:
-        """She is there: she holds station at the place her order left her (a new place in the
-        fleet's list of them, never changed after)."""
         c = self.c
         self._now = t
         tg = c.target_of(i)
-        if tg.get("free"):                            # given free: there, she holds nothing (from where she is)
+        if tg.get("free"):
             e = int(c.order[i])
             c.mode[i], c.r[i], c.t[i] = FREE, aim, t
             self._go_free(i, t)
             if c.kind[i] == SHIP:
                 self._chain(i, t, e)
             return
-        if "bullseye" not in tg:                      # stand off the unit or body where she stopped, her place in the formation kept
-            tg.pop("at_m", None)                      # (a point carried with a body: held off its centre, as any is)
+        if "bullseye" not in tg:
+            tg.pop("at_m", None)
             R = self._point({k: v for k, v in tg.items() if k != "offset_m"}, t)
             tg["offset_m"] = (aim - R).tolist() if R is not None else [0.0, 0.0, 0.0]
         e = int(c.order[i])
@@ -1822,11 +1563,9 @@ class Fleet:
 
     # ---- orders the fleet gives itself ----------------------------------------------------------
     def _chain(self, i: int, t: float, e: int) -> None:
-        """What follows an order she has carried out: the leg it names to fly next (then), a patrol's
-        turn back, else the order queued after it. Given at the block's end after she arrived (_derive)."""
         B = self.book
         g = B.of(e)
-        if "then" in g.target:                        # (the AI's: brake, then back to what she was doing)
+        if "then" in g.target:
             then = g.target["then"]
             self._derive(i, t, then["target"], then["g"], _leg(g.oid), then.get("by", g.by), then.get("slot", B.slot[e]))
             return
@@ -1840,19 +1579,15 @@ class Fleet:
             self._derive(i, t, {k: v for k, v in G.target.items() if k != "after"}, G.g, G.oid, G.by, B.slot[q])
 
     def _derive(self, i: int, t: float, target: dict, g: float, oid: str, by: str, slot, kind: int = GOTO) -> int:
-        """An order the fleet gives itself (source "auto": a go-to, or a coast), at the first block
-        end from t: the grid's, so it falls at the same moment however the fleet is flown there.
-        Struck when the fleet is set back before it, and given again as it flies past (_strike_auto)."""
         B, at = self.book, self._grid_next(t - 1e-6)
         e = B.add(Given(oid=oid, by=by, kind=kind, at=at, target=target, label=target.get("label"), g=g, source="auto"), i, slot)
         m = self.mending
-        if at < self.t - 1e-6 and m is not None:   # flown again (an order's rows on their way): given in the past
+        if at < self.t - 1e-6 and m is not None:
             self._qi += 1
             m.replay = np.insert(m.replay, int(np.searchsorted(B.at[m.replay], at, side="right")), e)
         return e
 
     def _strike_auto(self, t: float, rows: np.ndarray | None = None) -> None:
-        """Orders the fleet gave itself after t (on these rows): struck, given again as it flies past."""
         ev = self.book.auto_after(t, rows)
         if len(ev):
             self._qi -= int((self.book.strike(ev) < self._qi).sum())
@@ -1863,15 +1598,12 @@ class Fleet:
         self._touch(i)
 
     def _wreck(self, i: int, harm: dict) -> None:
-        """What a hit did to her flight (astrum/damage.py): her drive out (destroyed, disabled, or it
-        alone), she flies on as she goes."""
         if any(kind == "drive" for kind, _, _ in harm["systems"]):
-            self._coast(i)                                # (off station too: nothing holds her there now)
+            self._coast(i)
         if harm["destroyed"] or harm["disabled"]:
             self.findings.append(f"{self.c.ids[i]}: {'destroyed' if harm['destroyed'] else 'disabled'} at {self._now:.0f}")
 
     def _apply(self, e: int) -> None:
-        """An event of the order book, given to her at its moment (a wreck takes none)."""
         c, B = self.c, self.book
         i, at, kind, g = int(B.ship[e]), float(B.at[e]), int(B.kind[e]), B.of(e)
         self._now = at
@@ -1884,7 +1616,7 @@ class Fleet:
                 return
             u = b.point(math.radians(g.burn.get("bearing", 0.0)), math.radians(g.burn.get("elevation", 0.0)), 1.0) - b.origin
             self._leave_station(i, at)
-            if g.source == "map":                     # the player's burn is her order now: the go-to she was on goes
+            if g.source == "map":
                 c.goal[i], c.order[i] = False, -1
             c.mode[i], c.dir[i], c.burn_ev[i] = FREE, u / np.linalg.norm(u), e
             hold, thr = g.burn.get("g"), g.burn.get("throttle")
@@ -1909,11 +1641,11 @@ class Fleet:
             c.mode[i], c.burn[i], c.thrust[i], c.t[i] = FREE, BURN_NONE, 0.0, at
             c.place[i], c.burn_ev[i], c.order[i] = -1, -1, e
             c.goal[i], c.gg[i], c.stand[i] = True, g.g, stand
-            c.keep[i] = bool(tg.get("engage")) and tg.get("mode", "hold") == "hold"   # an engage held: she flies it on
+            c.keep[i] = bool(tg.get("engage")) and tg.get("mode", "hold") == "hold"
             c.off[i] = B.slot[e]
             c.hashold[i], c.solo[i], c.lead[i], c.eta1[i], c.eta[i] = False, False, -1, math.inf, math.nan
             c.arrive_at[i] = c.predicted[i] = math.nan
-            if g.by != c.ids[i]:                      # given to her formation: she flies it in her place
+            if g.by != c.ids[i]:
                 slot = B.slot[e]
                 L = self.leads.get(g.oid)
                 if L is None or B.at[c.order[L.row]] != at:
@@ -1922,25 +1654,25 @@ class Fleet:
                     c.goal[j], c.gg[j], c.stand[j], c.eta1[j], c.keep[j] = True, g.g, stand, math.inf, c.keep[i]
                     self.leads[g.oid] = L = LeadView(c, j)
                     self._touch(j)
-                else:                                 # the formation's point: the mean of its ships' less their offsets
+                else:
                     j, k = L.row, int(c.nmem[L.row])
                     c.r[j] = (c.r[j] * k + c.r[i] - slot) / (k + 1)
                     c.v[j] = (c.v[j] * k + c.v[i]) / (k + 1)
                     c.nmem[j] = k + 1
                 c.lead[i] = L.row
             self._touch(i)
-        elif kind == SETG:                            # the telegraph moved while she flies her order
+        elif kind == SETG:
             flying = int(c.order[i])
             mine = B.of(flying) if flying >= 0 else None
             if mine is not None and c.goal[i] and (g.retunes is None or mine.oid == g.retunes):
                 if g.g <= 0:
                     self._coast(i)
                 else:
-                    c.gg[i], c.arrive_at[i] = g.g, math.nan       # flown ahead again at the new g
+                    c.gg[i], c.arrive_at[i] = g.g, math.nan
                     formation = mine.oid if mine.by != c.ids[i] else None
                     L = self.leads.get(formation)
                     if g.retunes is None and formation:
-                        c.solo[i] = True              # her own telegraph: she leaves the formation and flies it alone
+                        c.solo[i] = True
                     elif L is not None:
                         c.gg[L.row], c.arrive_at[L.row] = g.g, math.nan
                         self._touch(L.row)
@@ -1949,7 +1681,7 @@ class Fleet:
             self._leave_station(i, at)
             self._coast(i)
         elif kind == GO_FREE:
-            self._go_free(i, at, paid=not (g.source == "scenario" and at <= self.t0))   # a scenario's start: on it already
+            self._go_free(i, at, paid=not (g.source == "scenario" and at <= self.t0))
         elif kind == COLD:
             if c.coldt[i] <= 0:
                 self.findings.append(f"{c.ids[i]}: her rads do not fold; she cannot run cold")
@@ -1959,10 +1691,10 @@ class Fleet:
                 c.cold[i] = True
         elif kind == WARM:
             c.cold[i] = False
-        elif kind == FACE and c.thrust[i] <= 0:      # her hull on a target, while she does not burn
+        elif kind == FACE and c.thrust[i] <= 0:
             c.dir[i] = g.target["dir"]
             self._touch(i)
-        elif kind == FIRE:                            # a WeaponEngageOrder: the combat book resolves it
+        elif kind == FIRE:
             ev = self.combat.fire(self, i, at, g)
             if ev is not None and ev.harm:
                 for j in ev.targets:
@@ -1970,25 +1702,17 @@ class Fleet:
         elif kind == QUARTERS:                        # her readiness: 1 general quarters, 2 attack, 3 watching
             c.quarters[i] = quarters_level(g)
             self.combat.changed()
-        elif kind == REFUEL:                          # propellant taken on (a tender, a tug, a station): her tanks
+        elif kind == REFUEL:
             took = min(max(float(g.target.get("kg", 0.0)), 0.0), max(c.pmax[i] - c.prop[i], 0.0))
             c.prop[i] += took
             self._st_ahead = (None, {})              # (what holding her place costs is worked out again from here)
             self._touch(i)
 
     def _well(self, r: np.ndarray, t: float, star: bool = True):
-        """The body whose well she is in (zones.classify: the innermost sphere of influence; in a
-        binary, the one that pulls harder): out in a star's own space, the star (star), else None."""
         b = self.system[classify(self.system, self._bodies(t), r)["dominant"]]
         return None if b.gm <= 0 or (b.kind == "star" and not star) else b
 
     def _go_free(self, i: int, t: float, star: bool = True, paid: bool = True) -> None:
-        """Free: she gives up her place (or her order) and holds nothing. In a body's well (out in a
-        star's own space, the star's) she goes onto a circular orbit about it at the height she is
-        at, prograde about the system's up, paying the burn onto it (if she has it); an orbit is free
-        fall, and costs nothing after. Short of the burn, she coasts as she goes; so does a ship at
-        bingo (star False) out in a star's space, keeping what she has left. A scenario that starts
-        her on her orbit (not paid) pays nothing: she is on it already."""
         c = self.c
         self._leave_station(i, t)
         b = self._well(c.r[i], t, star)
@@ -2016,7 +1740,6 @@ class Fleet:
         self._touch(i)
 
     def _leave_station(self, i: int, t: float) -> None:
-        """A station ship leaves her place at the speed it was moving."""
         c = self.c
         if c.mode[i] != STATION:
             return
@@ -2027,6 +1750,5 @@ class Fleet:
 
 
 def _leg(oid: str) -> str:
-    """The id of a patrol's next leg: the order's, counted on (x, x~1, x~2...)."""
     base, _, n = oid.rpartition("~")
     return f"{base}~{int(n) + 1}" if base and n.isdigit() else f"{oid}~1"

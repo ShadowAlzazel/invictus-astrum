@@ -1,16 +1,4 @@
-"""Rotations, frames and spherical coordinates.
-
-Every frame is a 3×3 matrix whose COLUMNS are the frame's axes expressed in its parent frame,
-so `parent_vec = M @ local_vec` and `local_vec = M.T @ parent_vec`. Matrices are orthogonal;
-a sky basis (north, east, away) is left-handed on purpose, because that is how visual-binary
-elements are published, and the linear maps do not care.
-
-Conventions that appear on screen:
-- System spherical: (r, longitude, latitude) from the system frame's +x toward +y, latitude
-  from the system plane. The math convention.
-- Bullseye AER: bearing measured CLOCKWISE from the bullseye's 000 direction when looking
-  down from Eve, like a compass; elevation positive toward Eve, negative toward Haid.
-"""
+"""Rotations, frames and spherical coordinates."""
 from __future__ import annotations
 
 import math
@@ -31,7 +19,8 @@ def rot_z(a: float) -> np.ndarray:
 
 def unit(v) -> np.ndarray:
     """A 3-vector's direction, written out (numpy's norm of one vector rounds differently from its
-    norm along an axis of many, which resolve_many reads: the same bullseye must be the same bits)."""
+    norm along an axis of many, which resolve_many reads: the same bullseye must be the same
+    bits)."""
     v0, v1, v2 = (float(c) for c in v)
     n = math.sqrt(v0 * v0 + v1 * v1 + v2 * v2)
     if n == 0:
@@ -49,9 +38,7 @@ def vec_to_radec(v) -> tuple[float, float]:
 
 
 def basis(x, z) -> np.ndarray:
-    """Right-handed frame from a primary axis z and a reference x (made orthogonal to z).
-    Written out by hand: it is called for every bullseye at every step, and numpy's own calls
-    cost more than the arithmetic on three numbers."""
+    """Right-handed frame from a primary axis z and a reference x (made orthogonal to z)."""
     z0, z1, z2 = (float(c) for c in z)
     n = math.sqrt(z0 * z0 + z1 * z1 + z2 * z2)
     if n == 0:
@@ -70,7 +57,7 @@ def basis(x, z) -> np.ndarray:
 
 
 def basis_many(x: np.ndarray, z: np.ndarray) -> np.ndarray:
-    """basis for many frames at once: x and z are n × 3; returns n × 3 × 3."""
+    """basis for many frames at once."""
     z = z / np.linalg.norm(z, axis=-1, keepdims=True)
     x = x - np.sum(x * z, axis=-1, keepdims=True) * z
     x = x / np.linalg.norm(x, axis=-1, keepdims=True)
@@ -86,8 +73,7 @@ GALACTIC = basis(radec_to_vec(_GC_RA, _GC_DEC), radec_to_vec(NGP_RA, NGP_DEC))
 
 
 def pole_frame(ra: float, dec: float) -> np.ndarray:
-    """Equatorial frame of a body from its north pole (IAU): z = pole, x = ascending node of
-    the body's equator on the ICRS equator (RA = α0 + 90°)."""
+    """Equatorial frame of a body from its north pole (IAU)."""
     p = radec_to_vec(ra, dec)
     node = np.cross([0.0, 0.0, 1.0], p)
     if np.linalg.norm(node) < 1e-12:            # pole along the ICRS pole: the ICRS frame itself
@@ -96,8 +82,7 @@ def pole_frame(ra: float, dec: float) -> np.ndarray:
 
 
 def sky_frame(ra: float, dec: float) -> np.ndarray:
-    """Plane of the sky at a star: columns north, east, away-from-observer (left-handed).
-    Visual-binary elements (Ω as position angle from north through east, z away) live here."""
+    """Plane of the sky at a star."""
     away = radec_to_vec(ra, dec)
     east = np.array([-math.sin(ra), math.cos(ra), 0.0])
     north = np.cross(away, east)

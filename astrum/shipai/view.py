@@ -1,12 +1,4 @@
-"""What the CAPTAIN reads of the fleet: a view of it at the flight's front edge (docs/COMBAT.md).
-
-The CAPTAIN is handed this and its sides' pictures, and reads nothing of the fleet else: its rows as
-they stand (who they are, what they can do, what they fly), the combat book's operational batteries
-and wrecks, who pings, the order book, what each side's sweep holds, and where the bodies and the
-bullseyes are. Made here from the fleet itself at each front edge, each part when first read (the
-fleet does not move while the CAPTAIN decides); in a process of the CAPTAIN's own it is made from a
-copy handed across instead, with the same names (docs/REFACTORS.md, D).
-"""
+"""What the CAPTAIN reads of the fleet."""
 from __future__ import annotations
 
 from functools import cached_property
@@ -17,8 +9,7 @@ from ..classis import DEAD
 
 
 class View:
-    """The fleet at t, as the CAPTAIN reads it: its rows' columns (copies), and what it asks of the
-    rest by name."""
+    """The fleet at t, as the CAPTAIN reads it."""
 
     def __init__(self, fleet, t: float):
         self._f, self.t, self.t0, self.n = fleet, t, fleet.t0, len(fleet.c.row)
@@ -40,7 +31,7 @@ class View:
 
     @cached_property
     def accel(self) -> np.ndarray:
-        """Each row's most acceleration (m/s²): her drive's thrust on her mass, none without one."""
+        """Each row's most acceleration (m/s²)."""
         c, n = self._f.c, self.n
         with np.errstate(divide="ignore", invalid="ignore"):
             return np.where((c.fmax[:n] > 0) & (c.ve[:n] > 0), c.fmax[:n] / (c.dry[:n] + c.prop[:n]), 0.0)

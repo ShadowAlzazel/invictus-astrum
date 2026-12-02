@@ -1,5 +1,5 @@
 // The map's keys: the key each action is bound to, rebound in Settings (Hotkeys) and kept in this
-// browser. Esc always cancels, Shift always steps finer; everything else is here.
+// browser.
 import { get, writable } from 'svelte/store';
 
 export const ACTIONS = {
@@ -41,9 +41,9 @@ function load() {
 export const keymap = writable(load());
 keymap.subscribe((m) => { try { localStorage.setItem(STORE, JSON.stringify(m)); } catch { /* not kept */ } });
 
-// whether a key event is the action's key (letters either case)
+// whether a key event is the action's key (letters either case).
 export const is = (e, action) => e.key.toLowerCase() === get(keymap)[action];
-// how a key reads on a key cap
+// how a key reads on a key cap.
 export const cap = (k) => (k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k);
 
 // bind an action to a key: an action that had it gives it up (left unbound)

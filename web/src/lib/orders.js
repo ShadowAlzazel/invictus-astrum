@@ -1,5 +1,4 @@
-// The order tool's arithmetic. The server flies the ship; this only says where she is told to go
-// and what that will roughly take, for the vector drawn while the order is aimed.
+// The order tool's arithmetic.
 export const G0 = 9.80665e-3;                       // km/s² in a g
 const STANDOFF_UNIT_KM = 50, STANDOFF_BODY_R = 3, STANDOFF_BODY_MIN_KM = 1000;   // as astrum/sim.py
 
@@ -8,11 +7,7 @@ const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const len = (a) => Math.hypot(a[0], a[1], a[2]);
 
-// What the cursor points at: a unit or a body under it (their own coordinates), else a point by the
-// bullseye's plane. plane 'her': on the plane through the ship parallel to the bullseye's, tilted
-// toward Eve (up) or Haid (down) as seen from her; plane 'bullseye': at that elevation as seen from
-// the bullseye (0: on its own plane, level with it, wherever she is now).
-// `unit` is the ship, or the formation, the order is for; `ships` are the ships it goes to.
+// What the cursor points at.
 export function aimAt(map, unit, ships, cursor, tiltDeg, plane = 'her') {
   const from = unitAt(map, unit);
   if (!from) return null;
@@ -53,7 +48,7 @@ export function estimate(aim, g, ballistic = false) {
   return { distance: d, eta: (ballistic ? 1.5 : 2) * Math.sqrt(d / a), dv: (ballistic ? 1 : 2) * Math.sqrt(a * d) };
 }
 
-// The vector's own bearing and elevation, in the bullseye's axes, from the ship
+// The vector's own bearing and elevation, in the bullseye's axes, from the ship.
 export function heading(map, aim) {
   const b = map.bullseye();
   if (!b) return null;
@@ -84,8 +79,7 @@ export function detents(maxG, cruise) {
   return out.sort((a, b) => b.g - a.g);
 }
 
-// What an order for a ship or a formation can hold: the slowest ship's most, and the cruise band
-// all of them share. `ships` are ids; state.ships has what each can do now.
+// What an order for a ship or a formation can hold.
 export function group(state, contacts, ships) {
   const now = ships.map((id) => state?.ships?.[id]).filter(Boolean);
   if (!now.length) return null;
@@ -97,9 +91,7 @@ export function group(state, contacts, ships) {
   return { maxG, cruise, ships: now, flying, g: flying.length ? Math.max(...flying.map((s) => s.goal.g)) : null };
 }
 
-// The orders being flown by these ships, one entry per order: its label, the unit it was given
-// to, all of its ships (those outside these too: an order is retuned whole), their telegraph held
-// to the slowest ship's most, and when the first and the last of them arrive
+// The orders being flown by these ships, one entry per order.
 export function orderGroups(state, contacts, ships) {
   const out = new Map();
   for (const id of ships) {
@@ -120,18 +112,17 @@ export function orderGroups(state, contacts, ships) {
 }
 
 // A group of units picked together (⇧-click) is ordered as one unit, "a+b" (astrum/simhost.py
-// order_units): its units, and a name for it
+// order_units).
 export const groupOf = (unit) => String(unit ?? '').split('+').filter(Boolean);
 export function named(one, unit) {
   const u = groupOf(unit);
   return u.length < 3 ? u.map(one).join(' + ') : `${one(u[0])} + ${u.length - 1} more`;
 }
-// is a unit one of a group's, under one of its units, or over one (its formation): not left out of it
+// is a unit one of a group's, under one of its units, or over one (its formation).
 export const ofGroup = (byId, picks, id) => picks.includes(id) || (byId[id]?.ancestors ?? []).some((a) => picks.includes(a))
   || picks.some((p) => (byId[p]?.ancestors ?? []).includes(id));
 
-// The ships under a unit, from the formation tree the map was sent (children of each contact); a
-// group's, every ship of each of its units, once
+// The ships under a unit, from the formation tree the map was sent (children of each contact).
 export function shipsUnder(contacts, state, unit) {
   const units = groupOf(unit);
   if (units.length > 1) return [...new Set(units.flatMap((u) => shipsUnder(contacts, state, u)))];
@@ -146,7 +137,7 @@ export function shipsUnder(contacts, state, unit) {
   return out;
 }
 
-// One step of the telegraph: to the next detent up or down, or by 0.01 g
+// One step of the telegraph.
 export function stepG(g, maxG, cruise, up, fine) {
   const cur = Math.min(g, maxG);
   if (fine) return Math.max(0, Math.min(maxG, Math.round((cur + (up ? 0.01 : -0.01)) * 100) / 100));
@@ -155,15 +146,12 @@ export function stepG(g, maxG, cruise, up, fine) {
   return next ?? cur;
 }
 
-// how a move ends, K cycling them: on station (paying to hold the place), free (an orbit in a
-// well, else coasting), or ballistic (no braking: half the way burning, then coasting on through)
+// how a move ends, K cycling them.
 export const THEN = ['station', 'free', 'ballistic'];
 export const nextThen = (then) => THEN[(THEN.indexOf(then ?? 'station') + 1) % THEN.length];
-// an attack-move's K, two profiles: Standing orders (keep station; aggressive does not change), or
-// Ballistic orders (a ballistic burn, no braking to the point)
 const ATTACK = ['station', 'pass', 'destroy'];          // an attack-move's: Standing orders, Ballistic orders, Destroy orders
 export const toggleAttack = (then) => ATTACK[(ATTACK.indexOf(then) + 1) % ATTACK.length];
-// the formation presets (data/formations.toml, the server's): the next one O gives, and whether an order takes one
+// the formation presets (data/formations.toml, the server's).
 export const nextShape = (formations, id) => {
   const ids = (formations?.presets ?? []).map((p) => p.id);
   return ids.length ? ids[(ids.indexOf(id ?? formations.default) + 1) % ids.length] : null;

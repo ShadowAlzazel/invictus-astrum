@@ -1,5 +1,4 @@
-"""The ship AI (astrum/shipai): each ship's MINERVA, its ReadyStances and her profile's engagement,
-run by the CAPTAIN; what it fires, how it is paced, and what the map is told."""
+"""The ship AI (astrum/shipai)."""
 import json
 
 import numpy as np
@@ -27,21 +26,18 @@ def test_a_node_is_left_from_the_next_tick_and_after_its_wait():
     m = Machine(0.0)
     node = Node("lost", "lost", ("hold",), wait_s=600.0, on=(("always", EXIT),))
     m.move(100.0, node="lost", target=3)
-    assert m.engaged and m.next(100.0, node, lambda c: True) is None             # not the tick she entered it
+    assert m.engaged and m.next(100.0, node, lambda c: True) is None
     assert m.next(650.0, node, lambda c: True) is None and m.next(700.0, node, lambda c: True) == EXIT
     tick = Node("await", "await", on=(("destroyed", EXIT), ("alive", "hold")))
     m.move(800.0, node="await")
     assert m.next(810.0, tick, {"destroyed": False, "alive": True}.get) == "hold"
-    m.back_to(200.0)                                                              # set back: as she stood then
+    m.back_to(200.0)
     assert (m.at.node, m.at.since) == ("lost", 100.0)
     m.back_to(50.0)
     assert m.at.node == READY and not m.engaged
 
 
 def _ghost(tmp_path, map):
-    """TF-3's escort, aggressive, hunting bogeys too on a shared map, and GHOST 1 sent at her, running
-    cold (her wings folded: light dazzles her but takes nothing), on a 10 s battle tick (her PICKET
-    stacks' cycle), flown 44 h."""
     c, world = _app(tmp_path)
     fleet = world.fleet(world.scenarios["sol-demo"])
     c.app.state.sim.host.ai.tick["sol-demo"] = 10.0
@@ -59,18 +55,15 @@ def _ghost(tmp_path, map):
 
 def test_the_spinal_loop_closes_firing_and_passes_a_silenced_target_over(tmp_path):
     """The root's map: she closes to station at her spinal battery's envelope, firing at every tick
-    within its reach (turn-to-fire: her drive cut for a shot off her bow, burning on again the next
-    tick), her optics held on the target within their dazzle range (each shot a WeaponEngageOrder in
-    the book, resolved by the combat book). Once GHOST 1 is silenced (every battery of hers out), she
-    leaves her, though her drive and masts still work, and her side passes her over while she is
-    silenced: she fires no more. GHOST 1's crew has her batteries back half an hour on (damage
-    control: damaged, not out for good), by when she has drifted out of reach."""
+    within its reach (turn-to-fire: her drive cut for a shot off her bow, burning on again the
+    next tick), her optics held on the target within their dazzle range (each shot a
+    WeaponEngageOrder in the book, resolved by the combat book)."""
     fleet, cap, i, j, path, shots = _ghost(tmp_path, "root")
-    assert path == ["ready", "close", "ready"]                               # (close: again each tick)
+    assert path == ["ready", "close", "ready"]
     kinds = [k for _, k in sorted({(o[0], o[2]) for o in _ai(fleet, ("coast", "goto")) if o[1] == "tf3-es-1"})]
-    assert "coast" in kinds and kinds[kinds.index("coast") + 1] == "goto"      # cut for the shot, burning on after
+    assert "coast" in kinds and kinds[kinds.index("coast") + 1] == "goto"
     light = [e for e in shots if e.weapon != "spinal"]
-    assert fleet.combat.weapon(i, "spinal").reach_km == 49800                # an AESHNA's PICKET stacks, at their farthest
+    assert fleet.combat.weapon(i, "spinal").reach_km == 49800
     assert {e.weapon for e in light} == {"domes", "strips"} and max(e.result["range_km"] for e in light) <= 40000
     S = fleet.combat.systems
     left = cap.passed_over["arcvs"][j]
@@ -82,16 +75,13 @@ def test_the_spinal_loop_closes_firing_and_passes_a_silenced_target_over(tmp_pat
 
 
 def test_pursuit_takes_her_till_destroyed(tmp_path):
-    """Pursuit: station, then fire until she is destroyed outright, past disabled. GHOST 1's systems go
-    out one by one (light dazzles her sensors; a salvo her masts, batteries and drive), she is out of
-    the fight, a wreck that sweeps no more, and taken on to her hit points; then she leaves combat and
-    fires no more."""
+    """Pursuit: station, then fire until she is destroyed outright, past disabled."""
     fleet, cap, i, j, path, shots = _ghost(tmp_path, "pursuit")
     assert path == ["ready", "close", "fire", "ready"]
     S = fleet.combat.systems
     assert fleet.combat.destroyed_rows(fleet, fleet.c.n)[j] and all(st["operational"] == 0 for st in S.state(j).values())
     took = {(o.kind, o.by.split(" ")[1]) for s in S.lists for o in S.lists[s] if o.row == j}
-    assert S.dazzled.get(j) and ("sensor", "spinal") in took                 # light dazzled her; the spine took her masts
+    assert S.dazzled.get(j) and ("sensor", "spinal") in took
     gone = max(e.t for e in shots if e.harm and e.harm["destroyed"])
     assert all(e.t <= gone for e in shots) and not (fleet.sensors.off_from[[m for m, (r, _, _) in enumerate(fleet.sensors.mounts)
                                                                           if r == j]] > fleet.sweeper.flown_minute()).any()
@@ -100,8 +90,8 @@ def test_pursuit_takes_her_till_destroyed(tmp_path):
 
 def test_search_and_destroy_passes_each_target_once_and_coasts_on(tmp_path):
     """Search and Destroy: a burn through where the side reckons the target will be, corrected after
-    the burn while the miss is over PASS_MISS of her reach; out of combat once going away from it,
-    on as she goes (the profile's after: coast), and that target left."""
+    the burn while the miss is over PASS_MISS of her reach; out of combat once going away from
+    it, on as she goes (the profile's after: coast), and that target left."""
     c, world = _app(tmp_path)
     fleet = world.fleet(world.scenarios["sol-demo"])
     t = fleet.t0 + 600
@@ -114,7 +104,7 @@ def test_search_and_destroy_passes_each_target_once_and_coasts_on(tmp_path):
     pos = [fleet.positions_at(x) for x in np.arange(t + 30 * 3600, t + 34 * 3600, 60.0)]
     miss = min(np.linalg.norm(p["tf3-es-1"] - p["ghost-1"]) for p in pos)
     assert miss < 0.25 * fleet.c.spec[i].engage_km * 1e3
-    assert np.linalg.norm(fleet.c.v[i] - fleet.c.v[j]) > 1e5                    # through her, and on
+    assert np.linalg.norm(fleet.c.v[i] - fleet.c.v[j]) > 1e5
     cap = c.app.state.sim.host.ai.overseer(world.scenarios["sol-demo"], fleet)
     assert j in cap.captains[i].m.at.left and not any(x[2] == "goto" for x in _ai(fleet) if x[1] == "tf3-es-1")
 
@@ -151,9 +141,7 @@ def test_the_profiles_say_their_engagements_and_the_minerva_for_the_map(tmp_path
 
 
 def test_a_quiet_scenario_is_not_pictured_for_the_ship_ai(tmp_path, monkeypatch):
-    """Ready ships look once a block only if the sweep holds a ship within reach of one (_near):
-    with nothing near anyone, no side is pictured with its tracks, and after the readiness orders
-    nobody is decided for. Task Force 2 is written on return fire."""
+    """Ready ships look once a block only if the sweep holds a ship within reach of one (_near)."""
     from astrum import pictures as P
     c, world = _app(tmp_path)
     sc = world.scenarios["sol-demo"]
@@ -164,15 +152,12 @@ def test_a_quiet_scenario_is_not_pictured_for_the_ship_ai(tmp_path, monkeypatch)
                         seen.append((view, tracks)) or real(self, sc, fl, view, t, pic, tracks))
     t = fleet.t0 + 600
     fleet.reach(t + 6 * 3600)
-    assert not any(tr for _, tr in seen) and len(seen) == 4                    # once each side, for its readiness
+    assert not any(tr for _, tr in seen) and len(seen) == 4
     assert {x[3] for x in _ai(fleet, ("quarters",)) if x[1].startswith("tf2")} == {"Return fire: readiness II"}
 
 
 def test_a_stack_off_the_aim_follows_the_node_and_her_focus():
-    """Standing orders, and a coast: hold the stack while she burns, and face it when she does not.
-    Keep (hold-heading) never turns her. The drive is not cut. On keep or coast (spine) her focus is
-    fired, and the spine too when that was not already it. Light fires either way. On the aim, the
-    stack fires and she is not turned. What a node does is its do (data/profiles.toml), not its name."""
+    """Standing orders, and a coast."""
     from types import SimpleNamespace
 
     from astrum.combat import Weapon
@@ -190,7 +175,7 @@ def test_a_stack_off_the_aim_follows_the_node_and_her_focus():
     pic.reckoned = lambda j: pic.r[j]
     ov = SimpleNamespace(t0=0.0, tick_s=10.0, minerva=SimpleNamespace(cycle_s=60.0, station_share=0.9),
                          fv=SimpleNamespace(ids=["kiki", "ghost"], weapons=[[stack, light]], spec=[None, None]))
-    cap = Captain(ov, 0)                                                  # (her CAPTAIN, on an OVERSEER that is only its view)
+    cap = Captain(ov, 0)
     cap._cruise = lambda: 0.3
     cap.weapon = lambda kind: stack
     cap.envelope_m = lambda w: 1e6
@@ -202,7 +187,7 @@ def test_a_stack_off_the_aim_follows_the_node_and_her_focus():
     def kinds(node_id, burning, aimed=False, battery=stack):
         pic.burning[0] = burning
         pic.dir0[0] = np.array([1.0, 0.0, 0.0] if aimed else [0.0, 1.0, 0.0])
-        do = {"keep": ("fire", "spine", "hold-heading"), "coast": ("fire", "spine")}.get(node_id, ("fire",))   # (Ballistic orders')
+        do = {"keep": ("fire", "spine", "hold-heading"), "coast": ("fire", "spine")}.get(node_id, ("fire",))
         node = Node(node_id, node_id, do, weapon="focus")
         return fire(battery, node)
 
@@ -214,7 +199,7 @@ def test_a_stack_off_the_aim_follows_the_node_and_her_focus():
     ov.fv.weapons[0] = [dome, stack]
     cap.weapon = lambda kind: dome
     off = kinds("coast", False, battery=dome)
-    assert off == ["fire", "face", "fire"]                 # her focus, then the spine she fell back to
+    assert off == ["fire", "face", "fire"]
     assert fire(dome, Node("close", "close", ("fire",))) == ["fire"]
 
     pic.burning[0], pic.dir0[0] = True, np.array([0.0, 1.0, 0.0])

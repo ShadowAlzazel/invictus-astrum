@@ -1,27 +1,7 @@
-"""Write Task Force 3 and the Luna Strike Squadron into data/fleets/luna-classis-1.toml (its units) and
-data/scenarios/sol-demo.toml (where they start) (between
-their markers).
+"""Write Task Force 3 and the Luna Strike Squadron into data/fleets/luna-classis-1.toml (its units)
+and data/scenarios/sol-demo.toml (where they start) (between their markers).
 
     python tools/formation_tf3.py
-
-Task Force 3: Luna Classis I's third task force, in tight formation, docked around Mars: carried
-with Mars (body offsets, system axes), its three line flotillas spaced around the planet on a ring
-RING km out in the system plane. Each flotilla is laid out in its own frame there: ahead is out
-from Mars, port is along the ring, up is Eve. Composition as Task Force 2's (tools/formation_tf2.py):
-
-    3 line flotillas: each a battle squadron (4 PAPILION), a line squadron (3 PHALAENA) and two
-      picket squadrons (2 PHALAENA each), one out ahead and one on the flank
-    the escort squadron (2 AESHNA) and the vanguard squadron (3 PAPILION) between flotillas
-    two task-force picket squadrons (3 PHALAENA each) further out, either side of the ring
-
-Hulls in a squadron sit SHIP_GAP apart: tight, not spread against warheads as Task Force 2 is.
-Task Force 3 itself sits on its flagship, the first flotilla's first battle hull.
-
-The Luna Strike Squadron: five PAPILION a few million kilometres behind Jupiter (beyond it, on
-the line from the Sun, as it stands at the scenario's start), carried with Jupiter.
-
-Ship callsigns are placeholders until the ships are named. Edit the numbers here and run it
-again; it rewrites only its own block.
 """
 from __future__ import annotations
 
@@ -48,7 +28,7 @@ units = []                                       # (id, callsign, echelon, forma
 
 
 def frame(angle_deg):
-    """Out from Mars, along the ring (port), up: three unit vectors in system axes."""
+    """Out from Mars, along the ring (port), up."""
     a = math.radians(angle_deg)
     return (math.cos(a), math.sin(a), 0.0), (-math.sin(a), math.cos(a), 0.0), (0.0, 0.0, 1.0)
 

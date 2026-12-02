@@ -1,16 +1,4 @@
-"""A game LEVEL: the one thing that holds a game's clock, and the systems it is played in.
-
-A level is data (data/levels/*.toml): its name, when its clock starts and how fast it runs, and
-its systems, each with the scenario loaded into it (a system may hold none: just its bodies).
-Every system has its own bullseyes, fleet and order book; the level ties them to one clock, so
-two systems of one level are always at the same moment (one day a corona will join them).
-
-The clock (Clock) lives in the simulation's process, made when the host starts the level, and
-nowhere else: the map is told the moment with every picture, and an order is given at the
-level's moment whatever the map's clock said. Nothing ticks until the level is started.
-
-Every system on disk is also a level of its own, holding it alone and no scenario (`system:<id>`):
-a system to look at, its clock as any level's."""
+"""A game LEVEL: the one thing that holds a game's clock, and the systems it is played in."""
 from __future__ import annotations
 
 import time
@@ -48,7 +36,7 @@ class Level:
 
 def load_levels(folder: str | Path, systems: dict, scenarios: dict) -> tuple[dict[str, Level], dict[str, str]]:
     """Every level in the folder, checked against the systems and scenarios loaded, and a level of
-    its own for every system: (levels by id, problems by file). A scenario is played in one level."""
+    its own for every system."""
     levels, problems, owner = {}, {}, {}
     for path in sorted(Path(folder).glob("*.toml")) if Path(folder).exists() else []:
         try:
@@ -95,8 +83,8 @@ def _level(head: dict, rows: list, path: Path, systems: dict, scenarios: dict) -
 class Clock:
     """A level's game clock: the moment it shows (TDB seconds since J2000), running at warp game
     seconds a wall second, or paused; and its battle tick (tick_s: how often an engaged ship is
-    looked at, one of ticks), and whether ships engage at all (combat: off, none enters an engagement).
-    Changed only by the host; read by every picture and order."""
+    looked at, one of ticks), and whether ships engage at all (combat: off, none enters an
+    engagement)."""
 
     def __init__(self, t: float, warp: float, paused: bool = False, tick_s: float = 10.0, ticks: tuple = (10.0,),
                  combat: bool = True):
@@ -108,8 +96,7 @@ class Clock:
 
     def set(self, *, warp: float | None = None, paused: bool | None = None, t: float | None = None,
             tick_s: float | None = None, combat: bool | None = None) -> None:
-        """Run on from now, at another warp, paused or not, or from another moment; or another battle
-        tick; or combat on or off."""
+        """Run on from now, at another warp, paused or not, or from another moment."""
         if tick_s is not None and float(tick_s) in self.ticks:
             self.tick_s = float(tick_s)
         if combat is not None:

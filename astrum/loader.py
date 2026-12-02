@@ -1,14 +1,4 @@
-"""Reading authored data: systems, players and their bullseyes, scenarios.
-
-    data/systems/<id>.toml      one stellar system (see data/systems/README.md)
-    data/players.toml           players and their bullseyes
-    data/factions.toml          factions: a name, and the prefix a ship's name reads with
-    data/scenarios/<id>.toml    a system; the fleets it loads (data/fleets, astrum/fleets.py) and
-                                where it places their units ([[contact]] fleet, unit, position...);
-                                contacts of its own; and the orders its ships fly
-
-Every file goes through a builder or a checker that lists all of its problems at once.
-"""
+"""Reading authored data: systems, players and their bullseyes, scenarios."""
 from __future__ import annotations
 
 import tomllib
@@ -57,8 +47,8 @@ def load_system(path: str | Path) -> StellarSystem:
 
 
 def load_systems(folder: str | Path) -> tuple[dict[str, StellarSystem], dict[str, str]]:
-    """All systems in a folder. A broken file does not take the others down: its errors are
-    returned beside the systems that built."""
+    """All systems in a folder. A broken file does not take the others down: its errors are returned
+    beside the systems that built."""
     systems, errors = {}, {}
     for p in sorted(Path(folder).glob("*.toml")):
         try:
@@ -145,17 +135,13 @@ PLACES = {"fleet", "unit", "position", "mode", "propellant", "load", "status", "
 
 
 def load_scenario(path: str | Path, fleets: dict | None = None) -> Scenario:
-    """A scenario: the fleets it loads ([[fleet]] id) and its contacts. A contact that names a
-    fleet's unit ({fleet, unit}) places her: where and how she starts (position, mode, propellant,
-    load, status; a stance or profile of its own), the rest of her the fleet's. Every formation
-    above a placed unit comes with her; a fleet's units it does not place are undeployed. A unit
-    its fleet has not is a finding, and left out. Every other contact is the scenario's own."""
+    """A scenario: the fleets it loads ([[fleet]] id) and its contacts."""
     path = Path(path)
     with path.open("rb") as f:
         doc = tomllib.load(f)
     s = doc["scenario"]
     contacts, problems, findings = {}, [], []
-    loaded = {}                                            # fleet id -> its units by id
+    loaded = {}
     for ref in doc.get("fleet", []):
         fl = (fleets or {}).get(ref.get("id"))
         if fl is None:
@@ -175,13 +161,13 @@ def load_scenario(path: str | Path, fleets: dict | None = None) -> Scenario:
             problems.append(f"{uid}: a contact placing a fleet's unit says where and how she starts, not {k!r}")
         placed[uid] = c
     units, undeployed = [], {}
-    for fid, by in loaded.items():                         # placed units and the formations above them, in the fleet's order
+    for fid, by in loaded.items():
         keep = set()
         for uid in (u for u in placed if u in by):
             while uid and uid not in keep:
                 keep.add(uid)
                 uid = by[uid].get("formation")
-        units += [{**{k: v for k, v in u.items() if k != "flag" or v in keep},    # a flag not placed: the next leads (astrum/relay.py)
+        units += [{**{k: v for k, v in u.items() if k != "flag" or v in keep},
                    **{k: v for k, v in placed.get(u["id"], {}).items() if k not in ("fleet", "unit")}}
                   for u in by.values() if u["id"] in keep]
         left = tuple(u["id"] for u in by.values() if u.get("class") and u["id"] not in keep)
@@ -221,7 +207,7 @@ def load_scenario(path: str | Path, fleets: dict | None = None) -> Scenario:
     for c in contacts.values():
         if c.formation and c.formation not in contacts:
             problems.append(f"{c.id}: formation {c.formation!r} is not a contact")
-        if c.flag:                                     # a formation's leader is one of its own ships
+        if c.flag:
             up, x = set(), contacts.get(c.flag)
             while x is not None and x.id not in up:
                 up.add(x.id)
@@ -288,9 +274,6 @@ def load_scenarios(folder: str | Path, fleets: dict | None = None) -> tuple[dict
 
 def contact_positions(scenario: Scenario, resolved_bullseyes: dict, positions: dict[str, np.ndarray],
                       ships: dict[str, np.ndarray] | None = None) -> dict[str, np.ndarray]:
-    """Where each contact is, system frame. A unit placed by the simulation (ships) stands where
-    it is flown; others where the scenario puts them. A formation sits where it says
-    ({unit = flagship}, or its own AER/body position), else at the mean of its members.
-    Worked out by the scenario's placement plan (astrum/placement.py): one array operation."""
+    """Where each contact is, system frame."""
     from .placement import plan
     return plan(scenario).positions(resolved_bullseyes, positions, ships)

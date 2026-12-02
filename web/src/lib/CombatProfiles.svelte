@@ -1,9 +1,5 @@
 <script>
-  // Combat profiles, each drawn as the MINERVA it makes (astrum/shipai: one automaton for a ship):
-  // her ReadyStance (picked above the map: her readiness, what takes her into combat), the profile's
-  // engagement (its nodes, what each does, the conditions between them), and out of combat what her
-  // stance or her profile says she does after, back to her ReadyStance. Read-only; a commander's own
-  // profiles are made in Settings, Combat.
+  // Combat profiles, each drawn as the MINERVA it makes (astrum/shipai: one automaton for a ship).
   import { onMount } from 'svelte';
   import { api } from './api.js';
 
@@ -28,8 +24,6 @@
   const sayReach = (v) => typeof v === 'number' ? `${v.toLocaleString()} km` : v ?? '—';
   const reach = (p, s) => p?.range?.[s] ?? data?.minerva.stances[s]?.range;
 
-  // the map: the ReadyStance on the left, the engagement's nodes in layers from its start (each
-  // layer one step further on), Exit and what comes after on the right, the way back beneath
   const NW = 196, NH = 70, GX = 250, GY = 112, TOP = 74, X0 = 380;
   $: layout = eng && rs ? place(eng) : null;
   function place(e) {
@@ -40,12 +34,12 @@
     const layers = [];
     for (const id of order) (layers[depth[id]] ??= []).push(id);
     const rows = Math.max(...layers.map((l) => l.length));
-    const backs = layers.length;                      // room above for the ways back
+    const backs = layers.length;
     const top = TOP + 40 + 14 * Math.min(backs, 4);
     const at = {};
     layers.forEach((l, k) => l.forEach((id, m) => (at[id] = { x: X0 + k * GX, y: top + NH / 2 + (m + (rows - l.length) / 2) * GY })));
     const midY = top + NH / 2 + ((rows - 1) * GY) / 2;
-    const busY = top + (rows - 1) * GY + NH + 34;     // the ways out run along here to Exit
+    const busY = top + (rows - 1) * GY + NH + 34;
     const exitX = X0 + (layers.length - 0.5) * GX;
     const W = exitX + 250, H = busY + 80;
     const edges = [];
@@ -60,15 +54,15 @@
       });
     return { at, edges, exitX, busY, midY, top, W, H, ready: { x: 110, y: midY }, after: { x: exitX + 138, y: busY } };
   }
-  function rim(c, d) {               // where a line from a box's centre along d leaves it
+  function rim(c, d) {
     const t = Math.min((NW / 2 + 3) / Math.max(Math.abs(d.x), 1e-9), (NH / 2 + 3) / Math.max(Math.abs(d.y), 1e-9));
     return { x: c.x + d.x * t, y: c.y + d.y * t };
   }
-  function out(p, exitX, busY, cond) {  // down from the node to the bus, along it to Exit
+  function out(p, exitX, busY, cond) {
     const x = p.x + NW / 2 - 28, y = p.y + NH / 2 + 2;
     return { cond, kind: 'exit', d: `M${x},${y} L${x},${busY} L${exitX - 16},${busY}`, lx: x + 5, ly: y + 15, anchor: 'start' };
   }
-  function bend(p, q, cond, back, k, top) {  // on: straight, bowed below if it skips a layer; back: an arc above
+  function bend(p, q, cond, back, k, top) {
     if (back) {
       const a = { x: p.x - 20 + 8 * k, y: p.y - NH / 2 - 2 }, b = { x: q.x + 20 - 8 * k, y: q.y - NH / 2 - 2 };
       const apex = top - 18 - 14 * (k % 4);
@@ -86,7 +80,7 @@
     const x = p.x + NW / 2, y = p.y - NH / 2;
     return { cond, kind: 'back', d: `M${x - 34},${y} C${x - 24},${y - 44} ${x + 40},${y - 30} ${x},${y + 14}`, lx: x + 10, ly: y - 32, anchor: 'start' };
   }
-  function wrap(text, n) {               // words into lines of at most n characters
+  function wrap(text, n) {
     const out = [];
     for (const w of (text ?? '').split(' ')) {
       if (out.length && (out[out.length - 1] + ' ' + w).length <= n) out[out.length - 1] += ' ' + w;

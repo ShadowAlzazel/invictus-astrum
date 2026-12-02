@@ -1,5 +1,4 @@
-"""The combat book (astrum/combat.py): a ship's weapons from her class, her quarters, shots logged
-and forgotten when flown again, and an engage held on her target under burn."""
+"""The combat book (astrum/combat.py)."""
 import numpy as np
 import pytest
 
@@ -15,7 +14,7 @@ def _fleet():
 
 def test_her_weapons_are_her_classs_batteries_by_kind():
     _, f = _fleet()
-    i = f.c.row["tf3-lf4-bs-1"]                         # a PAPILION
+    i = f.c.row["tf3-lf4-bs-1"]
     got = [(w.id, w.kind, w.count) for w in f.combat.weapons[i]]
     assert got == [("spinal", "energy", 16), ("main", "kinetic", 16), ("optical", "energy", 12)]
     s = f.combat.state(f, i)
@@ -23,8 +22,7 @@ def test_her_weapons_are_her_classs_batteries_by_kind():
 
 
 def test_an_engage_held_flies_on_with_her_target():
-    """Held (the default), she never arrives: she flies the order on, burning to keep with her
-    target as it goes. Not held, she arrives and holds station on it, as before."""
+    """Held (the default), she never arrives."""
     for mode, flying in (("hold", True), ("pass", False)):
         _, f = _fleet()
         c, t = f.c, f.t0 + 600
@@ -36,14 +34,12 @@ def test_an_engage_held_flies_on_with_her_target():
         f.reach(t + 6 * 3600)
         assert bool(c.goal[i]) == flying and bool(c.keep[i]) == flying
         if flying:
-            assert np.linalg.norm(c.v[i] - c.v[j]) < 0.5 and c.dvs[i] > 6 * 3600 * 0.04 * 9.80665     # with her, burning
+            assert np.linalg.norm(c.v[i] - c.v[j]) < 0.5 and c.dvs[i] > 6 * 3600 * 0.04 * 9.80665
 
 
 def test_a_shot_is_logged_lands_and_is_made_again_when_flown_again(monkeypatch):
     """A WeaponEngageOrder: logged, an energy shot lands its light time later and the damage
-    function is called then, with the salvo; quarters set. Flown again from before it (an order
-    into the past), the log forgets it and makes it again, once. Trained off her spine, out of arc:
-    logged, and nothing lands."""
+    function is called then, with the salvo; quarters set."""
     from astrum import combat
     hits = []
     monkeypatch.setattr(combat, "damage", lambda fleet, ev, k, t: hits.append((ev.ship, k, t)))
@@ -62,19 +58,18 @@ def test_a_shot_is_logged_lands_and_is_made_again_when_flown_again(monkeypatch):
     assert hits == [(i, j, ev[0].lands)] and c.quarters[i] == 1
     assert ev[0].what == "fired" and ev[0].result["channels"] == 8 and 0 <= ev[0].result["hits"] <= 8
     f.reach(t + 2 * 3600)
-    f.command(Order("tf3-lf4-bs-1", t - 1200, "coast", source="map"))      # before the shot: she flies again from there
+    f.command(Order("tf3-lf4-bs-1", t - 1200, "coast", source="map"))
     f.reach(t + 2 * 3600)
     assert len([e for e in f.combat.log if e.ship == i]) == 1 and len(hits) == 2 and c.quarters[i] == 1
     f.command(Order("tf3-lf4-bs-1", t + 30, "fire", target={"weapon": "spinal", "dir": [-x for x in u], "targets": ["tf3-lf4-ls-1"]},
-                    source="ai"))                    # (a shot in the past flies her and her target again: hers at t is made again)
+                    source="ai"))
     assert f.combat.log[-1].what == "out of arc" and f.combat.log[-1].result is None and len(hits) == 3
     f.command(Order("tf3-lf4-bs-1", t, "fire", target={"weapon": "nope"}, source="ai"))
     assert any("no weapon 'nope'" in x for x in f.findings)
 
 
 def test_a_salvo_lands_as_the_canon_says():
-    """A LINE stack's spot is TORMENTA §4.8's (0.17 m at 1,000 km; 46 × 6.7 m at 20,000 km); a
-    channel on a target of size s hits about as TELVM §1.3.3's 1 - exp(-(s/θR)²): 63% at one wall."""
+    """A LINE stack's spot is TORMENTA §4.8's (0.17 m at 1,000 km; 46 × 6.7 m at 20,000 km)."""
     import math
     from astrum import salvo
     _, f = _fleet()
@@ -83,7 +78,7 @@ def test_a_salvo_lands_as_the_canon_says():
     assert (w.stack.channels, w.stacks, w.together, w.interval_s, w.salvo_channels) == (8, 2, False, 10.0, 8)
     assert salvo.spot(w.stack, 1e6, 5e-9, 0.25)[1] == pytest.approx(0.17, abs=0.005)
     assert salvo.spot(w.stack, 2e7, 5e-9, 0.25) == pytest.approx((46.0, 6.7), abs=0.1)
-    sizes = salvo.presented(cb.hulls[j], np.array([1.0, 0, 0]), np.array([1.0, 0, 0]), False, cb.size_k)   # end on
+    sizes = salvo.presented(cb.hulls[j], np.array([1.0, 0, 0]), np.array([1.0, 0, 0]), False, cb.size_k)
     s = 2 * math.sqrt(sizes[0] * sizes[1])
     assert s == pytest.approx(38.3, abs=0.1)
     rng = np.random.default_rng(3)
@@ -119,10 +114,9 @@ def test_the_logs_indices_agree_with_the_log_through_forgets():
 
 def test_light_on_a_target_reaches_as_the_canon_says():
     """TORMENTA §6: twelve PANEL III open a woven hull at 1,000 km in about two and a half minutes
-    (§6.5, open loop at 6.5 µrad); one PANEL III ruins a radiator held 10 s at ~16,100 km and a mane
-    held 100 s at ~62,200 km (§6.7, closed loop); all twelve heat a thermal window blind (1 W/cm²)
-    to ~7,400 km, open loop (§6.7.3); dazzle to 40,000 km. A PAPILION's optical battery
-    is its twelve PANEL III."""
+    (§6.5, open loop at 6.5 µrad); one PANEL III ruins a radiator held 10 s at ~16,100 km and a
+    mane held 100 s at ~62,200 km (§6.7, closed loop); all twelve heat a thermal window blind (1
+    W/cm²) to ~7,400 km, open loop (§6.7.3); dazzle to 40,000 km."""
     from astrum import optics
     _, f = _fleet()
     i = f.c.row["tf3-lf4-bs-1"]
@@ -148,15 +142,12 @@ def _shot(f, by, at, result, weapon="spinal", t=None):
 
 
 def test_a_hit_takes_off_what_it_put_on_her_at_the_share_that_opens_a_hull():
-    """The damage model's hit points: a salvo's channels each their pulse, at the share of the
-    opening fluence (82.7 MJ/m²) their spot reaches, a citadel hit twice; light the energy held on
-    her hull, at its open-loop share. At her hit points (her class's) she is destroyed, and every
-    system of hers with her."""
+    """The damage model's hit points."""
     _, f = _fleet()
-    j = f.c.row["tf3-lf4-ls-1"]                                       # a PHALAENA: a frigate
+    j = f.c.row["tf3-lf4-ls-1"]
     H = f.combat.harm
-    H.share = {}                                                      # (the hit points alone: no system in the way)
-    assert H.hp[j] == 5000 and H.open_mjm2 == 82.7 and H.citadel[j] == 2.0                   # (her class's)
+    H.share = {}
+    assert H.hp[j] == 5000 and H.open_mjm2 == 82.7 and H.citadel[j] == 2.0
     salvo = lambda hits, cit, F: {"hits": hits, "citadel": cit, "pulse_mj": 91.2, "fluence_mjm2": F}
     got = H.hit(f, _shot(f, "tf3-lf4-bs-1", "tf3-lf4-ls-1", salvo(8, 3, 833.0)), j, 0.0)
     assert got["lost_mj"] == pytest.approx(91.2 * (5 + 2 * 3)) and not got["destroyed"]
@@ -173,11 +164,7 @@ def test_a_hit_takes_off_what_it_put_on_her_at_the_share_that_opens_a_hull():
 
 def test_light_dazzles_what_looks_back_and_spoils_her_aim_while_it_is_held():
     """A sensor looking back at light within the battery's dazzle range is dazzled while it is held
-    (a shutter closes in microseconds: light does not de-mast her, TORMENTA §6.5.3): an entry in
-    the dazzled list, nothing taken off what runs, and her own aim a quarter worse meanwhile
-    (§6.7.4). Light held fiercely on her radiators wears one: an ARCVS radiator (liquid lithium,
-    fractal copper fins: her class's [damage.systems.radiator]) takes eight such holds before it
-    goes, here disabled (50 MJ/m²); a re-fly forgets the dazzle."""
+    (a shutter closes in microseconds: light does not de-mast her, TORMENTA §6.5.3)."""
     _, f = _fleet()
     j = f.c.row["tf3-lf4-ls-1"]
     H, S, t = f.combat.harm, f.combat.systems, f.t0 + 3600
@@ -188,7 +175,7 @@ def test_light_dazzles_what_looks_back_and_spoils_her_aim_while_it_is_held():
     assert S.sensors[j] == mounts and S.dazzled_at(j, t + 10) and not S.dazzled_at(j, t + 31)
     assert H.aim_factor(j, t + 10) == 1.25 and H.aim_factor(j, t + 31) == 1.0
     assert not got["systems"] and S.care_of(j, "radiator").hits == 8
-    k = 1                                             # (each hold on one of her two, drawn: the first goes at 8 to 15)
+    k = 1
     while not got["systems"] and k < 20:
         got = H.hit(f, _shot(f, "tf3-lf4-bs-1", "tf3-lf4-ls-1", lit, "optical", t=t + 100 * k), j, t + 100 * k)
         k += 1
@@ -199,8 +186,7 @@ def test_light_dazzles_what_looks_back_and_spoils_her_aim_while_it_is_held():
 
 def test_light_held_tick_after_tick_is_one_hold_on_her_radiators():
     """Light on her radiators adds up while it is held on, tick after tick (1.2 MJ/m² damages one,
-    §6.7: two 10 s holds at 0.7 do), and starts again after a gap; a re-fly forgets it. Damaged, an
-    ARCVS radiator is degraded: still shedding, at three quarters (here one hit is made to take it)."""
+    §6.7: two 10 s holds at 0.7 do), and starts again after a gap."""
     from dataclasses import replace
     _, f = _fleet()
     j = f.c.row["tf3-lf4-ls-1"]
@@ -208,38 +194,33 @@ def test_light_held_tick_after_tick_is_one_hold_on_her_radiators():
     S.care[j]["radiator"] = replace(S.care_of(j, "radiator"), hits=1)
     lit = {"hull_mjm2": 0.0, "hull_wm2": 0.0, "energy_mj": 1.0, "held_mjm2": 0.7, "held_wm2": 7e4, "dwell_s": 10.0, "effects": []}
     hit = lambda at: H.hit(f, _shot(f, "tf3-lf4-bs-1", "tf3-lf4-ls-1", lit, "optical", t=at), j, at)["systems"]
-    assert not hit(t) and not hit(t + 60)                                       # (a gap: each alone)
-    assert [(k, st) for k, _, st in hit(t + 70)] == [("radiator", "damaged")]   # held on from t + 60
+    assert not hit(t) and not hit(t + 60)
+    assert [(k, st) for k, _, st in hit(t + 70)] == [("radiator", "damaged")]
     assert len(S.radiators[j]) == 2 and f.c.shed[j] == pytest.approx((1 + 0.75) / 2)
     S.forget(t + 65)
     assert not hit(t + 120)
 
 
 def test_her_systems_go_out_by_what_lands_on_them_and_a_re_fly_brings_them_back():
-    """Her systems (astrum/systems.py) in lists by state: a channel on her citadel at a fluence
-    that opens a hull destroys what it lands on (here every channel on her drive); one that only
-    ruins electronics far out, damages. What is out leaves what runs: her battery the combat
-    book's list (it cannot be fired), her drive her thrust, a sensor mount the sweep from the
-    next minute. Her drive and every battery out, she is disabled, and the rest with her. Set back
-    to before it (forget), all of it is operational again."""
+    """Her systems (astrum/systems.py) in lists by state."""
     from astrum.systems import DAMAGED, DESTROYED, DISABLED
     _, f = _fleet()
     j = f.c.row["tf3-lf4-ls-1"]
     H, S, t = f.combat.harm, f.combat.systems, f.t0 + 3600
     assert H.tier("weapon", 100.0) == DESTROYED and H.tier("weapon", 30.0) == DISABLED and H.tier("weapon", 0.1) == DAMAGED
     assert H.tier("sensor", 3.0) == DESTROYED and H.tier("sensor", 0.1) == DAMAGED and H.tier("weapon", 0.05) is None
-    assert H.tier("drive", 0.1) is None and H.tier("drive", 30.0) == DAMAGED      # (at her rear: she takes more)
+    assert H.tier("drive", 0.1) is None and H.tier("drive", 30.0) == DAMAGED
     H.share = {"citadel": {"drive": 1.0}, "hull": {"weapon": 1.0}}
     got = H.hit(f, _shot(f, "tf3-lf4-bs-1", "tf3-lf4-ls-1", {"hits": 2, "citadel": 1, "pulse_mj": 91.2, "fluence_mjm2": 833.0}), j, t)
     assert ("drive", "drive", DESTROYED) in got["systems"] and f.c.fmax[j] == 0 and not S.drive[j]
     assert len(f.combat.weapons[j]) == 2 and len(S.lists[DESTROYED]) == 2
     far = H.hit(f, _shot(f, "tf3-lf4-bs-1", "tf3-lf4-ls-1", {"hits": 5, "citadel": 0, "pulse_mj": 91.2, "fluence_mjm2": 0.09}, t=t + 60), j, t + 60)
-    assert S.harm_at(len(f.c.row), t + 30)[j] == 1 and S.harm_at(len(f.c.row), t + 60)[j] == 2      # damaged, then disabled (the map's)
+    assert S.harm_at(len(f.c.row), t + 30)[j] == 1 and S.harm_at(len(f.c.row), t + 60)[j] == 2
     assert {st for _, _, st in far["systems"]} >= {DAMAGED} and far["disabled"] and S.disabled(j) and f.combat.out(f, j)
     assert f.combat.weapon(j, "spinal") is None and all(st["operational"] == 0 for st in S.state(j).values())
     mounts = [m for m, (r, _, _) in enumerate(f.sensors.mounts) if r == j]
     k = int((t + 60 - f.t0) // 60)
-    assert mounts and (f.sensors.off_from[mounts] == k + 1).all()              # it swept the minute it was hit
+    assert mounts and (f.sensors.off_from[mounts] == k + 1).all()
     assert not np.isin(f.sensors.view(k + 1).row, [j]).any() and np.isin(f.sensors.view(k).row, [j]).any()
     S.forget(t - 1)
     assert S.drive[j] and len(f.combat.weapons[j]) == 3 and not S.lists[DESTROYED] and not S.disabled(j)
@@ -247,8 +228,7 @@ def test_her_systems_go_out_by_what_lands_on_them_and_a_re_fly_brings_them_back(
 
 
 def test_hit_points_and_the_citadel_are_her_classs():
-    """A class's own [damage] hp_mj and citadel_factor are what the damage model weighs her by; a
-    class without them takes her rate's and the rules'."""
+    """A class's own [damage] hp_mj and citadel_factor are what the damage model weighs her by."""
     from astrum.damage import citadel_of, hp_of
     from astrum.ships import ShipRegistry
     from conftest import ROOT
@@ -262,12 +242,9 @@ def test_hit_points_and_the_citadel_are_her_classs():
 
 
 def test_damage_control_brings_back_what_her_crew_repairs():
-    """Damaged is not out for good: a battery damaged (out, her class says) comes back once her
-    crew's repair time is up (her class's repair_s, times her crew's repair_k); her drive damaged is
-    degraded (half her thrust) and whole again after its time; destroyed is not hers to repair, nor
-    is anything of a wreck's. A re-fly from before a repair takes it back."""
+    """Damaged is not out for good."""
     _, f = _fleet()
-    j = f.c.row["tf3-lf4-ls-1"]                                       # a PHALAENA, rated
+    j = f.c.row["tf3-lf4-ls-1"]
     S, c, t = f.combat.systems, f.c, f.t0 + 3600
     w = S.weapons[j][0]
     fmax = c.fmax[j]
@@ -283,13 +260,13 @@ def test_damage_control_brings_back_what_her_crew_repairs():
     assert w in S.weapons[j] and c.fmax[j] == pytest.approx(fmax / 2)
     f.combat.mend(f, t + 7200)
     assert c.fmax[j] == pytest.approx(fmax) and not S.lists["damaged"] and len(S.lists["destroyed"]) == 1
-    assert S.harm_at(len(c.row), t + 10)[j] == 1 and S.harm_at(len(c.row), t + 8000)[j] == 1      # (the mast: still out)
+    assert S.harm_at(len(c.row), t + 10)[j] == 1 and S.harm_at(len(c.row), t + 8000)[j] == 1
     S.forget(t + 1000)
-    assert w not in S.weapons[j] and S.lists["damaged"]                # (the repairs at 1,800 and 7,200 s: undone)
+    assert w not in S.weapons[j] and S.lists["damaged"]
     v = S.weapons[j][0]
     S.take_all(f, j, "disabled", t + 1100, "test")
     f.combat.mend(f, t + 99999)
-    assert v not in S.weapons[j] and not S.drive[j]                    # a wreck's: salvage, a tender's
+    assert v not in S.weapons[j] and not S.drive[j]
 
 
 def test_a_better_crew_repairs_sooner():

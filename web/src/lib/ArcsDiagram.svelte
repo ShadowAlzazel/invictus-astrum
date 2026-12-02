@@ -1,8 +1,6 @@
 <script>
-  // Firing arcs, schematic: the hull as a line of stations (truss, citadel, stern), not a silhouette.
-  // Plan view from above and profile from the side, bow to the right. The spine bears along the
-  // heading inside its trim cone; turrets train freely, dorsal mounts above the hull and ventral
-  // below; strips face forward from the wing edges.
+  // Firing arcs, schematic: the hull as a line of stations (truss, citadel, stern), not a
+  // silhouette.
   export let cls;
 
   const W = 640, M = 18;
@@ -10,7 +8,7 @@
   $: span = (() => { const r = cls.hull.find((x) => x.key === 'wingspan_m'); const v = r?.named?.spread ?? r?.q; return v?.lo ?? L * 0.2; })();
   $: lay = cls.layout ?? {};
   $: k = (W * 0.6) / L;                                   // px per metre
-  $: x = (at) => M + (L - at) * k;                        // bow (0 m) to the right
+  $: x = (at) => M + (L - at) * k;
   $: stacks = cls.batteries.filter((b) => b.kind === 'stack');
   $: turrets = cls.batteries.filter((b) => b.kind === 'turret' && b.layout?.mounts?.some((m) => m.at_m != null));
   $: strips = cls.batteries.filter((b) => b.kind === 'strip');
@@ -37,14 +35,12 @@
       <figure>
         <figcaption><b>{view}</b> {sub}</figcaption>
         <svg viewBox="0 0 {W} {H}" role="img" aria-label="{view} of firing arcs">
-          <!-- stations: truss, citadel, stern -->
           <line class="axis" x1={M} y1={y0} x2={W - M} y2={y0} />
           <line class="stern" x1={x(L)} y1={y0} x2={x(citadel ? citadel[1] : L)} y2={y0} />
           {#if citadel}<rect class="cit" x={x(citadel[1])} y={y0 - 3} width={(citadel[1] - citadel[0]) * k} height="6" />{/if}
           {#if lay.truss_m}<line class="truss" x1={x(lay.truss_m)} y1={y0} x2={x(0)} y2={y0} />{/if}
           {#each [[0, 'bow'], [L, 'stern']] as [m, t]}<line class="tick" x1={x(m)} y1={y0 - 7} x2={x(m)} y2={y0 + 7} /><text class="lbl" x={x(m)} y={y0 + 18} text-anchor="middle">{t}</text>{/each}
 
-          <!-- the spine: along the heading, inside its trim cone -->
           {#each stacks as s}
             {@const h = s.layout?.trim_deg ?? 2}
             <path class="spine" d={wedge(x(aperture), y0, 0, h, coneLen)} />
@@ -52,7 +48,6 @@
             <text class="lbl spine-t" x={W - M} y={y0 - 12} text-anchor="end">spine ±{h}°</text>
           {/each}
 
-          <!-- turrets: free train; above and below the hull in profile -->
           {#each turrets as b}
             {#each b.layout.mounts.filter((m) => m.at_m != null) as m}
               {@const up = m.side !== 'ventral'}
@@ -67,7 +62,6 @@
             {/each}
           {/each}
 
-          <!-- strips: forward from the wing edges -->
           {#each strips as s}
             {#if lay.wing_at_m != null}
               {#each vi === 0 ? [-1, 1] : [0] as side}

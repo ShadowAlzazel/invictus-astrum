@@ -1,18 +1,9 @@
-"""Why one flotilla's fight swings: the same attack-move given a few seconds apart, shot by shot.
+"""Why one flotilla's fight swings.
 
     python tools/bench_swing.py                          # LF-1 at Half (0.225 g), orders 1,800 s on, 5 s apart, 8 runs
     python tools/bench_swing.py --unit tf2-lf2 --g 0.3   # another unit, another g
     python tools/bench_swing.py --base 1800 --step 1 --n 12 --tick 30 --hours 90 --jobs 4
     python tools/bench_swing.py --ships                  # and each of ours: whom she fired at, in order, and when she went out
-
-Each run is its own process (tools/bench_flight.py's fresh world, no run-ahead): the unit attack-moved
-at Venus at the scenario's start plus its offset, flown to --hours after the order ten game minutes at
-a time. What it keeps: every shot (when, after the order; who at whom; the weapon; range, channels on
-her, what it took off and took out), when each ship went out and to what, and the wall time (the
-approach, and the battle from the first shot on), and who is silenced at the end (every battery out,
-not out of the fight: passed over). Then, side by side: each run's outcome and its first
-shots and losses; where each run first parts from the one before it, shot by shot; and the cost. Each
-run's shots are kept in logs/bench/swing-*/ as JSON.
 """
 import json
 import os
@@ -92,8 +83,7 @@ def shot_line(s):
 
 
 def telling(r):
-    """The shots that did something: took a system out, or put her out. Each run's times and ranges
-    move a little with the order, so it is these, in order, that are lined up."""
+    """The shots that did something."""
     return [s for s in r["shots"] if s["took"] or s["out"]]
 
 

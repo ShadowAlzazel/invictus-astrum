@@ -1,4 +1,4 @@
-"""The ship registry against the canon: DE COLLINEATIONE's tables and SHIPS OF THE CLASSIS."""
+"""The ship registry against the canon."""
 import pytest
 
 from astrum.ships import Q, ShipRegistry, build_class, quantity
@@ -70,15 +70,15 @@ def test_thrust_agrees_light_and_full(reg):
 
 
 def test_blanks_are_the_authors_list(reg):
-    assert reg.classes["papilion"].blanks == []                  # her cycle now comes from the driver
+    assert reg.classes["papilion"].blanks == []
     assert {"drive", "acceleration", "protection", "complement"} <= set(reg.classes["carabidae"].blanks)
     assert "rate" in reg.classes["carabidae"].blanks
-    assert reg.classes["salticidae"].blanks == []                # stated since
+    assert reg.classes["salticidae"].blanks == []
     assert "Missiles: count" in reg.classes["bacillus"].blanks
 
 
 def bench_class(reg, **drive):
-    """The rig on DRIVE_TEST_AND_BENCH: 50,000 t dry, held at 4,000 km/s, sized to 0.40 g, 2 × 7 at 10 Hz."""
+    """The rig on DRIVE_TEST_AND_BENCH."""
     import tomllib
     from astrum.drives import Catalogue
     from conftest import ROOT
@@ -93,7 +93,7 @@ def bench_class(reg, **drive):
 
 
 def test_bench_report_from_the_data(reg):
-    """DRIVE_TEST_AND_BENCH, PAPILION VENATRIX: every headline figure, from drives.toml."""
+    """DRIVE_TEST_AND_BENCH, PAPILION VENATRIX."""
     sc, _ = bench_class(reg)
     assert not [f for f in sc.findings if f.level == "error"], sc.findings
     d = sc.drive
@@ -112,13 +112,13 @@ def test_bench_report_from_the_data(reg):
     assert near(bl["engine_thrust_mn"], 20.5) and near(bl["engine_power_tw"], 107.9)
     assert near(bl["pellet_kg"], 0.194) and near(bl["pulse_tj"], 10.8) and near(bl["pulse_t_tnt"], 2578.9)
     assert near(bl["pulses_per_engine"], 10196385)
-    assert near(bl["engine_rated_share"], 1.0)                                   # the bench is what rates an engine
+    assert near(bl["engine_rated_share"], 1.0)
     h = d["heat"]
     assert near(h["leak_gw"].value, 0.9064) and near(h["max_fraction"].value, 6.62e-7) and h["steady"]
 
 
 def test_bench_mark_ladders(reg):
-    """Ladder A (same tank) and ladder B (held at 4,000 km/s): every mark, swapped from the data."""
+    """Ladder A (same tank) and ladder B (held at 4,000 km/s)."""
     sc, _ = bench_class(reg)
     lad = {r["name"]: r for r in sc.drive["ladder"]}
     for name, ve, dv, held in [("Mk I", 8729, 3313, 29066), ("Mk II", 9695, 3679, 25534), ("APD Mk II.C-OF", 10013, 3800, 24551),
@@ -133,7 +133,7 @@ def test_bench_mark_ladders(reg):
 @pytest.mark.parametrize("f,n,ve", [(0.1, 0.02, 5393), (0.205, 0.02, 7564), (0.3, 0.02, 8958), (0.5, 0.02, 10934),
                                     (0.6, 0.02, 11541), (0.75, 0.02, 11931), (0.45, 0.0, 9885), (0.45, 0.08, 12296)])
 def test_bench_mix_and_tamper(reg, f, n, ve):
-    """The mix ladder and the neutron sweep: the tamper's fitted terms hold every row within 0.3%."""
+    """The mix ladder and the neutron sweep."""
     cat = reg.drives
     cat.mix["probe"] = {**cat.mix["std-45"], "f": f, "n_frac": n}
     try:
@@ -143,25 +143,25 @@ def test_bench_mix_and_tamper(reg, f, n, ve):
 
 
 def test_drive_figures(reg):
-    """PAPILION on the line drive: the canon's masses read with tanks full, held at 4,000 km/s, sized to her most, 0.45 g."""
+    """PAPILION on the line drive."""
     sc = reg.classes["papilion"]
     d = sc.drive
     loads = {(r["load"], r["tanks"]): r for r in d["loads"]}
     assert loads["full", "full"]["mass_t"].value == 70340                     # the canon's figure, tanks full
     assert loads["full", "full"]["accel_ms2"].value == pytest.approx(4.413, abs=0.001)
     assert loads["full", "full"]["dv_kms"].value == pytest.approx(4000)
-    assert loads["light", "full"]["accel_ms2"].value == pytest.approx(4.98, abs=0.01)     # the class's light
+    assert loads["light", "full"]["accel_ms2"].value == pytest.approx(4.98, abs=0.01)
     assert d["propellant_t"].value == pytest.approx(22219, abs=1)
     assert d["pulse_rate_hz"].value == pytest.approx(23.8)                   # 2 × 7 at 1.7 Hz
     assert d["block"]["pellet_kg"] == pytest.approx(1.24, abs=0.01)
-    assert d["cruise"]["holds"] and not d["cruise"]["reaches_top"] and d["heat"]["steady"]   # 0.45 g: inside the band
+    assert d["cruise"]["holds"] and not d["cruise"]["reaches_top"] and d["heat"]["steady"]
     assert not [f for f in sc.findings if "acceleration" in f.message]     # sized thrust agrees with the canon
     p = sc.performance("light", 0)
     assert p["dv_kms"] == 0 and p["max_accel_g"] == pytest.approx(310.44 / 40121 * 1e3 / 9.80665, rel=1e-3)
 
 
 def test_drive_typed_and_direct(reg):
-    """A figure typed on a drive wins over its pattern; a drive can skip the pattern altogether."""
+    """A figure typed on a drive wins over its pattern."""
     sc, cat = bench_class(reg)
     cat.drive["bench"]["exhaust_kms"] = 9000
     cat.drive["salvage"] = {"name": "Salvage", "thrust_mn": [350, 450], "exhaust_kms": 8950,
@@ -227,10 +227,10 @@ def test_strictness(reg):
 
 
 def test_telescopes_face_where_the_class_says(reg):
-    """The VIGIL's telescopes look out of her sides, whichever way her hull points; unfaced mounts spread."""
+    """The VIGIL's telescopes look out of her sides, whichever way her hull points."""
     from astrum.detect import axes, suite
     ir = next(d for d in suite(reg, reg.classes["salticidae"]) if d["id"] == "ir-telescope")
-    assert ir["axes"] == [[0.0, 1.0, 0.0], [0.0, -1.0, 0.0]]                  # port, starboard
+    assert ir["axes"] == [[0.0, 1.0, 0.0], [0.0, -1.0, 0.0]]
     assert axes(3, [(1.0, 0.0, 0.0)]).tolist() == [[1.0, 0.0, 0.0]] * 3
     assert axes(2, None).tolist() == [[1.0, 0.0, 0.0], [-1.0, 0.0, 0.0]]
 
@@ -261,7 +261,7 @@ def test_armoury_parts_against_tormenta(reg):
 
 
 def test_class_batteries_from_the_armoury(reg):
-    """PAPILION and PHALAENA third pattern: what the class documents state, from what the classes fit."""
+    """PAPILION and PHALAENA third pattern."""
     bat = lambda cid, bid: next(b for b in reg.classes[cid].batteries if b["raw"]["id"] == bid)
     main = bat("papilion", "main")["fig"]
     assert main["guns"] == 16 and main["by_side"]["dorsal"] == 10 and main["balanced"] == 12
@@ -309,8 +309,7 @@ def test_drive_bench_tool(capsys):
 
 
 def test_a_class_is_called_in_one_line_and_says_who_builds_her(reg):
-    """terms is a list: with her rate, one line of what she is called. builder says who builds her;
-    her body (wings) is the hull's. The old keys say where they went."""
+    """terms is a list: with her rate, one line of what she is called."""
     from astrum.ships import build_class, class_detail
     sc = reg.classes["phalaena"]
     d = class_detail(reg, sc)
@@ -320,7 +319,7 @@ def test_a_class_is_called_in_one_line_and_says_who_builds_her(reg):
     msgs = [f.message for f in build_class({**sc.doc, **old}, reg.rules, reg.armoury).findings if f.level == "error"]
     assert any("terms is a list" in m for m in msgs) and "[class] 'designation' is now [class] builder" in msgs
     assert "[class] 'body' is now [hull] body" in msgs
-    assert not [f for c in reg.classes.values() for f in c.findings if f.level == "error"]     # every class moved over
+    assert not [f for c in reg.classes.values() for f in c.findings if f.level == "error"]
 
 
 def test_check_tool(capsys):
@@ -336,10 +335,7 @@ def test_check_tool(capsys):
 
 
 def test_every_class_states_what_a_hit_does_to_her(reg):
-    """[damage] in every class, the same shape (data for the simulation to come): her hull points, her
-    spread, her silhouette's shares, and each kind of her systems (her crew: [hull] complement, a blank
-    where the canon has not given it); the crew tiers' detection, repair
-    and morale, and the spreads, in rules.toml. ARCVS radiators take many hits and are repaired."""
+    """[damage] in every class, the same shape (data for the simulation to come)."""
     spreads = reg.rules.damage["spread"]
     assert {"regular", "incapacitator"} <= set(spreads)
     for t in ("green", "rated", "experienced", "veteran", "exceptional"):
@@ -354,7 +350,7 @@ def test_every_class_states_what_a_hit_does_to_her(reg):
 
 def test_a_bad_damage_table_is_found(reg):
     import copy
-    doc = copy.deepcopy(reg.classes["phalaena"].doc)                # (her file and her prototype figures, as built)
+    doc = copy.deepcopy(reg.classes["phalaena"].doc)
     doc["damage"]["spread"] = "nowhere"
     doc["damage"]["systems"]["radiator"]["fluence"] = {"damaged": 5.0, "destroyed": 1.0}
     doc["damage"]["systems"]["hull"] = {"fluence": {"damaged": 1.0}}
@@ -365,14 +361,12 @@ def test_a_bad_damage_table_is_found(reg):
 
 
 def test_prototype_figures_lie_under_the_canon(tmp_path):
-    """data/ships/prototype.toml: figures to play with, laid under the canon. A class takes what her
-    file does not state (and the registry says which); what her file states wins; without the file
-    only canon is left, and the ships still load."""
+    """data/ships/prototype.toml."""
     import shutil
     from astrum.ships import PROTOTYPE, class_detail
     reg = ShipRegistry.load(ROOT / "data" / "ships")
     assert reg.prototype["file"] == f"data/ships/{PROTOTYPE}" and "damage.hp_mj" in reg.prototype["rules"]
-    assert reg.classes["salticidae"].doc["damage"]["systems"]["radiator"]["count"] == 8          # her file's
+    assert reg.classes["salticidae"].doc["damage"]["systems"]["radiator"]["count"] == 8
     assert "damage.systems.radiator.hits" in reg.prototype["classes"]["salticidae"]
     assert "damage.systems.radiator.count" not in reg.prototype["classes"]["salticidae"]
     assert class_detail(reg, reg.classes["phalaena"])["prototype"] == ["damage"]

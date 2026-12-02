@@ -1,6 +1,5 @@
 <script>
   // The system workshop: edit a system document, see it built live on the map, save it as a level.
-  // The server judges every change (POST /workshop/check); this panel only edits the document.
   import { onDestroy } from 'svelte';
   import { api, Rejected } from './api.js';
   import UnitField from './UnitField.svelte';
@@ -28,7 +27,6 @@
     return g;
   }
 
-  // every edit: rebuild on the server, a moment after typing stops
   function changed() {
     doc = doc;
     status = ''; confirm = false;
@@ -43,7 +41,6 @@
   check();
   onDestroy(() => clearTimeout(timer));
 
-  // blank fields are absent fields
   function clean(v) {
     if (Array.isArray(v)) return v.map(clean);
     if (v && typeof v === 'object') {
@@ -61,7 +58,6 @@
     return id;
   }
 
-  // a new body orbits whatever is open (if it can hold one), else the root
   function addBody() {
     if (!preset) return;
     const p = structuredClone(schema.presets[preset]);
@@ -99,7 +95,6 @@
     changed();
   }
 
-  // renaming an id carries every reference to it
   function rename(obj, e) {
     const old = obj.id, id = slug(e.target.value);
     if (!id || id === old) { e.target.value = old; return; }

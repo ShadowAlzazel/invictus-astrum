@@ -1,27 +1,4 @@
-"""Ship classes: the registry the fleet is built from.
-
-    data/ships/rules.toml          rates, lineages, crew tiers, walls, beam effects
-    data/ships/parts.toml          TORMENTA's parts: drivers, rounds, channels, panels, cells, sensors
-    data/ships/assemblies.toml     TELVM's assemblies: turrets, stacks, strips, domes
-    data/ships/drives.toml         the drive modules a class's [drive] connects to
-    data/ships/classes/<id>.toml   one class per file
-
-Every figure in a class file is a *quantity*, written the way the canon writes it:
-
-    390                                      a number
-    [58, 72]                                 a range
-    { value = 19340, est = true }            an estimate (est.)
-    { value = 500, approx = true, note = "..." }   about (~), with a note
-    { range = [102, 144], note = "..." }
-    "—"                                      a blank: not yet stated, left for the author
-    { light = 62340, full = 70340 }          named values, each a quantity
-
-Units are in the key's suffix (length_m, mass_t, acceleration_ms2, thermal_store_tj), so a new
-field displays itself. The registry derives only what the canon defines by formula: a round's
-energy (½mv²), thrust (mass × acceleration), the aim walls and usable reaches of
-DE COLLINEATIONE (R = size / θ; usable reach = the lesser of beam and wall), and from a drive
-module the rocket's figures: Δv = vₑ ln(wet / dry), acceleration = thrust / mass, jet power = ½ F vₑ.
-"""
+"""Ship classes: the registry the fleet is built from."""
 from __future__ import annotations
 
 import itertools
@@ -95,8 +72,7 @@ class Q:
 
 
 def combine(f, *qs: "Q | None") -> "Q | None":
-    """f over figures, for f monotone in each: the bounds are the extremes over every corner.
-    Estimates and approximations carry through; a blank anywhere gives a blank."""
+    """f over figures, for f monotone in each."""
     if any(q is None or q.lo is None for q in qs):
         return None
     vals = [f(*c) for c in itertools.product(*[(q.lo, q.hi) for q in qs])]
@@ -134,7 +110,7 @@ def quantity(v, where: str, findings: list[Finding]) -> Q | dict | None:
 
 
 def label_unit(key: str) -> tuple[str, str]:
-    """`thermal_store_tj` -> ("Thermal store", "TJ"); a key without a unit suffix has no unit."""
+    """`thermal_store_tj` -> ("Thermal store", "TJ")."""
     head, _, suffix = key.rpartition("_")
     if head and suffix in UNITS:
         return head.replace("_", " ").capitalize(), UNITS[suffix]
@@ -193,7 +169,7 @@ class ShipClass:
         return a.map(lambda urad: size / (urad * 1e-6) / 1e3)
 
     def reach_km(self, rules: ShipRules, effect: str, tier: str = "rated") -> tuple[Q | None, str]:
-        """Usable reach of an effect at a crew tier, and what sets it: "beam" or "aim"."""
+        """Usable reach of an effect at a crew tier, and what sets it."""
         beam = self.beam.get(effect)
         if beam is None:
             return None, ""
@@ -208,9 +184,7 @@ class ShipClass:
         return Q(lo, hi, beam.est or wall.est, beam.approx, beam.note), by
 
     def performance(self, ammo: str | None = None, propellant_t: float | None = None) -> dict | None:
-        """What the simulation asks of a hull in a given state: its mass, the most it can accelerate,
-        the Δv left in its tanks and its plume. ammo names a load in hull.mass_t (the heaviest if
-        None); propellant_t is what is in the tanks (full if None). Central values."""
+        """What the simulation asks of a hull in a given state."""
         d = self.drive
         if not d or not d["thrust_mn"] or not d["exhaust_kms"] or not d["masses"]:
             return None
@@ -235,7 +209,6 @@ EPS0 = 8.854e-12
 
 
 def _row(label: str, value, unit: str = "", est: bool = False, note: str = "") -> dict:
-    """A figure for the viewer: a number (shown with its unit), or text."""
     if isinstance(value, (int, float)):
         return {"label": label, "unit": unit, "q": Q(float(value), float(value), est=est, note=note).as_dict()}
     return {"label": label, "unit": unit, "text": value if value is not None else BLANK}
@@ -243,8 +216,7 @@ def _row(label: str, value, unit: str = "", est: bool = False, note: str = "") -
 
 def facing(x) -> list[tuple] | None:
     """A battery's facing, as unit directions in her hull's frame (cone k looks along the k-th,
-    round again if there are more cones): one name of FACING or [forward, port, up], or a list of
-    them. None if it is not one."""
+    round again if there are more cones)."""
     def one(d):
         if isinstance(d, str):
             return FACING.get(d)
@@ -258,8 +230,6 @@ def facing(x) -> list[tuple] | None:
 
 def _battery(sc: ShipClass, b: dict, arm: Armoury, rules: ShipRules, doc: dict, where: str,
              f: list[Finding]) -> dict:
-    """One battery: the assembly it fits, how many, and what that does. Every figure comes from
-    parts.toml and assemblies.toml; the class says only what it fits, where, and how it fires."""
     kinds = [k for k in KINDS if k in b]
     out = {"raw": b, "kind": None, "fig": {}, "rows": [], "derived": {}, "layout": None, "heat_mw": None}
     if len(kinds) != 1:
@@ -437,7 +407,7 @@ def _battery(sc: ShipClass, b: dict, arm: Armoury, rules: ShipRules, doc: dict, 
         rows.append(_row("Mass", o["mass_t"], "t"))
         out["pd"] = pd
 
-    else:                                                   # cells and sensors: by count only
+    else:
         pid = b[key]
         if pid not in P[kind]:
             f.append(Finding("error", where, f"unknown {kind} {pid!r}"))
@@ -462,10 +432,6 @@ def _masses(doc: dict) -> dict:
 
 def _engagement(sc: ShipClass, bat: dict, rules: ShipRules, doc: dict, where: str,
                 f: list[Finding]) -> dict | None:
-    """The range a battery fights at, and what gives it: engage_km as stated; for a stack the usable
-    reach of its first effect at a rated crew; for guns their first stated reach; for an optical
-    battery the farthest the class states its point defence, else the farthest it kills a missile
-    a second."""
     b = bat["raw"]
     if "engage_km" in b:
         q = quantity(b["engage_km"], f"{where} engage_km", f)
@@ -495,11 +461,6 @@ def _engagement(sc: ShipClass, bat: dict, rules: ShipRules, doc: dict, where: st
 
 
 def _ranges(sc: ShipClass, rules: ShipRules) -> list[dict]:
-    """Where each kind of weapon a class carries starts to matter, read optimistically: the spinal
-    battery as far as it takes a mast (de-mast) at the best crew the class rates, the upper bound;
-    the optical batteries as far as they dazzle an open sensor; the guns at the farthest reach the
-    class states for them. One range per kind, the farthest of its batteries, farthest first.
-    Worked out once per class: every ship of the class shares it."""
     tiers = [t for t in rules.crew if t in sc.aim and sc.aim[t].lo is not None]
     best = tiers[-1] if tiers else "rated"
     out: dict[str, dict] = {}
@@ -533,7 +494,6 @@ def _get(d: dict, path: str):
 
 
 def _blanks_in(v, where: str, key: str, out: list[str]) -> None:
-    """Every explicit "—", as "where: what" for the author's list."""
     if v == BLANK:
         out.append(f"{where}: {label_unit(key)[0].lower()}" if where else label_unit(key)[0].lower())
     elif isinstance(v, dict):
@@ -546,12 +506,6 @@ def _blanks_in(v, where: str, key: str, out: list[str]) -> None:
 
 
 def _drive(sc: ShipClass, doc: dict, rules: ShipRules, cat: Catalogue, f: list[Finding], where: str) -> None:
-    """A class's drive: the module's figures (from its pattern, or typed), pushing the hull's masses
-    and its propellant. Each load in hull.mass_t (light, full) is read with tanks dry and full.
-
-    hull_mass says what hull.mass_t means: "dry" (tanks empty) or "wet" (tanks full). The propellant
-    is propellant_t, or what holds dv_kms at the heaviest load. Thrust is the module's × count, or
-    sized_g at the heaviest load. Figures are Q, so ranges and estimates carry through."""
     d = doc.get("drive")
     if d is None:
         return
@@ -606,7 +560,7 @@ def _drive(sc: ShipClass, doc: dict, rules: ShipRules, cat: Catalogue, f: list[F
         h = stated[heavy_key]
         prop = (combine(lambda M, v, dv: M * (math.exp(dv / v) - 1), h, ve, dv_target) if reading == "dry" else
                 combine(lambda M, v, dv: M * (1 - math.exp(-dv / v)), h, ve, dv_target))
-    masses = stated                                                     # tanks dry, per load
+    masses = stated
     if reading == "wet":
         if not prop:
             f.append(Finding("error", where, "[drive] hull_mass = \"wet\" needs propellant_t or dv_kms"))
@@ -685,7 +639,7 @@ def _drive(sc: ShipClass, doc: dict, rules: ShipRules, cat: Catalogue, f: list[F
         if thrust and ve:
             held = out["held_burn_h"].value * 3600 if out["held_burn_h"] else None
             out["block"] = block_figures(built, thrust.value, ve.value, held)
-            if out["block"] and mark.get("rated_engine_mn"):         # each engine against what the mark rates it to
+            if out["block"] and mark.get("rated_engine_mn"):
                 out["block"]["engine_rated_share"] = out["block"]["engine_thrust_mn"] / mark["rated_engine_mn"]
         # every mark on this hull: with the same tank, and with the tank that holds the same Δv
         if heavy_key is not None and masses and prop:
@@ -695,7 +649,7 @@ def _drive(sc: ShipClass, doc: dict, rules: ShipRules, cat: Catalogue, f: list[F
                 b = cat.build(mk, built.mix, built.block)
                 v = b.exhaust_kms
                 hold = h_dry * (math.exp(dv_hold / v) - 1)
-                if reading == "wet":                                     # the hull's stated mass is the full one
+                if reading == "wet":
                     wet_h = stated[heavy_key].value
                     hold = wet_h * (1 - math.exp(-dv_hold / v))
                     dry_h = wet_h - hold
@@ -718,15 +672,13 @@ def _drive(sc: ShipClass, doc: dict, rules: ShipRules, cat: Catalogue, f: list[F
                 f.append(Finding("warning", where, f"[drive] the canon's acceleration{' ' + name if name else ''} "
                                  f"implies {implied:.0f} MN; the drive gives {thrust.value:.0f} MN"))
 
-    for k, v in mod.items():                                            # the module's open figures
+    for k, v in mod.items():
         if v == BLANK:
             sc.blanks.append(f"drive {mid}: {label_unit(k)[0].lower()}")
     sc.drive = out
 
 
 def _damage(d: dict, rules: ShipRules, where: str, f: list[Finding]) -> None:
-    """A class's [damage], checked: her hull points, her spread, her silhouette's shares, and each kind
-    of her systems (data for the simulation to come; docs/COMBAT.md)."""
     w = f"{where} [damage]"
     for k in set(d) - {"hp_mj", "citadel_factor", "spread", "share", "systems"}:
         f.append(Finding("error", w, f"unknown key {k!r}"))
@@ -833,7 +785,7 @@ def build_class(doc: dict, rules: ShipRules, arm: Armoury, source: str = "",
     focused = [b for b in sc.batteries if b["raw"].get("focus") is True]
     if len(focused) > 1:
         f.append(Finding("error", where, "only one battery can be the focus"))
-    for i, b in enumerate(sc.batteries):                # the focus: as stated, else the battery listed first
+    for i, b in enumerate(sc.batteries):
         b["focus"] = b in focused[:1] if focused else i == 0
     layout = doc.get("layout") or {}
     for k in set(layout) - LAYOUT_KEYS:
@@ -886,7 +838,7 @@ def build_class(doc: dict, rules: ShipRules, arm: Armoury, source: str = "",
             f.append(Finding("warning", where, f"thrust from light and full loading differ: {thrusts}"))
     for key in ("length_m", "wingspan_m", "width_m", "protection_kgm2", "complement"):
         if key in hull:
-            quantity(hull[key], f"{where} hull.{key}", f)              # validate figures
+            quantity(hull[key], f"{where} hull.{key}", f)
     rate_rules = rules.rates.get(rate or "", {})
     if rate_rules.get("commanded_by"):
         sc.derived["commanded_by"] = rate_rules["commanded_by"]
@@ -908,7 +860,7 @@ def build_class(doc: dict, rules: ShipRules, arm: Armoury, source: str = "",
     for section, v in doc.items():
         _blanks_in(v, "" if section == "class" else section, section, explicit)
     sc.blanks += [p for p in explicit if p not in sc.blanks]
-    sc.blanks.sort(key=lambda b: b.startswith("drive "))                  # module blanks last
+    sc.blanks.sort(key=lambda b: b.startswith("drive "))
 
     sc.findings = f
     return sc
@@ -983,8 +935,6 @@ class ShipRegistry:
 
 
 def _under(proto: dict, canon: dict, at: str, taken: list) -> dict:
-    """canon laid over proto (PROTOTYPE): a figure canon states wins, key by key; taken gets the
-    dotted path of each one that came from proto."""
     out = dict(canon)
     for k, v in proto.items():
         if k not in canon:
@@ -1007,7 +957,7 @@ def _json(v):
 
 
 def figures(section: dict, where: str) -> list[dict]:
-    """A section's figures as labelled rows: [{key, label, unit, q | named | text}]."""
+    """A section's figures as labelled rows."""
     rows = []
     for k, v in section.items():
         label, unit = label_unit(k)

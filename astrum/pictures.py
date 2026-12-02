@@ -1,17 +1,4 @@
-"""The picture processor: each side's picture of a scenario, for whoever reads one.
-
-The simulation flies the fleet and takes orders; what each side may know of it is made here, once
-per moment, by the same functions the map's pictures are (astrum/picture.py: what its sensors saw,
-as reported to its flagship). The ship AI is handed its sides' pictures (side_picture) at the
-flight's front edge (astrum/ai.py), as a browser is handed its side's; a reader reads only what is
-in the picture and answers with orders, through the order book like anyone else.
-
-Subscribers may also be handed every side at the map's clock (publish): pictured when its clock
-has moved PICTURE_STEP_S of game time since the last, at most every PICTURE_WALL_S of wall time,
-nor more than PICTURE_SHARE of the time, and again soon after orders are given (poke). Every side
-is swept as the fleet flies (astrum/detect.py Sweeper): a picture only reads what it has made. Run
-in a thread of its own beside the run-ahead (threaded), or stepped by hand (publish: tests and tools).
-"""
+"""The picture processor: each side's picture of a scenario, for whoever reads one."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -25,8 +12,7 @@ from . import picture
 
 @dataclass
 class SidePicture:
-    """One side's picture at t, by the fleet's rows: its own ships as they are; every other ship as
-    it was seen (NaN: not shown); and what each of its own ships is doing."""
+    """One side's picture at t, by the fleet's rows."""
     scenario: object
     fleet: object
     side: object                      # simhost.Side: its names, its own rows, whom it holds hostile
@@ -44,7 +30,7 @@ class SidePicture:
     wrecked: np.ndarray | None = None               # shown, and out of the fight: destroyed or disabled (known for it)
 
     def reckoned(self, j: int) -> np.ndarray:
-        """Where she is now, as the side reckons it: where she was seen, on at her velocity then."""
+        """Where she is now, as the side reckons it."""
         return self.now[j]
 
     @cached_property
@@ -93,13 +79,11 @@ class Pictures:
         self.world, self.host = world, host
 
     def side_picture(self, sc, fleet, view: str, t: float, pic: dict, tracks: bool = True) -> SidePicture:
-        """The side's picture at t, from the fleet's (pic: Fleet.picture at t, not changed). Without
-        tracks, its own ships only, no sweep read: a side on return fire needs only who is engaging
-        its ships, which they know by being fired on."""
+        """The side's picture at t, from the fleet's (pic: Fleet.picture at t, not changed)."""
         side = self.host._side(sc, fleet, view)
         n, own, V = len(fleet.c.row), side.own, fleet.versions
         said, on = Said(V, pic, own), {}
-        for a in np.flatnonzero(~own[:n] & pic["goal"][:n]).tolist():       # who flies an engage on one of ours
+        for a in np.flatnonzero(~own[:n] & pic["goal"][:n]).tolist():
             goal = (V.said[pic["mver"][a]] or {}).get("goal")
             j = fleet.c.row.get(goal["target"].get("unit")) if goal else None
             if goal and goal["target"].get("engage") and j is not None and own[j]:
@@ -112,9 +96,9 @@ class Pictures:
             shown, ident, old, age = seen["shown"], seen["identified"], seen["old"], np.where(own, 0.0, seen["seen_s"])
         else:
             shown, ident, old, age = own.copy(), own.copy(), np.zeros(n, dtype=bool), np.where(own, 0.0, np.nan)
-        hide = lambda x: np.where(shown.reshape(-1, *([1] * (x.ndim - 1))), x, np.nan)   # nothing of a ship not shown
+        hide = lambda x: np.where(shown.reshape(-1, *([1] * (x.ndim - 1))), x, np.nan)
         r = hide(pic["r"][:n])
-        for attackers in on.values():                # a ship engaging one of ours shows where she is by it
+        for attackers in on.values():
             r[attackers] = true_r[attackers]
             age[attackers] = 0.0
             shown[attackers] = True

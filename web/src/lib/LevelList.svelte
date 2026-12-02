@@ -1,8 +1,5 @@
 <script>
-  // Play: the levels, each a game with a clock of its own on the server (astrum/level.py). Nothing
-  // ticks until one is started; a started one runs on, watched or not, until it is stopped. Choosing
-  // one previews its first system behind the list (still: no fleet, no clock); Enter starts it, or
-  // goes back into it. The authored levels first (data/levels/), then every system alone.
+  // Play: the levels, each a game with a clock of its own on the server (astrum/level.py).
   import { utcOf, warpLabel } from './clock.js';
 
   export let levels = [];

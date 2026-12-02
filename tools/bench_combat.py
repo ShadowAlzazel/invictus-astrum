@@ -5,14 +5,6 @@
     python tools/bench_combat.py --tf2            # all of Task Force 2 (44) instead
     python tools/bench_combat.py --spy            # and the battle flown again under py-spy, by function
     python tools/bench_combat.py --functions      # and the ship AI's every function (cProfile), the battle again
-
-The approach is flown and timed whole; then the battle, ten game minutes at a time, from FROM_H to
-TO_H after the order: what each part costs (tools/bench_flight.py's probes, as shares, and how often
-each was called); the battle minute by minute (wall time, the AI's moments and fine rows, its
-orders, the shots, the ships out); the AI's moments and the gaps between them (the tick rates:
-the battle tick, the block, the sweep's minute); where each ship's MINERVA stood, and for how long;
-what the CAPTAINs put in the order book; and what the combat book and the damage model made of it.
-Every figure is wall time on this machine, of this one thread. Each run is kept in logs/bench/.
 """
 import cProfile
 import os
@@ -97,7 +89,7 @@ def battle(tick):
     side = lambda j: cap.view[j] if j < len(cap.view) else "?"
     tree = w.trees[sc.id]
     fought = {f.c.row[s] for s, u in tree.items() if (s == UNIT or UNIT in u.get("ancestors", []) or s.startswith("raider-"))
-              and s in f.c.row and sc.contacts[s].ship_class}        # (the ships in this fight)
+              and s in f.c.row and sc.contacts[s].ship_class}
     T0, T1 = t0 + FROM_H * 3600, t0 + TO_H * 3600
     book0, log0, mom0 = f.book.n, len(f.combat.log), len(f._moments)
     steps = []
@@ -185,8 +177,7 @@ def battle(tick):
 
 
 def spy(tick):
-    """The battle flown again, unprobed, under py-spy (this process, nonblocking): the functions
-    it spent its time in, inclusive and their own."""
+    """The battle flown again, unprobed, under py-spy (this process, nonblocking)."""
     w, sc, f, host, t0 = start(tick)
     f.reach(t0 + FROM_H * 3600)
     raw = Path(tempfile.mkdtemp()) / "battle.txt"
@@ -203,7 +194,7 @@ def spy(tick):
         stack, _, k = line.rstrip().rpartition(" ")
         fr = [x.split(" (")[0] + " (" + x.split(" (")[1].split(":")[0].rpartition("/")[2] + ")" for x in stack.split(";")[1:] if " (" in x]
         if not any("sim.py" in x or "kernels" in x for x in fr):
-            continue                                  # (the second before it, sleeping)
+            continue
         n += int(k)
         own[fr[-1]] += int(k)
         for x in set(fr):
@@ -217,8 +208,7 @@ def spy(tick):
 
 
 def functions(tick):
-    """The battle flown again under cProfile: each function of the ship AI (astrum/shipai, astrum/ai.py),
-    its calls, its own time and with what it calls, as shares of the battle."""
+    """The battle flown again under cProfile."""
     w, sc, f, host, t0 = start(tick)
     f.reach(t0 + FROM_H * 3600)
     pr = cProfile.Profile()

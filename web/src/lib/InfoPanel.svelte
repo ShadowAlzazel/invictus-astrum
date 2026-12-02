@@ -38,7 +38,6 @@
   export let stances = {};          // stance -> what it does ("Guard: ...")
   export let engagement = async () => null;   // (unit): how it stands, and its last orders (/api/engagement)
   export let onstance = () => {};   // (unit, {stance} | {profile}): a stance or profile ordered
-  // how far a track has been made out (astrum/picture.py STAGES)
   const STAGES = ['detected', 'tracked', 'classified', 'identified'];
   const STAGE_NOTE = { detected: 'seen once', tracked: 'seen again: a track', classified: 'her class made out: her plume, or an active return',
                        identified: 'who she is: her hull seen bright enough' };
@@ -54,53 +53,42 @@
   $: byId = Object.fromEntries(contacts.map((c) => [c.id, c]));
   $: members = contact ? (contact.children ?? []).map((id) => byId[id]).filter(Boolean) : [];
   $: chain = contact ? (contact.ancestors ?? []).map((id) => byId[id]).filter(Boolean) : [];
-  // a group: picked of its members (the rest dim), or across units (its own list): ordered as one, "a+b"
   $: across = !!contact && !!picks && picks.some((id) => id !== contact.id && !(byId[id]?.ancestors ?? []).includes(contact.id));
   $: chosen = contact ? (picks?.length ? picks.join('+') : contact.id) : null;
   $: left = (id) => !!picks && !ofGroup(byId, picks, id);
-  // a ship in the simulation: what she is now (the server flies her), and what her class gives her
   $: ship = contact && !across ? state?.ships?.[contact.id] ?? null : null;
   $: spec = contact?.ship ?? null;
-  // another's ship is shown as seen: where she was when her light reached one of ours, none of what only she knows
   $: seenOnly = ship ? ship.mass_t == null : false;
   $: arrives = ship?.goal?.eta_s != null && state?.utc && isFinite(ship.goal.eta_s) && ship.goal.eta_s < 3e9
     ? new Date(Date.parse(state.utc) + ship.goal.eta_s * 1000).toISOString().slice(11, 16) + ' UTC' : null;
-  // the ships under this formation, and the orders they fly: each order its own telegraph
   $: under = contact ? shipsUnder(contacts, state, chosen) : [];
   $: grp = under.length ? group(state, contacts, under) : null;
-  // a formation at a glance: its lowest tanks, how many ping, whose sensors are drawn (its own ships only)
   $: fuelled = !ship ? under.filter((id) => state?.ships?.[id]?.propellant_share != null) : [];
   $: lowest = fuelled.reduce((a, id) => (a == null || state.ships[id].propellant_share < state.ships[a].propellant_share ? id : a), null);
   $: pinging = fuelled.filter((id) => state.ships[id].active).length;
   $: sensed = fuelled.filter((id) => byId[id]?.ship?.sensors?.length);
   $: allShown = sensed.length > 0 && sensed.every((id) => watched.has(id));
-  // how her side's ships under it hold: on station (paying to hold the place), free on an orbit,
-  // free coasting, or flying an order
   $: mine = contact ? (ship ? [contact.id] : under).filter((id) => state?.ships?.[id]?.propellant_share != null) : [];
   $: holds = mine.map((id) => state.ships[id]);
   $: held = { station: holds.filter((s) => s.mode === 'station').length, orbit: holds.filter((s) => s.mode === 'orbit').length,
               flying: holds.filter((s) => s.mode === 'free' && s.goal).length, burning: holds.filter((s) => s.mode === 'free' && !s.goal && s.burning).length,
               coasting: holds.filter((s) => s.mode === 'free' && !s.goal && !s.burning).length };
-  // how fast she goes off the active bullseye (a formation: the mean of its ships), off the picture
   $: moving = holds.filter((s) => s.velocity_kms);
   $: speed = moving.length ? Math.hypot(...[0, 1, 2].map((k) => moving.reduce((a, s) => a + s.velocity_kms[k], 0) / moving.length - frameVel[k])) : null;
-  // her orbit, read off the picture: its period and how high she is above the body
   $: orbit = ship?.mode === 'orbit' && ship.orbit_of && state?.bodies_kms ? orbitOf(ship, ship.orbit_of) : null;
   function orbitOf(s, bid) {
-    const b = map.bodies[bid], P = state.bodies[bid], V = state.bodies_kms[bid], r = state.contacts?.[sel.id];   // (all of one picture's moment)
+    const b = map.bodies[bid], P = state.bodies[bid], V = state.bodies_kms[bid], r = state.contacts?.[sel.id];
     if (!b || !P || !V || !r || !s.velocity_kms) return null;
     const rel = sub(r, P), f = figures(rel, sub(s.velocity_kms, V), G * b.mass_kg);
     return isFinite(f.period) ? { period_s: f.period, alt_km: len(rel) - (b.radius_km ?? 0), body: b.name } : null;
   }
   $: flying = grp?.flying ?? [];
   $: orders = !ship && flying.length ? orderGroups(state, contacts, under) : [];
-  // a telegraph shows where it was set until the server's g moves (the order took it, or another did)
   let tg = null, tgFor = null, tgServer = null, tgs = {}, seen = {};
   $: if (contact?.id !== tgFor) { tgFor = contact?.id; tgs = {}; seen = {}; tgServer = undefined; }
   $: if (ship?.goal?.g !== tgServer) { tgServer = ship?.goal?.g; tg = tgServer ?? null; }
   $: for (const o of orders) if (seen[o.id] !== o.g) { seen[o.id] = o.g; delete tgs[o.id]; tgs = tgs; }
   const nameOf = (id) => named((u) => byId[u]?.name ?? byId[u]?.callsign ?? u, id);
-  // the unit's own symbol, drawn by the map's code
   function symbol(canvas, c) {
     const draw = (c) => {
       if (!style || !c) return;
@@ -114,7 +102,6 @@
     return { update: draw };
   }
   $: role = contact?.role ? style?.formation_role?.[contact.role]?.label ?? '' : '';
-  // every section folds; which ones are folded is remembered in this browser
   const FOLD_KEY = 'astrum.panel.folded';
   let shut = {};
   try { shut = JSON.parse(localStorage.getItem(FOLD_KEY) ?? '{}') ?? {}; } catch { shut = {}; }
@@ -122,8 +109,6 @@
     shut = { ...shut, [k]: !shut[k] };
     try { localStorage.setItem(FOLD_KEY, JSON.stringify(shut)); } catch { /* not remembered */ }
   }
-  // Engagement (folded until opened): stance, profile and the last orders, asked of the server for
-  // each unit selected, and again once a new order is flown
   let eng = null, engAsked = '';
   $: ownUnit = contact && (ship ? !seenOnly : under.some((id) => state?.ships?.[id]?.mass_t != null));
   $: engKey = ownUnit ? `${chosen}|${ship?.goal?.order_id ?? orders.map((o) => o.id).join()}|${ship?.active}|${ship?.cold}|${ship?.quarters}` : '';
@@ -136,7 +121,6 @@
   async function stance(change) { await onstance(chosen, change); engAsked = ''; }
   const short = (label) => label?.split(':')[0] ?? '';
   const ROMAN = { 1: 'I', 2: 'II', 3: 'III' };
-  // her batteries, each with its reaches (her class's ranges) and how it stands (her combat state)
   const sysAll = (v) => v.operational + v.damaged + v.disabled + v.destroyed;
   $: arms = ship && !seenOnly ? battery(spec?.ranges ?? [], eng?.combat?.weapons ?? []) : [];
   function battery(ranges, weapons) {
@@ -154,12 +138,10 @@
     : o.kind === 'queue' ? `Then ${o.label}` : o.kind === 'coast' && o.label ? upper(o.label)
     : o.kind === 'stance' ? o.label.replace(/(stance|profile) ([\w-]+)/g, (_, k, v) => k === 'stance' ? short(stances[v]) || v
       : `profile ${profiles.find((p) => p.id === v)?.name ?? v}`) : SAID[o.kind] ?? o.label ?? o.kind;
-  // where her hull points (her drive's axis), in the active bullseye's axes (bullseyeName: when it changes)
   $: pointing = bullseyeName !== undefined && ship?.dir && Math.hypot(...ship.dir) > 0.5 && map ? heading(map, { from: [0, 0, 0], to: ship.dir }) : null;
   $: affColor = contact && style ? (style.affiliation[contact.affiliation] ?? style.affiliation.unknown).color : null;
   $: doing = !ship ? '' : seenOnly ? (ship.burning ? 'seen burning' : 'as seen') : ship.goal ? (ship.burning ? `on her order, ${ship.accel_g.toFixed(2)} g` : 'on her order, coasting') : ship.burning ? `burning ${ship.burn?.g != null ? `${ship.burn.g} g` : `${Math.round((ship.burn?.throttle ?? 1) * 100)}%`}`
     : ship.mode === 'station' ? 'holding station' : 'coasting';
-  // every ship under a formation, counted by class: what the formation is made of
   $: makeup = contact && members.length ? tally(contact.id) : [];
   function tally(id) {
     const counts = {}, walk = (x) => { const c = byId[x]; if (!c) return; if (c.children?.length) c.children.forEach(walk); else { const k = c.class_name || c.unit_type || (c.echelon === 'ship' ? 'ship' : `${c.echelon}, no ships listed`); counts[k] = (counts[k] ?? 0) + 1; } };
@@ -390,7 +372,6 @@
         {#if !shut.heat}
           {#if ship.cold != null}<div class="tank heat" title="her thermal store"><i style="width:{Math.max(0, Math.min(1, ship.heat_share ?? 0)) * 100}%"></i></div>{/if}
           <dl class="tight">
-            <!-- Rads, as standard; Wings, where they fold -->
             {#if ship.cold != null}<dt>Wings</dt><dd class:cool={ship.cold}>{ship.cold ? 'folded: running cold' : 'spread'}</dd>
             {:else}<dt>Rads</dt><dd>always radiating</dd>{/if}
             {#if ship.cold != null}<dt>Cold time left</dt><dd>{n(ship.cold_left_h, 1)} h <span class="dim">of {n(spec?.cold_h, 0)}</span></dd>{/if}

@@ -33,7 +33,6 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  // the body a body folds into on screen: its parent, or for a binary's secondary, the primary
   function visualParent(def, b) {
     if (!b.parent) return null;
     const p = def[b.parent];
@@ -54,7 +53,6 @@
       const s = p && map.project(p);
       if (s) scr[b.id] = s;
     }
-    // how big each body is drawn: its true disc when that is larger, else its role's display, else a mark
     const drawn = {};
     for (const b of map.def.bodies) {
       if (!scr[b.id] || b.kind === 'barycenter') continue;
@@ -63,16 +61,15 @@
       const dispR = layers.display ? (role.size_px * S.icons.body_display) / 2 : 0;
       drawn[b.id] = trueR >= dispR && trueR > 3 ? { r: trueR, how: 'true' } : dispR > 0 ? { r: dispR, how: 'display' } : { r: S.icons.body_mark_px / 2, how: 'mark' };
     }
-    // fold: a body hides when it sits inside what it orbits, as drawn (unless selected or hovered)
     const folded = new Set();
-    const order = [...map.def.bodies].sort((a, b) => (scr[b.id]?.depth ?? 0) - (scr[a.id]?.depth ?? 0));  // far first
+    const order = [...map.def.bodies].sort((a, b) => (scr[b.id]?.depth ?? 0) - (scr[a.id]?.depth ?? 0));
     for (const b of map.def.bodies) {
       const vp = visualParent(def, b), s = scr[b.id], ps = vp && scr[vp];
       if (!s || !ps || isHot('body', b.id)) continue;
       const reach = Math.max(S.folding.declutter_px, (drawn[vp]?.r ?? 0) * 0.9);
       if (Math.hypot(s.x - ps.x, s.y - ps.y) < reach) folded.add(b.id);
     }
-    for (const b of map.def.bodies) {                     // a moon of a folded planet folds with it
+    for (const b of map.def.bodies) {
       let vp = visualParent(def, b);
       while (vp && !folded.has(b.id)) { if (folded.has(vp)) folded.add(b.id); vp = visualParent(def, def[vp]); }
     }
@@ -86,7 +83,7 @@
         continue;
       }
       const { r, how } = drawn[b.id];
-      if (how === 'true') {                                // the true sphere is bigger: let it show
+      if (how === 'true') {
         if (hot) { ctx.strokeStyle = style.palette.fuchsia; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(s.x, s.y, r + 3, 0, Math.PI * 2); ctx.stroke(); }
       } else if (how === 'display') bodyDisplay(ctx, style, b, s.x, s.y, r, hot);
       else bodyMark(ctx, style, b, s.x, s.y, S.icons.body_mark_px, hot);
@@ -99,10 +96,6 @@
     }
   }
 
-  // Formations fold where their units are too close to tell apart (see fold, below). A selection
-  // is drawn over the folds (display.toml [selection]): the selected unit at her own place, and a
-  // formation's units that answer to it, highlighted and joined to it by lines; the formation it
-  // answers to is marked. The folds stay as they were (the map does not jump); everything else dims.
   function drawContacts(marks) {
     const pos = map.state.contacts ?? {};
     const S = settings, pal = style.palette;
@@ -113,11 +106,11 @@
     const selId = map.selected?.kind === 'contact' ? map.selected.id : null;
     const rv = reveal(byId, selId, S.selection);
     const related = new Set([selId, ...rv.open, ...rv.children, ...rv.parents]);
-    const picks = map.picks;                       // a group picked (⇧-click): what is left out of it dims
+    const picks = map.picks;
     const childCol = pal[drules.selection?.rules.child_color] ?? pal.cyan;
     const parentCol = pal[drules.selection?.rules.parent_color] ?? pal.violet;
     const drawnAt = {};
-    if (S.layers.relay) {                          // the relay: each ship's reports to her next hop up the chain
+    if (S.layers.relay) {
       ctx.setLineDash([2, 4]); ctx.lineWidth = 1; ctx.strokeStyle = rgba(pal.relay ?? '#3ddc84', 0.75);
       for (const c of contacts) {
         const a = c.hop && scrOf(c.id), b = a && scrOf(c.hop);
@@ -130,8 +123,6 @@
       const hot = isHot('contact', c.id), formation = kids(c.id).length > 0;
       const h = S.icons.unit_px * (formation || c.echelon !== 'ship' ? S.icons.formation_scale : 1);
       const ring = rv.children.has(c.id) ? childCol : rv.parents.has(c.id) ? parentCol : null;
-      // as the side sees her; a symbol of many (a formation, a group, tracks together) only once every
-      // one is out: the least of their harms, from disabled on
       const ships = (also?.group ?? also?.members ?? [c.id]).flatMap(leaves).map((l) => map.state.ships?.[l]?.harm ?? 0);
       const least = ships.length ? Math.min(...ships) : 0;
       const harm = ships.length === 1 || least >= 2 ? HARM[least] : null;
@@ -143,24 +134,17 @@
         hq: S.icons.hq_staff && formation && c.has_position,
         labelPx: S.text.unit_label_px, tagPx: S.text.unit_tag_px, faction: S.text.faction_tag ?? true,
       });
-      if (!also?.group && !also?.members) drawnAt[c.id] = s;           // (a group's mark is none of its own units')
+      if (!also?.group && !also?.members) drawnAt[c.id] = s;
       marks.push({ kind: 'contact', id: c.id, x: s.x, y: s.y, r: h, depth: s.depth, ...also });
     };
 
-    // Folding by clusters, bottom-up. Each formation gathers what its units became ("blobs": a
-    // unit, or a formation folded around its core), links blobs closer than aggregate_px on screen
-    // (echelon_growth times more for each echelon above a squadron: a task force's squadrons stand
-    // further apart than a squadron's ships), and folds its biggest linked cluster into its own
-    // symbol, if that cluster holds more than core_share of the formation's ships (its main body).
-    // Blobs outside the core stay as they are, at their own echelon: a far picket squadron reads as
-    // a squadron, while the body around it folds. Its parent then does the same with what is passed up.
     const R = S.folding.aggregate_px;
     const nLeaves = (id) => leaves(id).length;
     const height = (id) => (kids(id).length ? 1 + Math.max(...kids(id).map(height)) : 0);
     const reach = (id) => R * (S.folding.echelon_growth ?? 1) ** Math.max(0, height(id) - 1);
     const lift = S.icons.unit_px * S.icons.formation_scale * 2.2;
 
-    function clusters(blobs, r = R, apart = null) { // single-linkage: a chain of near blobs is one cluster
+    function clusters(blobs, r = R, apart = null) {
       const near = (a, b) => Math.hypot(a.s.x - b.s.x, a.s.y - b.s.y) < r && (!apart || apart(a, b));
       const seen = new Set(), out = [];
       for (const b of blobs) {
@@ -180,39 +164,28 @@
       const k = kids(c.id), s = scrOf(c.id);
       if (!k.length) return s ? [{ id: c.id, s, leaves: 1 }] : [];
       const whole = () => (s ? [{ id: c.id, s, leaves: nLeaves(c.id) }] : []);
-      if (isHot('contact', c.id)) return whole();                           // hovered: hold still
+      if (isHot('contact', c.id)) return whole();
       const blobs = k.flatMap((id) => fold(byId[id]));
-      // the formation still shows where it is a place (its HQ), or where it is the focus; on one of its
-      // own units (its flagship's), lifted above it, its staff down to where it is
       const onUnit = s && blobs.some((b) => Math.hypot(b.s.x - s.x, b.s.y - s.y) < R / 2);
       const hq = s && c.has_position && S.icons.hq_staff ? [{ id: c.id, s: onUnit ? { ...s, y: s.y - lift } : s, leaves: 0, hq: true }] : [];
       const core = clusters(blobs, reach(c.id)).sort((a, b) => b.reduce((n, x) => n + x.leaves, 0) - a.reduce((n, x) => n + x.leaves, 0))[0];
       const coreLeaves = core ? core.reduce((n, x) => n + x.leaves, 0) : 0;
-      // the symbol stands for the main body only: a cluster that holds most of the formation's ships
       const total = nLeaves(c.id);
       if (!core || (core.length < 2 && coreLeaves < total) || coreLeaves <= S.folding.core_share * total) return [...hq, ...blobs];
-      // drawn on its HQ or flagship when that sits in the core, else at the core's centre
       const cx = core.reduce((n, x) => n + x.s.x, 0) / core.length, cy = core.reduce((n, x) => n + x.s.y, 0) / core.length;
       const at = s && Math.hypot(s.x - cx, s.y - cy) < reach(c.id) / 2 ? s : { x: cx, y: cy, depth: core[0].s.depth };
       return [{ id: c.id, s: at, leaves: coreLeaves }, ...blobs.filter((b) => !core.includes(b))];
     }
-    // What the simulation does not form together, near each other on screen, is drawn as one symbol
-    // of the echelon its count of ships reads as (display.toml [folding]). Others' ships come one by
-    // one (tracks), standing on the track first by id (hovered, it holds still; selected, that track
-    // stands out of it). Our own formations, side by side, stand on the one with the most ships;
-    // what the selection opens or picks stands out of it, and a click on it picks them all
     const F = S.folding;
     const echelonOf = (n) => (n <= F.flight_max ? 'flight' : n <= F.group_max ? 'group' : 'task-force');
     const centre = (g) => ({ x: g.reduce((a, b) => a + b.s.x, 0) / g.length, y: g.reduce((a, b) => a + b.s.y, 0) / g.length, depth: g[0].s.depth });
     const tops = contacts.filter((c) => !c.parent).flatMap((c) => fold(c));
-    // (old tracks fold among themselves: an empty circle for many, as for one)
     const loose = F.tracks ? tops.filter((b) => byId[b.id].track && b.id !== selId) : [];
-    const mine = (id) => leaves(id).some((l) => map.state.ships?.[l]?.mass_t != null);     // (her own figures: the side's)
+    const mine = (id) => leaves(id).some((l) => map.state.ships?.[l]?.mass_t != null);
     const ours = F.groups ? tops.filter((b) => !byId[b.id].track && !b.hq && !(picks && ofGroup(byId, picks, b.id)) && mine(b.id)) : [];
-    // (a unit left out of its formation's fold stays out of it: not one of a group with it)
     const apart = (a, b) => !(byId[a.id].ancestors ?? []).includes(b.id) && !(byId[b.id].ancestors ?? []).includes(a.id);
     for (const b of tops) if (!loose.includes(b) && !ours.includes(b)) symbol(byId[b.id], b.s);
-    const sides = new Map();                       // ours: a side's (affiliation, faction) with its own
+    const sides = new Map();
     for (const b of ours) { const c = byId[b.id], k = `${c.affiliation}|${c.faction?.id ?? ''}`; sides.set(k, [...(sides.get(k) ?? []), b]); }
     for (const g of [...sides.values()].flatMap((bs) => clusters(bs, R, apart))) {
       if (g.length < 2) { symbol(byId[g[0].id], g[0].s); continue; }
@@ -233,7 +206,6 @@
              centre(g), { members: g.map((b) => b.id) });
     }
 
-    // the selection over the folds: the selected unit at her own place, and the units it reveals
     const placeOf = (id) => {
       const s = scrOf(id);
       if (s) return s;
@@ -245,7 +217,6 @@
       if (s) symbol(byId[id], s);
     }
 
-    // lines: from each open formation to the units it reveals, and from the selection up
     if (S.selection.hierarchy_lines && selId) {
       const line = (a, b, col, dash) => {
         ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash(dash);
@@ -262,7 +233,6 @@
     }
   }
 
-  // the selected body's wells, as rings around it
   function drawZones() {
     const sel = map.selected;
     if (!sel || sel.kind !== 'body' || !settings.layers.zones) return;
@@ -281,22 +251,9 @@
     ring(z.snow_line_km, rgba(pal.cyan, 0.35), 'Snow line', [1, 6]);
   }
 
-  // G held: a dotted ring for each kind of weapon a ship carries, where it starts to matter (her
-  // class's ranges: de-mast, dazzle, guns), each where it is big enough on screen to read. A
-  // selected ship's rings are fuchsia; a selected formation's units' rings (its own ships, or if it
-  // has none, the ships of the units under it) take the selection's child colour. Those carry
-  // their figures; of the rest, the first ring of each kind and range does. With [ranges]
-  // selected_only, the rest are not drawn. Rings of one kind whose centres all but meet on screen
-  // (a formation seen from far off) are drawn as one about them all, with how many it holds.
   const RANGE_DASH = { 'de-mast': [2, 4], dazzle: [1, 7], guns: [5, 4] };
   const RANGE_ALPHA = { 'de-mast': 0.5, dazzle: 0.3, guns: 0.45 };
   const MERGE = 0.25;                   // rings merge when their centres are this share of the ring apart, or less
-  // R held: the same, for each of a ship's sensors (her class's suite), where it sees a ship giving
-  // off display.toml [detection] vs_mw; dotted finer, and fainter. Sensors whose cones leave most of
-  // the sphere unseen (the infrared telescopes, the strip optics) are drawn as their cones along her
-  // hull, for a ship of the side's own drawn alone; the selected ship's are all drawn so, her
-  // passive suite's cones too (each sweeps, and will be dazzled, on its own); otherwise, and for a
-  // formation, a ring. A ship her panel set to show her sensors has them drawn so always, R held or not.
   const weapons = (c) => c.ship?.ranges ?? [];
   const sensors = (c) => {
     const vs = Number(settings.detection?.vs_mw ?? 30);
@@ -314,8 +271,6 @@
     walk(sel);
     return out;
   }
-  // her hull's frame, as the simulation lays her sensors on it: forward where her hull points (else
-  // where she goes), up the system's, and across
   function hullFrame(dir, v) {
     let f = dir && dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2] > 0.25 ? dir : v;
     const fn = f ? Math.hypot(...f) : 0;
@@ -350,7 +305,7 @@
     const focus = rangeFocus(byId, sel);
     const only = R.selected_only, minPx = R.min_px ?? 14;
     const childCol = style.palette[drules.selection?.rules.child_color] ?? style.palette.cyan;
-    const kinds = new Map();              // one kind of ring, one colour -> every one of them on screen
+    const kinds = new Map();
     for (const c of contacts) {
       const p = pos[c.id], on = focus.has(c.id);
       const rings = ringsOf(c);
@@ -368,7 +323,7 @@
     }
     const labelled = new Set();
     for (const items of kinds.values()) {
-      const groups = [];                  // centres that all but meet: one ring about them all
+      const groups = [];
       for (const it of items.sort((x, y) => y.px - x.px)) {
         const g = groups.find((g) => Math.hypot(g.x - it.s.x, g.y - it.s.y) <= MERGE * Math.max(g.px, it.px));
         if (g) { g.items.push(it); g.x += (it.s.x - g.x) / g.items.length; g.y += (it.s.y - g.y) / g.items.length; }
@@ -381,7 +336,7 @@
         labelled.add(key);
         const color = rgba(it.col, it.on ? 0.85 : r.alpha ?? RANGE_ALPHA[r.what] ?? 0.45), dash = r.dash ?? RANGE_DASH[r.what] ?? [2, 4];
         const own = ships[it.c.id];
-        if (g.items.length === 1 && r.cone && own?.dir && (r.narrow || it.c.id === sel)) {   // her cones, along her hull
+        if (g.items.length === 1 && r.cone && own?.dir && (r.narrow || it.c.id === sel)) {
           const [f, side, up] = hullFrame(own.dir, own.velocity_kms), th = (r.cone.cone_deg * Math.PI) / 180;
           for (const b of r.cone.axes ?? []) cone(it.p, [0, 1, 2].map((i) => b[0] * f[i] + b[1] * side[i] + b[2] * up[i]), th, r.km, color, dash);
           if (label) text(ctx, label, g.x + 6, g.y - 6, color, settings.text.readout_px);

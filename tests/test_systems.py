@@ -25,7 +25,6 @@ def test_trappist_axes_match_published_values(trappist):
 def test_alpha_centauri_ab_scale(acen):
     rel_a = acen["alpha-cen-a"].orbit.a + acen["alpha-cen-b"].orbit.a
     assert rel_a / k.AU == pytest.approx(23.30, rel=0.005)                 # 17.493" at 1.3319 pc
-    # Kepler's third law with the published masses gives the published 79.76-year period
     assert 2 * math.pi * math.sqrt(rel_a ** 3 / acen["alpha-cen-ab"].gm) / k.JULIAN_YEAR == pytest.approx(79.76, rel=0.005)
 
 
@@ -33,7 +32,7 @@ def test_alpha_centauri_frame_is_the_ab_orbit(acen):
     eph = Ephemeris(acen)
     for t in (0, 5e8, 1.5e9):
         p = eph.positions(t)
-        assert abs(p["alpha-cen-b"][2]) < 1.0                              # in the plane, to the metre
+        assert abs(p["alpha-cen-b"][2]) < 1.0
         assert np.allclose(acen["alpha-cen-a"].gm * p["alpha-cen-a"] + acen["alpha-cen-b"].gm * p["alpha-cen-b"],
                            0, atol=acen["alpha-cen-ab"].gm)
 

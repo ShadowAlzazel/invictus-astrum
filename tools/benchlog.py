@@ -32,7 +32,7 @@ def _git(*args) -> str:
 
 
 def start(name: str, **said) -> Path:
-    """Print from here on to the screen and to the bench's log too, under its heading; returns the log's path."""
+    """Print from here on to the screen and to the bench's log too, under its heading."""
     now = datetime.datetime.now().astimezone()
     path = ROOT / "logs" / "bench" / f"{name}-{now:%Y%m%d-%H%M%S}.txt"
     path.parent.mkdir(parents=True, exist_ok=True)

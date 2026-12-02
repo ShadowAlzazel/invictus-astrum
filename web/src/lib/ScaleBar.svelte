@@ -1,6 +1,5 @@
 <script>
-  // The map's scale: a round distance and its length on screen, at the centre of the view. The map
-  // is in perspective, so what is nearer than the centre reads larger, what is farther smaller.
+  // The map's scale: a round distance and its length on screen, at the centre of the view.
   import { onDestroy } from 'svelte';
   import { niceLength } from './SystemMap.js';
   import { km } from './format.js';

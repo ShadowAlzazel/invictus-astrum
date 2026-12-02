@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
 """Generate a complete FORWARD or RESERVE Classis fleet TOML.
 
-Examples:
     python tools/fleet_maker.py forward --id alcyone-classis-2 --name "Alcyone Classis II"
     python tools/fleet_maker.py reserve --id luna-classis-1 --name "Luna Classis I" --profile 0.65
-
-The output contains fleet units only. Scenario placement belongs in the scenario's
-[[contact]] entries, as described in data/fleets/README.md.
 """
 from __future__ import annotations
 

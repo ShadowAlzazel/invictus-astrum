@@ -26,9 +26,7 @@ def trappist():
 
 @pytest.fixture(autouse=True)
 def open_server(monkeypatch):
-    """Tests ask the server as tools do, each request saying its side and moment ([server] auth
-    off); the tests of signing in and lobbies turn it on for themselves (create_app(auth=True)).
-    No preview started unless a test asks (create_app(preview=True))."""
+    """Tests ask the server as tools do, each request saying its side and moment ([server] auth off)."""
     import astrum.app as app_module
     real = app_module.create_app
     monkeypatch.setattr(app_module, "create_app",
@@ -37,8 +35,7 @@ def open_server(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_background_prefill(monkeypatch, request):
-    """Every app a test makes would fill its body tables in the background, all at once; tests
-    fill what they read as they read it. test_the_table_is_filled_up_front checks the prefill."""
+    """Every app a test makes would fill its body tables in the background, all at once."""
     if "prefill" not in request.node.name:
         from astrum.app import World
         monkeypatch.setattr(World, "_prefill", lambda self: None)
@@ -46,9 +43,7 @@ def no_background_prefill(monkeypatch, request):
 
 @pytest.fixture(autouse=True)
 def arrivals_stopped(monkeypatch):
-    """Every app a test makes starts an arrivals thread (simhost.Arrivals), polling; few tests
-    close their app, and a hundred left polling slow every test after them. Each is stopped
-    when its test ends."""
+    """Every app a test makes starts an arrivals thread (simhost.Arrivals), polling."""
     from astrum import simhost
     made, real = [], simhost.Arrivals.__init__
 
@@ -63,9 +58,8 @@ def arrivals_stopped(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def timelines_let_go(monkeypatch):
-    """Every fleet a test keeps a timeline for holds some 150 MB (its rows and their room, a day
-    and a half of samples); few tests close their app, and FastAPI keeps every app's routes, so the
-    fleets would all stay. Each timeline is let go when its test ends."""
+    """Every fleet a test keeps a timeline for holds some 150 MB (its rows and their room, a day and
+    a half of samples)."""
     from astrum.sim import Fleet
     made, real = [], Fleet.keep_timeline
 

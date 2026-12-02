@@ -1,6 +1,5 @@
 // The adjutant's worker: every picture's text as the map received it, parsed and read here, off the
-// map's thread. She speaks at most every SPEAK_S of wall time (what changed since), and sends her
-// heading estimates as often, for the map to draw.
+// map's thread.
 import { Officer, config } from './adjutant.js';
 
 const SPEAK_S = 0.5;

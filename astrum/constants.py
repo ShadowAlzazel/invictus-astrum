@@ -1,8 +1,4 @@
-"""Physical constants. SI units throughout the core: metres, seconds, kilograms, radians.
-
-Authored data (TOML) uses the units astronomers publish in (km, km³/s², AU, days, degrees);
-the loader converts once, at the edge, and nothing past it ever sees another unit.
-"""
+"""Physical constants. SI units throughout the core: metres, seconds, kilograms, radians."""
 import math
 
 C = 299_792_458.0                 # speed of light, m/s (exact)

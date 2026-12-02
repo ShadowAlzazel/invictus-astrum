@@ -1,7 +1,6 @@
 <script>
   // The telegraph: the acceleration an order holds, from the most a ship (or the slowest ship of a
-  // formation) can give down to stop, the doctrine's cruise band marked. Drag the scale or click a
-  // detent; onset fires as it moves, oncommit when it is let go.
+  // formation) can give down to stop, the doctrine's cruise band marked.
   import { detents } from './orders.js';
 
   export let maxG = 0.5;
@@ -14,7 +13,6 @@
   export let color = 'var(--fuchsia)';   // a ship's own scale and a new order: fuchsia; an order being flown: light blue
 
   $: marks = spread(detents(maxG, cruise), height);
-  // detents close together keep their ticks where they are, their labels pushed apart to be read
   function spread(list, h, gap = 17) {
     const y = list.map((d) => (maxG > 0 ? (1 - Math.min(d.g, maxG) / maxG) * h : h));
     const at = [...y];

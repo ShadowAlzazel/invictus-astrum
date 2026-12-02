@@ -1,18 +1,4 @@
-"""The Classis: every entity of a scenario's fleet, as columns.
-
-Every ship of the scenario, whatever her faction and whatever formation she is under (a Classis,
-a world's Home Force, a lone flight): the arrays are the entity book, not the order of battle,
-which is the scenario's formations and is only drawn and named.
-
-A row per hull, and a row per formation lead flying an order. Everything is numbers in arrays:
-position, velocity, propellant, thrust and its direction, and the order she flies and where it
-stands, as a row of the fleet's order book (astrum/orders.py: what was given, its target and
-label, said once for every ship it went to) and, on station, a place in the fleet's list of them.
-Only her name, class and load sit beside the arrays, a row's worth of Python, set when she is
-made. So a checkpoint is a copy of arrays. The compiled step (kernels.fly) works on the arrays
-directly, all of a unit's ships at once; the rest of the program sees ships through views onto
-their rows (ShipView, LeadView), with the same shape a Ship has (astrum/entity.py).
-"""
+"""The Classis: every entity of a scenario's fleet, as columns."""
 from __future__ import annotations
 
 import copy
@@ -153,9 +139,7 @@ class Classis:
         return {**g.target, "offset_m": slot.tolist()}
 
     def goal_dict(self, i: int) -> dict | None:
-        """Her order as the rest of the program reads it: as given, with how it stands now. A ship
-        keeping her place in a formation reads the lead's (time to target, closing speed), aiming at
-        the lead's aim plus her offset."""
+        """Her order as the rest of the program reads it."""
         e = int(self.order[i])
         if e < 0 or not self.goal[i]:
             return None
@@ -207,7 +191,7 @@ def _f(x) -> float | None:
 
 
 class RowState:
-    """A ship's state read and written straight on her row: ShipState's shape, live."""
+    """A ship's state read and written straight on her row."""
 
     def __init__(self, c: Classis, i: int):
         self._c, self._i = c, i

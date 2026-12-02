@@ -12,12 +12,12 @@ export const api = {
   me: () => get('/me'),
   fleets: () => get('/fleets'),
   fleet: (id) => get(`/fleets/${encodeURIComponent(id)}`),
-  saveFleet: (id, units) => send('PUT', `/fleets/${encodeURIComponent(id)}`, { units }),   // an admin's
+  saveFleet: (id, units) => send('PUT', `/fleets/${encodeURIComponent(id)}`, { units }),
 
   signIn: (name, password) => post('/signin', { name, password }),
   signOut: () => post('/signout', {}),
-  guest: () => post('/guest', {}),                                    // a guest's session: the preview, read only
-  level: (id, req) => post(`/level/${encodeURIComponent(id)}`, req),     // the host's hand on its clock: { do, warp }
+  guest: () => post('/guest', {}),
+  level: (id, req) => post(`/level/${encodeURIComponent(id)}`, req),
   status: () => get('/status'),
   system: (id) => get(`/system/${id}`),
   orbits: (id, t) => get(`/system/${id}/orbits`, { t }),
@@ -26,7 +26,7 @@ export const api = {
   saveSettings: (values) => post('/display/settings', values),
   ships: () => get('/ships'),
   ship: (id) => get(`/ships/${id}`),
-  gunnery: (id, q) => get(`/ships/${id}/gunnery`, q),           // a stack against a hull, by range: the server's salvos
+  gunnery: (id, q) => get(`/ships/${id}/gunnery`, q),
   order: (o) => giveOrder(o),
   withdrawOrder: (scenario, id, view, player) => send('DELETE', `/order/${encodeURIComponent(scenario)}/${encodeURIComponent(id)}?${new URLSearchParams(Object.entries({ view, player }).filter(([, v]) => v != null))}`),
   dismissTrack: (scenario, id, view, player) => send('DELETE', `/track/${encodeURIComponent(scenario)}/${encodeURIComponent(id)}?${new URLSearchParams(Object.entries({ view, player }).filter(([, v]) => v != null))}`),
@@ -46,14 +46,12 @@ export const api = {
 
 export class Rejected extends Error {}
 
-// An order goes with an id of its own: the server gives it once however often it comes (a retry
-// after a dropped answer is answered as the first), and keeps a user from flooding it (astrum/gate.py)
 let orders = 0;
 const orderId = () => `${Date.now().toString(36)}-${(++orders).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 async function giveOrder(o) {
   const body = { ...o, id: orderId() };
   try { return await post('/order', body); }
-  catch (err) { if (err instanceof Rejected) throw err; return post('/order', body); }   // (the connection dropped: once more, the same id)
+  catch (err) { if (err instanceof Rejected) throw err; return post('/order', body); }
 }
 
 async function post(path, body) { return send('POST', path, body); }
@@ -65,7 +63,7 @@ async function send(method, path, body) {
   return data;
 }
 
-// One request in flight at a time: the latest wanted picture wins, so a fast clock never queues up.
+// One request in flight at a time.
 export class StateStream {
   constructor(onstate) {
     this.onstate = onstate;
@@ -80,7 +78,7 @@ export class StateStream {
     this.ws = new WebSocket(`${proto}://${location.host}/ws`);
     this.ws.onopen = () => { if (this.watching) this.ws.send(this.watching); this._send(); };
     this.ws.onmessage = (e) => {
-      if (this.busy) {                               // an answer to what was asked: its round trip (a pushed picture has none)
+      if (this.busy) {
         const dt = (performance.now() - this._sent) / 1000;
         this.rtt = this.rtt ? 0.8 * this.rtt + 0.2 * dt : dt;
       }
@@ -88,7 +86,6 @@ export class StateStream {
     };
     this.ws.onclose = () => { this.busy = false; this._retry = setTimeout(() => this._open(), 1000); };
   }
-  // again, as whoever this browser is now (signed in, out, or a guest): a socket is its opener's
   reopen() { clearTimeout(this._retry); this.ws.onclose = null; this.ws.close(); this.busy = false; this._open(); }
   request(req) { this.watching = null; this.asking = null; this.want = req; this._send(); }
   // a level's pictures, asked for ([server] pictures = "ask"): asked again the moment each lands,

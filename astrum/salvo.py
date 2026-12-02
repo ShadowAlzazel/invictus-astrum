@@ -1,17 +1,4 @@
-"""A stack's salvo: where its channels land on a target, and how many hit (docs/COMBAT.md).
-
-The spot of one channel is TORMENTA §4.7's: space charge spreads it on both axes (the envelope
-r'' = K/r, K = 2I/(I_A·γ³), solved from the muzzle radius at rest), and the ambient field streaks it
-along the bend (half-length δ/√3 of the sagitta R²B/2Bρ). It gives §4.8's table. Where a salvo lands
-is TELVM §1.3's: the ship's aim θ moves the whole pattern together (an error drawn once a salvo,
-σ = θR/√8 on each axis, so that a target of size s is hit with chance 1 - exp(-(s/θR)²), §1.3.3),
-and each channel lands about the pattern by the stack rating (σ_d·R). A channel hits if it lands on
-the target's presented silhouette: an ellipse of her length and beam foreshortened by her aspect,
-scaled to the canon's size (s = k·√(L·W), TELVM §1.3.4); and of those, the citadel's.
-
-Nothing here does harm: the salvo says where it landed and with what fluence, and the damage
-function (astrum/combat.py) is handed it.
-"""
+"""A stack's salvo: where its channels land on a target, and how many hit (docs/COMBAT.md)."""
 from __future__ import annotations
 
 import hashlib
@@ -27,8 +14,7 @@ GAMMA_PER_GEV = 1957.0        # electron
 
 @dataclass(frozen=True)
 class Stack:
-    """What a salvo needs of a stack: its channels, their energy, current, spread and aperture,
-    each channel's pulse, and its cycle and trim."""
+    """What a salvo needs of a stack."""
     channels: int
     gev: float
     current_ka: float
@@ -41,8 +27,7 @@ class Stack:
 
 @dataclass(frozen=True)
 class Hull:
-    """A target as a salvo sees her: her length and beam (wings spread or folded), and her
-    citadel's."""
+    """A target as a salvo sees her."""
     length_m: float
     beam_m: float
     folded_m: float
@@ -51,7 +36,7 @@ class Hull:
 
 
 def spot(st: Stack, range_m: float, field_t: float, muzzle_share: float) -> tuple[float, float]:
-    """One channel's spot at range: its half-length along the bend and half-width across it (m)."""
+    """One channel's spot at range."""
     gamma = st.gev * GAMMA_PER_GEV
     K = 2 * st.current_ka / (I_A * gamma ** 3)
     r0 = muzzle_share * st.aperture_m
@@ -61,8 +46,6 @@ def spot(st: Stack, range_m: float, field_t: float, muzzle_share: float) -> tupl
 
 
 def _envelope(R: float, K: float, r0: float) -> float:
-    """The beam's radius after R under its own charge, from r0 at rest: R = r0·√(2/K)·F(W), r = r0·e^(W²),
-    F(W) = ∫₀^W e^(w²) dw (its series), W found by Newton's method from above."""
     T = R / (r0 * math.sqrt(2.0 / K))
     W = max(T, 1e-12)
     if T > 1:                                              # (from F's far side: e^(W²)/2W)
@@ -88,9 +71,7 @@ def _F(W: float) -> float:
 
 
 def presented(h: Hull, axis: np.ndarray, los: np.ndarray, folded: bool, k: float) -> tuple[float, float, float, float]:
-    """Her presented size seen along los (unit, shooter to her) with her hull along axis: the
-    silhouette's and the citadel's half-axes (along her foreshortened length, and across), at the
-    canon's size (k of the ellipse of her length and beam)."""
+    """Her presented size seen along los (unit, shooter to her) with her hull along axis."""
     c = abs(float(np.dot(axis, los))) if np.isfinite(axis).all() and np.linalg.norm(axis) > 0.5 else 0.0
     s = math.sqrt(max(0.0, 1.0 - c * c))
     beam = h.folded_m if folded and h.folded_m else h.beam_m
@@ -99,11 +80,10 @@ def presented(h: Hull, axis: np.ndarray, los: np.ndarray, folded: bool, k: float
 
 
 def offset(at: np.ndarray, aim: np.ndarray, axis: np.ndarray, los: np.ndarray) -> np.ndarray:
-    """Where she is from the point aimed at, on her silhouette's axes (m): at, her centre from the
-    shooter when the salvo reaches her; aim, the salvo's direction (unit); axis, her hull's."""
+    """Where she is from the point aimed at, on her silhouette's axes (m)."""
     off = at - float(at @ aim) * aim
     e1 = axis - float(axis @ los) * los if np.isfinite(axis).all() else np.zeros(3)
-    if np.linalg.norm(e1) < 1e-6:                          # (end on, or no hull axis: any line across her)
+    if np.linalg.norm(e1) < 1e-6:
         e1 = np.cross(los, [0.0, 0.0, 1.0]) if abs(los[2]) < 0.9 else np.cross(los, [1.0, 0.0, 0.0])
     e1 = e1 / np.linalg.norm(e1)
     return np.array([off @ e1, off @ np.cross(los, e1)])
@@ -116,11 +96,7 @@ def seed(*parts) -> int:
 
 def fire(st: Stack, n: int, range_m: float, aim_urad: float, sizes: tuple, rules: dict, rng: np.random.Generator,
          off=(0.0, 0.0), salvos: int = 1) -> dict:
-    """Salvos of n channels at range (several: the cycles of a merged tick, each its own aim error):
-    where each pattern landed (its miss from her centre, m: her aim's error, and off, where she is
-    from the point aimed at), where each channel landed about it, how many hit her silhouette and
-    her citadel, one channel's spot, pulse and fluence, and the chance a channel on the pattern's
-    centre hits (§1.3.3's, for her presented size)."""
+    """Salvos of n channels at range (several: the cycles of a merged tick, each its own aim error)."""
     A, B, Ac, Bc = sizes
     sigma_p = aim_urad * 1e-6 * range_m / math.sqrt(8.0)
     sigma_c = float(rules.get("stack_rating_urad", 0.3)) * 1e-6 * range_m

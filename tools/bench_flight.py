@@ -5,23 +5,6 @@
     python tools/bench_flight.py --live 15    # and the sim's process as serve.py runs it, thread by thread
     python tools/bench_flight.py --live 15 --warp 86400     # ... at 1 d/s
     python tools/bench_flight.py --tick 60    # the battle at another battle tick (else engaged_s)
-
-Each run is headed by when it ran and on what commit, and kept in logs/bench/ (tools/benchlog.py).
-
-At 1 h/s, every wall second the process must fly an hour of the fleet (the ship AI with it, at the
-flight's front edge), sweep that hour for every side, and answer the map's pictures (30 a second
-here). Each is timed apart, one thread, game hour by game hour, for: the fleet quiet; Task Force 3
-(44) to a point a million km off Mars (it starts, cruises, brakes and arrives within 12 h); Task
-Force 3 toward the Sun (it burns all the way); and Line Flotilla 1 (11), then the whole of Task
-Force 2 (44), fighting the Venus Raiders (10), from some hours before they meet. Then each case by its parts, timed where each was called
-from: the ship AI (the sweep it asks for, the pictures, the CAPTAINs' orders), combat (salvos,
-light, damage), station keeping (places, pull, cost), the flight's steps and its kernel, time to
-target (the target's track, the bodies, the kernel), and the sweeps; each as a share of the whole,
-and under each what was not itemised.
-With --live: the simulation's own process as serve.py runs it, a map asking as the browser does,
-for that many wall seconds (at 1 h/s, or --warp): how fast its pictures came and how far behind,
-and each thread's share of a core and of the interpreter, in what (py-spy, nonblocking: a
-blocking sampler stalls the threads it samples).
 """
 import cProfile
 import math
@@ -50,9 +33,9 @@ req = {"system": "sol", "player": "arcvs", "scenario": "sol-demo", "view": "arcv
 
 
 def fresh(run_ahead=False):
-    World._prefill = lambda self: None          # the table is filled here, as far as the server fills it
+    World._prefill = lambda self: None
     app = create_app()
-    app.state.sim.host.stop()                      # the app's own host: its threads would answer and fly here too
+    app.state.sim.host.stop()
     w = app.state.world
     s = w.systems["sol"]
     w.table("sol").prefill(w.start_time(s) - 3600, w.start_time(s) + 60 * 86400)
@@ -60,7 +43,7 @@ def fresh(run_ahead=False):
     f = w.fleet(sc); f.keep_timeline()
     host = SimHost(w, run_ahead)
     if not run_ahead:
-        host.arrivals.stop()                       # time to target is timed here, in this thread
+        host.arrivals.stop()
     return w, sc, f, host
 
 
@@ -82,9 +65,7 @@ BATTLE_H = 62                                     # the flotilla meets the Venus
 
 
 def start(case):
-    """A fresh fleet with the case under way, at its first timed moment: the fleet quiet; TF-3 to a
-    point off Mars, or toward the Sun; or Line Flotilla 1 (11), or all of TF-2 (44), sent at the Venus Raiders (10),
-    aggressive, flown untimed to some hours before they meet. The battle tick is TICK, else engaged_s."""
+    """A fresh fleet with the case under way, at its first timed moment."""
     w, sc, f, host = fresh()
     host.ai.tick[sc.id] = TICK or w.minerva.engaged_s
     t = f.t0 + 600
@@ -127,8 +108,7 @@ def second_by_second(case):
 
 
 def probes():
-    """What is timed inside the flight, time to target and the sweeps: (owner, attribute, what it is).
-    Each is timed where it is called from, so a part shows under what it ran in."""
+    """What is timed inside the flight, time to target and the sweeps."""
     from astrum import combat, damage, detect, optics, picture, pictures, salvo, sim, simhost, timeline
     from astrum.shipai import captain, overseer
     F = sim.Fleet
@@ -186,9 +166,7 @@ def probes():
 
 class Probed:
     """The probes timed while it is open, by where each was called from (in this thread only: the
-    run-ahead's or a pool's would be counted twice). `phase(name)` times a part of the run as the
-    root of what runs inside it. spent: {path: seconds}, a path being the probes it ran inside,
-    outermost first; whole: the phases' sum."""
+    run-ahead's or a pool's would be counted twice)."""
 
     def __init__(self):
         self.spent, self.desc, self.stack, self.whole, self._saved = Counter(), {}, [], 0.0, []
@@ -196,7 +174,7 @@ class Probed:
 
     def _timed(self, fn, key):
         def run(*a, **k):
-            if key in self.stack or threading.current_thread() is not self._main:    # (a probe inside itself is its own time)
+            if key in self.stack or threading.current_thread() is not self._main:
                 return fn(*a, **k)
             self.stack.append(key)
             path = tuple(self.stack)
@@ -236,8 +214,7 @@ class Probed:
 
 
 def by_part(case, hours=HOURS):
-    """Over `hours` game hours of the case, hour by hour: the flight, time to target and the sweeps,
-    each with what runs inside it (probes)."""
+    """Over `hours` game hours of the case, hour by hour."""
     w, sc, f, host, t = start(case)
     with Probed() as pr:
         for h in range(hours):
@@ -250,7 +227,7 @@ def by_part(case, hours=HOURS):
 
 
 def print_parts(whole, spent, desc, floor=0.002):
-    """The tree of parts, each as a share of the whole and in ms; under each, what was not itemised."""
+    """The tree of parts, each as a share of the whole and in ms."""
     kids = defaultdict(list)
     for path in spent:
         kids[path[:-1]].append(path)
@@ -281,12 +258,7 @@ def profile_flight(case="sun", hours=HOURS):
 
 def live(seconds, warp=WARP):
     """The simulation's own process as serve.py runs it (ProcessSim: the pipe, the request pool, the
-    run-ahead, arrivals, the pictures and the AI), and a map asking as the browser does: one picture
-    in flight, the next as each arrives, at most 60 a second, a round trip or two ahead: of the
-    Cislunar level's clock, started at `warp` (the server's clock, astrum/level.py). Task Force 3
-    is ordered toward the Sun after a few seconds of warming up, at the level's moment. py-spy
-    samples the process twice at once, nonblocking: every thread on the CPU, and the one holding the
-    interpreter (--gil). Returns (round trips, behind_s, the two sample files, or None)."""
+    run-ahead, arrivals, the pictures and the AI), and a map asking as the browser does."""
     import asyncio
     from astrum.config import load_config
     from astrum.simhost import ProcessSim
@@ -302,7 +274,7 @@ def live(seconds, warp=WARP):
         ordered = False
         while time.monotonic() - start < seconds + 4:
             a = time.monotonic()
-            if not ordered and a - start > 3:           # warmed up: the order, then the samplers
+            if not ordered and a - start > 3:
                 ordered = await sim.call("order", {**req, "unit": "tf-3", "g": 0.3, "target": tf3_target(None, None, None, True)})
                 if shutil.which("py-spy"):
                     spies = [subprocess.Popen(["py-spy", "record", "--pid", str(sim.proc.pid), "--threads", "--nonblocking", "-r", "100",
@@ -331,7 +303,7 @@ POOL = "request pool"
 
 def threads_from(path, seconds, rate=100):
     """py-spy's raw stacks -> {thread: (its samples as a share of the run, {function: samples,
-    inclusive})}. The request pool's threads are counted as one."""
+    inclusive})}."""
     held, inc = Counter(), defaultdict(Counter)
     for line in open(path):
         stack, _, n = line.rstrip().rpartition(" ")

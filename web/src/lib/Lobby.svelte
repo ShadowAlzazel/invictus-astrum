@@ -1,10 +1,5 @@
 <script>
-  // Play, signed in: the lobbies (astrum/lobby.py), as the server pushes them. Out of one: the open
-  // lobbies to join, and every level to make a new one for (it previews its first system behind,
-  // still). In one: its level, its members and the side each plays (yours to choose: any of the
-  // level's, or MASTER), the host's rules, and the level's clock: the host starts, restarts and
-  // stops it and chooses another while it does not run; pausing it and its warp are the host's, or
-  // anyone's by the rule. Once it runs, everyone in it may take the map.
+  // Play, signed in: the lobbies (astrum/lobby.py), as the server pushes them.
   import { nextTick, stepWarp, tickLabel, utcOf, warpLabel } from './clock.js';
 
   export let you = null;
@@ -51,7 +46,6 @@
     if (e.key === 'ArrowUp' && order.length) { e.preventDefault(); onpreview(order[(i - 1 + order.length) % order.length].id); }
     if (e.key === 'Enter' && current) choose(current);
   }
-  // a level: into its lobby, or a new one for it
   function choose(lid) { const lb = lobbyOf(lid); onact(lb ? { do: 'join', lobby: lb.id } : { do: 'make', level: lid }); }
 </script>
 

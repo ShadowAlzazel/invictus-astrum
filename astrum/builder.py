@@ -1,21 +1,4 @@
-"""SystemBuilder: the only way a StellarSystem is made.
-
-Authored data arrives in the units astronomers publish (km, AU, km³/s², solar masses, days,
-degrees, arcseconds) as plain dicts, from a TOML file (`loader.py`) or from code. The builder:
-
-1. converts every unit to SI, once;
-2. derives what can be derived (semi-major axis from period, or period from axis; a binary's
-   two barycentric orbits from its one relative orbit; reference planes from poles and the sky);
-3. validates the whole system and reports every problem at once. Errors stop the build;
-   warnings are kept on the system as findings and shown on the map.
-
-    b = SystemBuilder("sol", "Sol")
-    b.frame(kind="ecliptic-j2000")
-    b.body(id="sun", kind="star", gm_km3s2=1.327e11, radius_km=695_700)
-    b.body(id="mars", kind="planet", parent="sun", gm_km3s2=42_828,
-           orbit=dict(a_au=1.5237, e=0.0934, i_deg=1.85, ...))
-    system = b.build()
-"""
+"""SystemBuilder: the only way a StellarSystem is made."""
 from __future__ import annotations
 
 import math
@@ -73,8 +56,7 @@ class SystemBuilder:
         return self
 
     def ephemeris(self, kind: str, file: str, targets: dict[str, str]) -> "SystemBuilder":
-        """A numerical ephemeris (a JPL DE file) for the bodies it covers; orbits remain the
-        fallback outside its time span or when the file is missing."""
+        """A numerical ephemeris (a JPL DE file) for the bodies it covers."""
         self._ephemeris = dict(kind=kind, file=file, targets=dict(targets))
         return self
 
@@ -92,8 +74,7 @@ class SystemBuilder:
     def binary(self, id: str, primary: str, secondary: str, relative: dict,
                parent: str | None = None, orbit: dict | None = None, name: str | None = None,
                **spec) -> "SystemBuilder":
-        """Two bodies about their common barycentre. `relative` is the secondary's orbit about
-        the primary; `orbit` is the barycentre's own orbit about `parent` (none at the root)."""
+        """Two bodies about their common barycentre."""
         if id in self._bodies or id in self._binaries:
             self._err(id, "id is used twice")
             return self
@@ -137,7 +118,7 @@ class SystemBuilder:
         # the frame comes before orbits: every reference plane is expressed in it
         to_icrs = self._resolve_frame(nodes)
         self._to_icrs = to_icrs
-        broken = {f.where for f in self._findings if f.level == "error"}   # skip orbits built on bad bodies
+        broken = {f.where for f in self._findings if f.level == "error"}
 
         # pass 2: orbits, parents first so their masses and poles are known
         for bid in order:
@@ -199,7 +180,7 @@ class SystemBuilder:
                     self._err("ephemeris", f"{bid!r} has a target but its parent {bodies[bid].parent!r} does not")
             if any(x.level == "error" for x in self._findings):
                 raise BuildError(self._findings)
-        from .zones import zone_findings      # zones need a whole system to judge stability
+        from .zones import zone_findings
         findings = tuple(dict.fromkeys(self._findings)) + tuple(zone_findings(system))
         return StellarSystem(**{**system.__dict__, "findings": findings})
 
@@ -299,7 +280,7 @@ class SystemBuilder:
             raise BuildError(self._findings)
         M = rel.orientation(rel.epoch)
         P, Q = M[:, 0], M[:, 1]
-        return basis(P, np.cross(P, Q))               # right-handed, normal along the motion
+        return basis(P, np.cross(P, Q))
 
     def _plane(self, where: str, plane: str, parent: dict | None) -> np.ndarray | None:
         if plane not in PLANES:
@@ -374,7 +355,7 @@ class SystemBuilder:
             peri = D(s.get("peri_deg", 0.0))
             dperi = D(s.get("dperi_deg", 0.0)) / rates
             varpi, dvarpi = peri + node, dperi + dnode
-        if "dmean_lon_deg" in s:                     # mean-element sets publish dL/dt, which is n + dϖ/dt
+        if "dmean_lon_deg" in s:
             n = D(s["dmean_lon_deg"]) / rates - dvarpi
         epoch = epoch_of(s.get("epoch", "J2000"))
 

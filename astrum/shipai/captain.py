@@ -1,12 +1,4 @@
-"""The CAPTAIN: one ship's, holding where she stands in her MINERVA and moving it on (docs/COMBAT.md).
-
-Made by the OVERSEER (astrum/shipai/overseer.py) when it first visits her, and handed her side's
-picture whenever she is due: into combat on a target (enter), a step of her engagement (step: which
-of its conditions hold, the way out taken, what the node does), out of it (exit), and her readiness
-as her stance sets it. What it says is given as orders (source "ai") through the order book, as a
-player does: her moves, her hull turned, her shots (a WeaponEngageOrder each), her quarters and her
-ping. It reads only the picture, and the fleet only through the OVERSEER's view of it.
-"""
+"""The CAPTAIN: one ship's, holding where she stands in her MINERVA and moving it on (docs/COMBAT.md)."""
 from __future__ import annotations
 
 import itertools
@@ -45,8 +37,7 @@ class Captain:
 
     # ---- her batteries ---------------------------------------------------------------------------
     def weapon(self, sel: str):
-        """The battery a node reads. focus: her focus, the battery her class is built around. A kind:
-        her first of it. One she lacks: her spine, if she has one, else her focus."""
+        """The battery a node reads. focus: her focus, the battery her class is built around."""
         ws = self.fv.weapons[self.i] if self.i < len(self.fv.weapons) else []
         got = self._chosen.get(sel)
         if got is None or got[0] is not ws:                # (kept until her batteries change: a new list then)
@@ -57,15 +48,13 @@ class Captain:
         return got[1]
 
     def _farthest(self, prof) -> float:
-        """The farthest her engagement acts at: each node's battery's envelope, or its reach where
-        the node fires (kept until her batteries change)."""
         ws, eng = self.fv.weapons[self.i], self.o.world.engagement(prof)
         got = self._far.get(id(prof))
         if got is None or got[0] is not ws or got[1] is not eng:
             def reach(n) -> float:
                 w = self.weapon(n.weapon)
                 far = max(self.envelope_m(w), w.reach_km * 1e3 if "fire" in n.do and w is not None and w.reach_km else 0.0)
-                if "spine" in n.do:                       # her focus came first; the spine is still in reach of the shot
+                if "spine" in n.do:
                     spine = next((x for x in ws if x.stack is not None and x.reach_km), None)
                     if spine is not None:
                         far = max(far, spine.reach_km * 1e3)
@@ -77,9 +66,7 @@ class Captain:
         return w.engage_km * 1e3 if w is not None and w.engage_km else self.o.engage_m[self.i]
 
     def pace(self, sp, prof) -> float:
-        """How soon she is looked at again: every tick near the farthest envelope her engagement
-        acts at; short of it, a quarter of the time she takes to close on it, at most a block; while
-        her node makes her wait, at its end."""
+        """How soon she is looked at again."""
         o, m, i = self.o, self.m, self.i
         M, j = o.minerva, m.at.target
         node = o.world.engagement(prof).nodes.get(m.at.node)
@@ -100,14 +87,12 @@ class Captain:
     # ---- in combat ---------------------------------------------------------------------------------
     def enter(self, sp, j: int, goal, frame: str, prof, rs, held: tuple | None = None) -> list:
         """Into combat on target j: her engagement's first node, with the move she was on (an
-        attack-move or a patrol: to resume) and where she stood (her post) to go back to. A pass
-        resumes as a coast, not a brake to the point. held: from the target she has just left (her
-        move and her post, as they were)."""
+        attack-move or a patrol: to resume) and where she stood (her post) to go back to."""
         tg = self.o.move_target(self.i, goal)
         back = None
         if held is not None:
             back = held[0]
-        elif "then" in tg:                                  # braking on the way back: back to that, after
+        elif "then" in tg:
             back = tg["then"]
         elif tg.get("attack") or tg.get("patrol"):
             if tg.get("pass"):
@@ -123,12 +108,11 @@ class Captain:
         return self._do(sp, eng.nodes[eng.start], rs, goal)
 
     def step(self, sp, rs, prof, goal) -> list:
-        """Her engagement moved on a step: the way out of her node whose condition holds, and what
-        the node she goes to does; else what she has to do where she is."""
+        """Her engagement moved on a step."""
         m = self.m
         eng = self.o.world.engagement(prof)
         node = eng.nodes.get(m.at.node)
-        if node is None:                                  # her profile changed under her: its first node
+        if node is None:
             m.move(sp.t, node=eng.start)
             return self._do(sp, eng.nodes[eng.start], rs, goal)
         if "answer-fire" in node.do:
@@ -139,15 +123,13 @@ class Captain:
             return []
         if go == EXIT:
             j = m.at.target
-            if j >= 0 and holds("disarmed") and not holds("disabled"):     # silenced, not out: her side passes her over
+            if j >= 0 and holds("disarmed") and not holds("disabled"):
                 self.o.pass_over(self.i, j, sp.t)
             return self.exit(sp, rs, prof, goal, passed=holds("passed"))
         m.move(sp.t, node=go)
         return self._do(sp, eng.nodes[go], rs, goal)
 
     def _answer(self, sp) -> None:
-        """A ship engaging her, nearer than her target, becomes her target (one her side has passed
-        over, or out of the fight, does not)."""
         i, j, fv = self.i, self.m.at.target, self.fv
         foes = [a for a in sp.fired_on.get(i, []) if a != j and not fv.disarmed[a] and not self.o.passed(i, a)]
         if not foes:
@@ -159,7 +141,6 @@ class Captain:
             self.m.move(sp.t, target=a, closing=False)
 
     def _holds(self, sp, node, rs, prof):
-        """Which of the conditions hold for her now, on her target, as her side sees it."""
         fv, m, i = self.fv, self.m, self.i
         j = m.at.target
         gone = j < 0 or not sp.shown[j] or bool(sp.old[j])
@@ -182,8 +163,6 @@ class Captain:
         return table.__getitem__
 
     def _do(self, sp, node, rs, goal) -> list:
-        """What a node says, as orders: her moves (none at a stance that never moves: her hull
-        turned instead), her shots (each battery once a cycle)."""
         fv, t, i = self.fv, sp.t, self.i
         j, sid = self.m.at.target, fv.ids[i]
         gone = j < 0 or not sp.shown[j] or bool(sp.old[j])
@@ -224,12 +203,10 @@ class Captain:
         return out
 
     def _focus_stack(self) -> bool:
-        """Her focus battery is a stack: the class is built on the spine."""
         w = self.weapon("focus")
         return w is not None and w.stack is not None
 
     def _bow_off(self, sp, j: int, w) -> bool:
-        """Her spine is off the aim by more than the stack's trim. Light has no bow."""
         if w is None or w.stack is None:
             return False
         u = sp.reckoned(j) - sp.r[self.i]
@@ -237,14 +214,6 @@ class Captain:
         return float(sp.dir0[self.i] @ u) < math.cos(math.radians(w.stack.trim_deg))
 
     def _fire(self, sp, j: int, w, who: str, node) -> list:
-        """Her shots at j this tick: the node's battery, within its reach, once it has cycled, the tick's cycles at
-        once; where the node says spine, her spine as well when that was not already it (her focus came first);
-        and every optical battery of hers that reaches her, held on her for the tick (light retargets in
-        microseconds, and needs no arc). A stack off the aim follows what the node says: hold-heading (the
-        heading is the admiral's), she is not turned, and it is not fired until the bow is inside its trim;
-        else, where the node says turn-to-fire, her drive is cut for the shot, she is faced and fires (her node's
-        station or hold burns her on again the next tick); else it is held while she burns off it, and faced
-        when she is not burning."""
         fv, t, i, m = self.fv, sp.t, self.i, self.m
         sid, tick = fv.ids[i], self.o.tick_s
         u = sp.reckoned(j) - sp.r[i]
@@ -283,7 +252,7 @@ class Captain:
         return out
 
     def exit(self, sp, rs, prof, goal, passed: bool = False) -> list:
-        """Out of combat, to her ReadyStance: then as its after says (or her profile's)."""
+        """Out of combat, to her ReadyStance."""
         m = self.m
         after = prof.after or rs.after
         back, post, j = m.at.back, m.at.post, m.at.target
@@ -301,8 +270,7 @@ class Captain:
         return [self._back(sp, self._home(sp, "system", "hold station"), rest_only=True)]
 
     def readiness(self, sp, rs, pinging: bool) -> list:
-        """Her readiness as her stance sets it: a quarters order when it changes, and at general
-        quarters her sensors pinging (turned off again only if it was the CAPTAIN's own ping)."""
+        """Her readiness as her stance sets it."""
         m = self.m
         if (m.at.readiness or 3) == rs.readiness:
             if not m.at.readiness:
@@ -333,8 +301,6 @@ class Captain:
         return spec.cruise_g[1] if spec is not None and spec.cruise_g else 0.5 * float(self.fv.accel[self.i]) / G0
 
     def _pass(self, sp, j: int, g: float, label: str) -> Order | None:
-        """A pass: a burn through where she will be, half the way, then on at the speed reached (as a
-        ballistic move is aimed: from what the side sees of her)."""
         i = self.i
         a, T = g * G0, 0.0
         if a <= 0 or not np.isfinite(sp.r[j]).all():
@@ -353,8 +319,6 @@ class Captain:
         return Order(sid, sp.t, "burn", burn=burn, source="ai", order_id=self._oid(sp.t), by=sid)
 
     def _correct(self, sp, j: int) -> Order | None:
-        """A pass on its way: if, as they move now, she would miss her by more than PASS_MISS of
-        her engage range, a burn that takes the miss out by the closest approach."""
         i = self.i
         r, v = sp.reckoned(j) - sp.r[i], sp.v0[j] - sp.v[i]
         T = -float(r @ v) / max(float(v @ v), 1e-9)
@@ -370,14 +334,9 @@ class Captain:
         return Order(sid, sp.t, "burn", burn=burn, source="ai", order_id=self._oid(sp.t), by=sid)
 
     def _back(self, sp, back: dict, rest_only: bool = False) -> Order | None:
-        """Back to a move or a place (back: {target, g, slot}), as her own order: she flies to her
-        slot in it alone, a formation's move given her again making no lead of her own. If she cannot stop there from
-        how she moves (closing too fast, or going away), she brakes to rest in its frame first (then
-        on; rest_only: and stays there); an attack-move she would pass while braking is done once she
-        rests."""
         fv, t, i = self.fv, sp.t, self.i
         tg, slot = back["target"], np.asarray(back.get("slot", (0.0, 0.0, 0.0)), dtype=float)
-        if tg.get("pass") and not rest_only:             # on through: leave the burn, or coast; do not brake to the point
+        if tg.get("pass") and not rest_only:
             burn = (sp.said.get(i) or {}).get("burn") or {}
             if burn.get("attack"):
                 return None
@@ -387,18 +346,18 @@ class Captain:
         P0, P1 = (fv.point(tg, t), fv.point(tg, t + 60.0)) if "bullseye" in tg or "body" in tg else (None, None)
         if P0 is None or P1 is None or a <= 0:
             return self._order(sp, target, back["g"])
-        d, w = P0 + slot - sp.r[i], sp.v[i] - (P1 - P0) / 60.0            # where it is, how she moves in its frame
+        d, w = P0 + slot - sp.r[i], sp.v[i] - (P1 - P0) / 60.0
         dist, speed = float(np.linalg.norm(d)), float(np.linalg.norm(w))
         brake = speed * speed / (2 * a)
-        if not rest_only and float(w @ d) > 0 and brake <= dist:          # closing, and she can stop there
+        if not rest_only and float(w @ d) > 0 and brake <= dist:
             return self._order(sp, target, back["g"])
-        stop = sp.r[i] + w * speed / (2 * a) - slot                        # where braking in its frame brings her to rest
+        stop = sp.r[i] + w * speed / (2 * a) - slot
         if "bullseye" in tg:
             az, el, rng = fv.bull(tg.get("player"), tg["bullseye"], t).aer(stop)
             rest = {"bullseye": tg["bullseye"], "player": tg.get("player"), "aer": [math.degrees(az) % 360, math.degrees(el), rng]}
         else:
             rest = {"body": tg["body"], "at_m": (stop - fv.bodies(t)[tg["body"]]).tolist()}
-        done = rest_only or (tg.get("attack") and dist <= brake)           # the attack-move's point: she is there
+        done = rest_only or (tg.get("attack") and dist <= brake)
         label = tg.get("label") if rest_only else "brake to rest: attack-move done" if done else f"brake, then {tg.get('label') or 'back'}"
         rest.update(halt=True, label=label)
         if not done:
@@ -408,9 +367,6 @@ class Captain:
         return self._order(sp, rest, back["g"])
 
     def _home(self, sp, bid: str, label: str | None = None) -> dict:
-        """Her post, to come back to: the place she holds, else where she is, in the frame her stance
-        was ordered in (the star centre's: carried with the body that pulls on her hardest). label:
-        where she is, so named (not the place she holds)."""
         fv, t, i, o = self.fv, sp.t, self.i, self.o
         out = {"g": self._cruise(), "slot": [0.0, 0.0, 0.0]}
         place = (sp.said.get(i) or {}).get("place")

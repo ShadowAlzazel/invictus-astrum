@@ -1,13 +1,9 @@
-"""Print a drive bench report from the data: what a class's drive gives the simulation, and why.
+"""Print a drive bench report from the data.
 
     python tools/drive_bench.py papilion                    the class as it is in data/ships
     python tools/drive_bench.py papilion --mark mk3         the same hull refitted to Mk III
     python tools/drive_bench.py papilion --dv 4500          hold another budget
     python tools/drive_bench.py --rig                       the rig on DRIVE_TEST_AND_BENCH:
-                                                            50,000 t dry, 4,000 km/s, 0.40 g, 2 × 7 at 10 Hz
-
-Switches (--mark, --mix, --block, --dv, --propellant, --g, --hull-mass, --dry) change only this
-report; nothing is written. When a pattern reads right, put it in drives.toml or the class's [drive].
 """
 from __future__ import annotations
 
@@ -139,7 +135,7 @@ def main(argv=None) -> int:
         if "drive" not in doc:
             ap.error(f"{a.cls} has no [drive]")
     drv = doc["drive"]
-    if any((a.mark, a.mix, a.block)):                        # a refit: a private copy of the drive
+    if any((a.mark, a.mix, a.block)):
         cat_doc["drive"]["_refit"] = {**cat_doc["drive"][drv["module"]], **{k: v for k, v in
                                       (("mark", a.mark), ("mix", a.mix), ("block", a.block)) if v}}
         drv["module"] = "_refit"

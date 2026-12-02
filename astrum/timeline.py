@@ -1,18 +1,5 @@
 """A fleet's flight, kept: every row's state at sample times a minute apart, and every change to
-what each row was given, from the moment it was given.
-
-The fleet flies ahead of the map's clock (the run-ahead worker); as it does, the compiled step
-writes each flying row's state at every sample time into the Timeline (kernels.fly), and the
-fleet writes the rest (station ships' tanks). What a row has been given (an order, a place, a
-burn) changes at moments of its own, between samples: each change is a version (Versions), kept
-with when it began, where she was then, and what it says. A picture for the map at any moment is
-then read off the two, not flown (Timeline.at): what she was given as it was at that very moment;
-her position and velocity by cubic Hermite between the nearest known states around it (the
-samples, or where she was when a version began: exact for a held acceleration); the rest drawn
-straight between, or from the side of the moment that flew the same order.
-
-Samples sit on a grid from the scenario's start, in a ring of MAX_SAMPLES; the oldest go first.
-"""
+what each row was given, from the moment it was given."""
 from __future__ import annotations
 
 import math
@@ -37,9 +24,7 @@ HOW = ("aim", "thrust", "rng", "clos", "eta1", "arrive")    # how her order stan
 
 class Versions:
     """Every change to what a row has been given, numbered across the fleet (version 0: no row at
-    all, a lead not made yet or gone). Each keeps when it began, the row's state when it was made
-    (ts, r, v, prop, dvs: a known point of her flight), what the step reads of it (gg, goal, lead,
-    off, mode) and what it says as given (said: for the map, and where she holds station)."""
+    all, a lead not made yet or gone)."""
 
     COLS = {
         "since": ((), float, math.inf), "nxt": ((), np.int64, 0),
@@ -94,8 +79,7 @@ class Versions:
             self.cut(i, int(last[i]) if i < len(last) else 0)
 
     def at(self, t: float, n: int) -> np.ndarray:
-        """The version each of rows 0..n is on at t: of each row's run, the last begun by t, every
-        row at once."""
+        """The version each of rows 0..n is on at t."""
         if self._flat is None:
             rows = [i for i in self._rows if self._rows[i][1]]
             self._flat = (np.repeat(np.array(rows, dtype=np.int64), [len(self._rows[i][1]) for i in rows]),
@@ -145,12 +129,11 @@ class Timeline:
 
     # ---- writing ------------------------------------------------------------------------------
     def open(self, k_first: int, k_last: int) -> np.ndarray:
-        """The slots for samples k_first..k_last, which the fleet is about to write: the kept span
-        becomes contiguous up to k_last (a gap or a rewind starts it again), the oldest go."""
+        """The slots for samples k_first..k_last, which the fleet is about to write."""
         if k_last < k_first:
             return np.zeros(0, dtype=np.int64)
         if self.lo is None or k_first > self.hi + 1 or k_first < self.lo:
-            self.lo, self.hi = k_first, k_last         # nothing kept to join: start again here
+            self.lo, self.hi = k_first, k_last
         else:
             self.hi = max(self.hi, k_last)             # written over, or carried on
         if self.hi - self.lo + 1 > MAX_SAMPLES:
@@ -177,8 +160,7 @@ class Timeline:
 
     # ---- reading ------------------------------------------------------------------------------
     def at(self, t: float, n: int, V: Versions) -> tuple[dict, np.ndarray]:
-        """Rows 0..n at t (a moment the timeline covers), and the version each is on. A sample
-        holds what was flown before any version begun at its own moment."""
+        """Rows 0..n at t (a moment the timeline covers), and the version each is on."""
         ka = min(max(math.floor(self.k_of(t) + 1e-9), self.lo), self.hi)
         kb = min(ka + 1, self.hi)
         ta, tb = self.time(ka), self.time(kb)
@@ -212,7 +194,7 @@ class Timeline:
         # where her hull points and her store: drawn straight between the samples
         x = (t - ta) / self.dt if kb > ka else 0.0
         out["heat"] = A["heat"] + (B["heat"] - A["heat"]) * x
-        out["cold"] = A["cold"]                            # (folded or not, as at the sample before)
+        out["cold"] = A["cold"]
         d = A["dir"] + (B["dir"] - A["dir"]) * x
         with np.errstate(invalid="ignore", divide="ignore"):
             n_ = np.linalg.norm(d, axis=1, keepdims=True)

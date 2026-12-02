@@ -1,7 +1,5 @@
 <script>
-  // One unit of a fleet's organisation chart and the units under it: its symbol (drawn by the same
-  // code as the map's), its name, and for a ship her class. An admin edits them in place, through
-  // the Fleets screen's own value and change. Ships hidden, a formation tallies them by class.
+  // One unit of a fleet's organisation chart and the units under it.
   import { unitSymbol } from './symbols.js';
 
   export let unit;                      // { ...the unit, kids: [units under it] }
@@ -19,7 +17,6 @@
   $: kids = ships ? unit.kids : unit.kids.filter((k) => !k.class);
   $: tally = ships ? [] : Object.entries(unit.kids.filter((k) => k.class).reduce((t, k) => ({ ...t, [k.class_name || k.class]: (t[k.class_name || k.class] ?? 0) + 1 }), {}));
 
-  // as the map draws her: her crew's stars, and a pennant if she leads (filled: the fleet flagship)
   $: mark = { u: unit, vet: value(unit, 'veterancy') || handed(unit), lead: unit.class ? (role(unit) === 'Flagship' ? 'flagship' : role(unit) ? 'leader' : null) : null };
   function symbol(canvas, m) {
     const draw = ({ u, vet, lead }) => {

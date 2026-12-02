@@ -1,23 +1,4 @@
-"""The server. It owns the truth and computes everything; the browser draws what it is sent.
-
-    GET  /api/meta                       systems, players and bullseyes, scenarios, style
-    GET  /api/status                     data version and load errors (the map polls this)
-    GET  /api/fleets                     every fleet (data/fleets): faction, ships by class, the scenarios it is in
-    GET  /api/fleets/{id}                one fleet, unit by unit
-    PUT  /api/fleets/{id}                an admin's edit of its units: {units: {id: {callsign, hull_number, class, veterancy, flag}}}
-    GET  /api/system/{id}                bodies, derived zones, findings
-    GET  /api/system/{id}/orbits?t=      orbit paths, each relative to its parent, km
-    GET  /api/system/{id}/probe?x&y&z&t  what is at a point: zone, gravity, magnetism, AER
-    POST /api/order                      an order for one ship, from the map: go to a point, a unit or a
-                                         body at an acceleration; or cut her drive
-    DELETE /api/order/{scenario}/{id}    take an order from the map back, as if never given
-    POST /api/bullseyes                  a commander's new bullseye; DELETE /api/bullseyes/{player}/{id}
-    POST /api/guest                      a guest's session: the preview level, looked at, nothing given
-    WS   /ws                             send {system, t, player, scenario}; receive the state at t,
-                                         with the scenario's ships flown to t (astrum/sim.py)
-
-Positions on the wire are kilometres in the system frame, as float64 JSON numbers.
-"""
+"""The server. It owns the truth and computes everything; the browser draws what it is sent."""
 from __future__ import annotations
 
 import asyncio
@@ -76,8 +57,7 @@ _conn_n = itertools.count(1)    # the map's connections, for the simulation's si
 
 
 class World:
-    """Everything loaded from disk, reloaded when files change. A broken file never takes the
-    running map down: the last good state stays, and the error is reported."""
+    """Everything loaded from disk, reloaded when files change."""
 
     def __init__(self, config: dict):
         self.config = config
@@ -184,15 +164,15 @@ class World:
         except (OSError, tomllib.TOMLDecodeError) as e:
             made_profiles, errors[Path(p["profiles"]).name] = self.profiles_made, str(e)
         trees = {}
-        for fid, fac in factions.items():                    # a journal names classes there are
+        for fid, fac in factions.items():
             for cid in fac.knows or ():
                 if ships and cid not in ships.classes:
                     errors[f"factions.toml/{fid}"] = f"knows {cid!r}: no such ship class"
-        for sc_ in scenarios.values():                       # a scenario's factions are factions.toml's
+        for sc_ in scenarios.values():
             for fid in sc_.factions:
                 if fid not in factions:
                     errors[f"scenarios/{sc_.id}"] = f"unknown faction {fid!r} in its factions; factions are in data/factions.toml"
-        for sc_ in scenarios.values():                       # units must name classes and bullseyes that exist
+        for sc_ in scenarios.values():
             own = {"system"} | {b.id for b in players.get(sc_.player, None).bullseyes.values()
                                 if b.system == sc_.system} if sc_.player in players else {"system"}
             for c in sc_.contacts.values():
@@ -220,13 +200,13 @@ class World:
                 b = (o.get("burn") or {}).get("bullseye", "system")
                 if "burn" in o and b not in own:
                     errors[f"scenarios/{sc_.id}/order {i + 1}"] = f"bullseye {b!r} is not one of player {sc_.player!r}'s"
-            for fid in sc_.factions:                         # every side plays: as its player, else as itself
+            for fid in sc_.factions:
                 if fid in factions and fid not in players and not any(pl.faction == fid for pl in players.values()):
                     players[fid] = Player(fid, factions[fid].name, {}, fid)
             trees[sc_.id], problems = display.tree([c.__dict__ for c in sc_.contacts.values()], list(style.get("echelon", {})))
             for msg in problems:
                 errors[f"scenarios/{sc_.id}/{msg.split(':')[0]}"] = msg.split(": ", 1)[1]
-        for pl in players.values():                          # bullseyes must resolve in their system
+        for pl in players.values():
             for b in pl.bullseyes.values():
                 if b.system not in systems:
                     errors[f"players.toml/{pl.id}/{b.id}"] = f"unknown system {b.system!r}"
@@ -292,8 +272,6 @@ class World:
             self.reload()
 
     def _prefill(self) -> None:
-        """Work out body positions for the opening [sim] table_days of every game now, in the
-        background, JPL and all, so nothing waits on the ephemeris once it is running."""
         days = float(self.config["sim"]["table_days"])
         if days <= 0:
             return
@@ -305,14 +283,13 @@ class World:
 
         def run():
             from . import kernels
-            kernels.warm_up()                                # compiled once (cached on disk) before anyone orders
+            kernels.warm_up()
             for tb, t0 in jobs:
                 tb.prefill(t0 - 3600.0, t0 + days * 86400.0)
         threading.Thread(target=run, name="table-prefill", daemon=True).start()
 
     def table(self, sid: str):
-        """What the simulation and the map read bodies from: the system's table (a workshop
-        draft, which has none, reads its ephemeris)."""
+        """What the simulation and the map read bodies from."""
         return self.tables.get(sid) if sid not in self.drafts and sid in self.tables else self.get(sid)[1]
 
     # ---- lookups ----------------------------------------------------------------------------
@@ -332,8 +309,6 @@ class World:
 
     # ---- bullseyes commanders make and delete on the map --------------------------------------------
     def _read_made(self) -> tuple[dict, str | None]:
-        """bullseyes.toml: the bullseyes commanders made on the map. The map writes it and it is not
-        watched as data, so making or deleting one never reloads the world (nor rebuilds a fleet)."""
         path, made = Path(self.config["paths"]["bullseyes"]), {}
         if not path.exists():
             return made, None
@@ -361,10 +336,7 @@ class World:
         os.replace(tmp, path)
 
     def make_bullseye(self, player: str, d: dict, save: bool = True) -> Bullseye:
-        """A commander's new bullseye. d: name, system, origin (as players.toml has it, or a point:
-        {point_km, t, carry}, carried with a body: "auto" for the innermost whose Hill sphere it is
-        in, else the one whose space it is, or "fixed" in the system frame), up, ref, roll_deg; the
-        id is made from the name unless given. Checked by resolving it."""
+        """A commander's new bullseye."""
         if player not in self.players:
             raise BullseyeError(f"no player {player!r}")
         got = self.get(d.get("system") or "")
@@ -398,8 +370,7 @@ class World:
         return b
 
     def drop_bullseye(self, player: str, bid: str, save: bool = True) -> None:
-        """Delete a commander's bullseye: no longer listed, but orders and stations already given off
-        it keep reading it. The star centre and players.toml's bullseyes stay."""
+        """Delete a commander's bullseye."""
         b = self.made.get(player, {}).get(bid)
         if b is None:
             raise BullseyeError("the star centre cannot be deleted" if bid == "system" else
@@ -411,7 +382,6 @@ class World:
             self._save_made()
 
     def _new_id(self, player: str, sid: str, name: str) -> str:
-        """An id from the name, never one the player has had (orders keep reading old ones)."""
         import re
         base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "bullseye"
         taken = {"system", *self.players[player].bullseyes, *self.made.get(player, {}), *self.retired.get(player, {})}
@@ -423,21 +393,20 @@ class World:
 
     # ---- combat profiles commanders make and delete on the map --------------------------------------
     def profiles_of(self, player: str | None) -> dict[str, Profile]:
-        """The profiles a player reads: the shared ones (the root first), then their own."""
+        """The profiles a player reads."""
         return {**self.profiles, **self.profiles_made.get(player or "", {})}
 
     def profile(self, player: str | None, pid: str | None) -> Profile:
-        """A profile by id, the player's own first; the root if there is none by that id (deleted)."""
+        """A profile by id, the player's own first."""
         return self.profiles_of(player).get(pid or "") or self.profiles[profiles.ROOT]
 
     def engagement(self, prof: Profile):
-        """The engagement a profile flies: its own map, else the shared one it names, else the root's."""
+        """The engagement a profile flies."""
         return prof.engagement or (self.profiles.get(prof.map) or self.profiles[profiles.ROOT]).engagement
 
     def make_profile(self, player: str, d: dict, save: bool = True) -> Profile:
         """A commander's new profile, or one of theirs changed (d: id to change one; name, targets,
-        range, map: the shared profile whose engagement it flies). The shared ones are not changed on
-        the map."""
+        range, map: the shared profile whose engagement it flies)."""
         import re
         if player not in self.players:
             raise ValueError(f"no player {player!r}")
@@ -469,7 +438,7 @@ class World:
             profiles.save_made(self.config["paths"]["profiles"], self.profiles_made)
 
     def drop_profile(self, player: str, pid: str, save: bool = True) -> None:
-        """Delete a commander's profile: the units that read it read the root from then."""
+        """Delete a commander's profile."""
         own = self.profiles_made.get(player, {})
         if pid not in own:
             raise ValueError(f"{pid!r} is shared, and stays" if pid in self.profiles else f"{pid!r} is not a profile of {player!r}'s")
@@ -492,19 +461,18 @@ class World:
         return (p.faction if p else None) or self.home(sc) or ""
 
     def side_player(self, sc, view: str) -> str:
-        """The player a side reads its bullseyes as: the one of its faction (MASTER: the scenario's)."""
+        """The player a side reads its bullseyes as."""
         return next((p.id for p in self.players.values() if p.faction == view), sc.player)
 
     def bullseyes(self, sid: str, player: str | None, listed: bool = False) -> dict[str, Bullseye]:
-        """A player's bullseyes in a system: the star centre, players.toml's, those made on the map
-        (listed: only those the map lists; else those deleted too, which orders still fly to)."""
+        """A player's bullseyes in a system."""
         s = self.get(sid)[0]
-        if sid in self.drafts:                               # a draft is read from its own centre
+        if sid in self.drafts:
             return {"system": Bullseye.default(s)}
-        out = {"system": Bullseye.default(s)}             # the star centre, in the stellar plane: always there
+        out = {"system": Bullseye.default(s)}
         if player and player in self.players:
             mine = [*self.players[player].bullseyes.values(), *self.made.get(player, {}).values()]
-            if not listed:                                   # deleted ones are still flown to
+            if not listed:
                 mine += self.retired.get(player, {}).values()
             out.update({b.id: b for b in mine if b.system == sid})
         return out
@@ -513,7 +481,7 @@ class World:
         s = self.get(sid)[0]
         bulls = self.bullseyes(sid, player)
         out = {}
-        if only is not None:                                 # just the one asked for (and what it is placed from)
+        if only is not None:
             bulls_one = {only: bulls[only]} if only in bulls else {}
             for bid, b in bulls_one.items():
                 try:
@@ -525,12 +493,11 @@ class World:
             try:
                 out[bid] = resolve(s, b, positions, bulls)
             except BullseyeError:
-                pass                                         # reported at load time
+                pass
         return out
 
     def resolved_many(self, sid: str, player: str | None, bid: str, ts) -> tuple | None:
-        """One of a player's bullseyes at many moments at once, off the system's table:
-        (origins T × 3, axes T × 3 × 3), or None if it cannot be resolved."""
+        """One of a player's bullseyes at many moments at once, off the system's table."""
         bulls = self.bullseyes(sid, player)
         tb = self.table(sid)
         if bid not in bulls or not hasattr(tb, "positions_many"):
@@ -551,15 +518,14 @@ class World:
         return self._specs[class_id]
 
     def fleet(self, sc) -> Fleet | None:
-        """A scenario's ships, built the first time they are asked for and kept until the data
-        reloads. Placed by the scenario's own player's bullseyes, as the map places them."""
+        """A scenario's ships, built the first time they are asked for and kept until the data reloads."""
         if sc.id in self.fleets:
             return self.fleets[sc.id]
         got = self.get(sc.system)
         if got is None or self.ships is None:
             return None
         s, _ = got
-        eph = self.table(sc.system)                      # the simulation reads bodies from the table
+        eph = self.table(sc.system)
 
         def place(t):
             pos = eph.positions(t)
@@ -570,12 +536,12 @@ class World:
         t0 = self.level_start(lv) if lv else sc.epoch if sc.epoch is not None else self.start_time(s)
         orders = [Order(o["unit"], t0 + float(o["at_s"]), "burn" if "burn" in o else "coast", o.get("burn") or {})
                   for o in sc.orders]
-        orders += [Order(c.id, t0, "free", source="scenario") for c in sc.contacts.values()    # mode "orbit": free from the start
+        orders += [Order(c.id, t0, "free", source="scenario") for c in sc.contacts.values()
                    if c.mode == "orbit" and c.ship_class]
         f = self.fleets[sc.id] = Fleet(sc, s, eph, self.ships, place, t0, orders,
                                        bullseyes=lambda player, pos, only=None: self.resolved(sc.system, player, pos, only),
                                        bullseyes_many=lambda player, bid, ts: self.resolved_many(sc.system, player, bid, ts))
-        for fid in sc.factions:                          # every side is swept as the fleet is flown, watched or not
+        for fid in sc.factions:
             f.sweeper.watch(fid, picture.own_rows(f, self.factions, fid))
         for hook in self.on_fleet:
             hook(sc, f)
@@ -586,8 +552,7 @@ class World:
         return next((lv for lv in self.levels.values() if scenario in lv.scenarios), None)
 
     def level_start(self, lv: Level) -> float:
-        """When a level's clock starts: its own moment, else its first scenario's epoch, else its
-        first system's start."""
+        """When a level's clock starts."""
         if lv.start_utc:
             return utc_to_tdb(lv.start_utc)
         sc = next((self.scenarios[s] for s in lv.scenarios if s in self.scenarios), None)
@@ -605,7 +570,6 @@ class World:
 
 
 def _km(v) -> list[float]:
-    """A position in km, to the metre."""
     return [round(x, 3) for x in (np.asarray(v) * KM).tolist()]
 
 
@@ -637,8 +601,7 @@ def body_dict(s, b, zones) -> dict:
 
 
 def formation_role(style: dict | None, callsign: str) -> str:
-    """The role a callsign's words give: the first word that begins one of the roles' words or
-    phrases, the longest phrase where two begin there ("Forward Scout 1": forward-scout)."""
+    """The role a callsign's words give."""
     roles = (style or {}).get("formation_role", {})
     by_phrase = {tuple(w.lower().split()): r for r, spec in roles.items() for w in spec.get("words", [])}
     words = callsign.lower().split()
@@ -650,10 +613,8 @@ def formation_role(style: dict | None, callsign: str) -> str:
 
 
 def contact_dict(world: "World", c, tree: dict | None = None) -> dict:
-    """A unit for the map; its type label comes from its ship class when it names one, and its
-    place in the formation tree comes with it (parent, children, ancestors, depth). What the
-    simulation reads of the class (its spec, ranges and all) is sent once per class, in
-    /api/meta specs, not with every ship."""
+    """A unit for the map; its type label comes from its ship class when it names one, and its place
+    in the formation tree comes with it (parent, children, ancestors, depth)."""
     d = dict(c.__dict__)
     d.update((tree or {}).get(c.id, {}))
     d["has_position"] = bool(c.position)
@@ -661,7 +622,7 @@ def contact_dict(world: "World", c, tree: dict | None = None) -> dict:
     d["faction"] = world.factions.for_map(c.faction)
     # a ship's name reads with her faction's prefix: AVC Antwerp
     d["name"] = f"{fac.prefix} {c.callsign}" if fac and fac.prefix and c.echelon == "ship" else c.callsign
-    if c.echelon != "ship":                    # a formation's role: as stated, else the first word of its callsign that names one
+    if c.echelon != "ship":
         d["role"] = c.role or formation_role(world.style, c.callsign)
     sc = world.ships.classes.get(c.ship_class) if world.ships and c.ship_class else None
     if sc:
@@ -672,8 +633,7 @@ def contact_dict(world: "World", c, tree: dict | None = None) -> dict:
 
 
 def chain_of(world: "World", sc, view: str) -> dict:
-    """The view's chain of command as the scenario fixes it (relay.chain): each formation's leader,
-    the fleet flagship, each ship's next hop on the way to it. MASTER: each side's own."""
+    """The view's chain of command as the scenario fixes it (relay.chain)."""
     vigils = set((world.ships.rules.relay or {}).get("vigils", ("salticidae",))) if world.ships else set()
     ships = [cid for cid, c in sc.contacts.items() if c.ship_class]
     views = {world.factions.owner(sc.contacts[s].faction) for s in ships} if view == picture.MASTER else {view}
@@ -689,9 +649,7 @@ def chain_of(world: "World", sc, view: str) -> dict:
 
 
 def side_contacts(world: "World", sc, view: str) -> list[dict]:
-    """The scenario's units in the view's own table (picture.known_units), for the map. Its own
-    are its friends, whichever side the scenario was written for; the tree reaches no further than
-    the table does. Others' ships come in the pictures, as tracks, once seen."""
+    """The scenario's units in the view's own table (picture.known_units), for the map."""
     home, tree = world.home(sc), world.trees.get(sc.id)
     keep = picture.known_units(sc, world.factions, view, home)
     ch = chain_of(world, sc, view)
@@ -701,7 +659,7 @@ def side_contacts(world: "World", sc, view: str) -> list[dict]:
     out = []
     for cid in (x for x in sc.contacts if x in keep):
         d = contact_dict(world, sc.contacts[cid], tree)
-        if cid in ch["leader"]:                  # the chain of command: whom her reports go up through
+        if cid in ch["leader"]:
             d["leader"] = ch["leader"][cid]
         if cid in leads or cid in ch["flagship"]:
             d["leads"] = [f for f in leads.get(cid, []) if f in keep]
@@ -735,8 +693,7 @@ def sensing(world: "World", cid: str) -> dict:
 
 
 def fleet_dict(world: "World", fl, units: bool = False) -> dict:
-    """A fleet as the Fleets screen shows it: what it is, its ships by class, the scenarios that
-    load it and how many of its ships each places; and (units) each of its units in the file's order."""
+    """A fleet as the Fleets screen shows it."""
     ships = [c for c in fl.units if c.get("class")]
     by = {}
     for c in ships:
@@ -750,7 +707,7 @@ def fleet_dict(world: "World", fl, units: bool = False) -> dict:
     if units:
         classes, by_id = world.ships.classes, {c["id"]: c for c in fl.units}
 
-        def above(c, key):                               # stated, else the formation's above it
+        def above(c, key):
             while c is not None and c.get(key) is None:
                 c = by_id.get(c.get("formation"))
             return c.get(key) if c else None
@@ -758,7 +715,7 @@ def fleet_dict(world: "World", fl, units: bool = False) -> dict:
         for c in fl.units:
             kids.setdefault(c.get("formation"), []).append(c)
 
-        def first_ship(c):                               # (its leader when no flag says: astrum/relay.py)
+        def first_ship(c):
             for k in kids.get(c["id"], []):
                 got = k["id"] if k.get("class") else first_ship(k)
                 if got:
@@ -801,8 +758,7 @@ def level_dict(world: "World", s) -> dict:
 
 
 def level_dict_of(world: "World", lv: Level, clock: dict | None) -> dict:
-    """A level as the landing page shows it: what it holds, when it starts, and how its clock
-    stands (None: not started)."""
+    """A level as the landing page shows it."""
     return {"id": lv.id, "name": lv.name, "notes": lv.notes, "warp": lv.warp, "own": lv.source is None,
             "start": (t0 := world.level_start(lv)), "start_utc": iso(t0), "clock": clock,
             "systems": [{"id": x.id, "name": world.systems[x.id].name if x.id in world.systems else x.id, "scenario": x.scenario,
@@ -814,13 +770,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
                dev: bool = False, preview: bool | None = None) -> FastAPI:
     """The web server. The simulation answers its pictures and orders: in a process of its own
     (sim="process", as serve.py runs it), or in this one (sim="inline", sharing this world: for
-    tests and tools). run_ahead: a worker keeps the fleet flown ahead of the map's clock (serve.py
-    takes it from config.toml's [sim] run_ahead). auth (else [server] auth): users sign in, and
-    every request is made as their lobby grants (its level, their side, its player), whatever it
-    says; off, each request says its own (tests and tools). dev (serve.py --dev): no sign-in, every
-    browser [dev] user, host of a lobby of [dev] level on [dev] side, started as the server starts.
-    preview (else [preview] on; with auth, not dev): guests may look at the [preview] level, which
-    the server starts as it starts and runs on its own."""
+    tests and tools)."""
     config = config or load_config()
     if dev:
         auth, config = True, {**config, "server": {**config["server"], "pictures": config["dev"]["pictures"]}}
@@ -852,21 +802,20 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
     auth = config["server"]["auth"] if auth is None else auth
     accounts, lobbies = Accounts(config["paths"]["users"]), Lobbies()
     app.state.accounts, app.state.lobbies = accounts, lobbies
-    hub: dict = {}                                       # each open lobby socket -> its user
-    watching: dict = {}                                  # each picture socket's connection -> Watch: what it is sent, unasked
+    hub: dict = {}
+    watching: dict = {}
     gate = OrderGate(config["server"]["orders_limit"], config["server"]["orders_span_s"])
-    started, pushed = time.monotonic(), [0, time.monotonic(), 0.0]   # (pictures pushed, since, the last rate a second)
-    pushing = asyncio.Lock()                             # one push at a time: a socket is sent to by one sender
+    started, pushed = time.monotonic(), [0, time.monotonic(), 0.0]
+    pushing = asyncio.Lock()
 
     # ---- the guests' page: a level that runs on its own, shown to whoever asks, given nothing --------
     P = config["preview"]
     previewing = auth and not dev and (P["on"] if preview is None else preview)
-    shown = Lobby("preview", P["level"], "")          # the guests' lobby: no member, no host, none may join it
+    shown = Lobby("preview", P["level"], "")
     shown.rules["combat"] = False
     guest_side = None
 
     async def start_preview() -> None:
-        """The preview's level started, combat off (none: no guests)."""
         nonlocal previewing, guest_side
         lv = world.levels.get(P["level"])
         out = await level_do({"id": lv.id, "do": "start", "combat": False}) if lv else {"ok": False, "detail": "no such level"}
@@ -879,7 +828,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         log.info("preview: %s runs, shown to guests as %s", lv.id, guest_side)
 
     async def loop_preview() -> None:
-        """The preview from its start again once it has run [preview] loop_days (started, if it stopped)."""
         while True:
             await asyncio.sleep(60)
             lv, clock = world.levels.get(P["level"]), (await sim.call("levels", None)).get(P["level"])
@@ -892,8 +840,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
                 log.info("preview: %s from its start again", lv.id)
 
     async def level_do(req: dict) -> dict:
-        """A level's clock worked by the simulation; started, restarted or stopped, this process's
-        world follows it, so what it shows of a running level is the copy the level plays."""
         out = await sim.call("level", req)
         if out["ok"] and req.get("do") in ("start", "restart", "stop"):
             world.played(req.get("id"), req["do"])
@@ -903,8 +849,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         return accounts.who(conn.cookies.get(COOKIE)) or (config["dev"]["user"] if dev else None)
 
     async def dev_lobby() -> None:
-        """--dev: [dev] user's lobby of [dev] level (a level's id, a scenario's or a system's), on
-        [dev] side (else the level's first), its level started."""
         d = config["dev"]
         lv = world.levels.get(d["level"]) or world.level_of(d["level"]) or world.levels.get(f"system:{d['level']}")
         if lv is None:
@@ -917,18 +861,14 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         log.info("dev: %s hosts %s as %s", d["user"], lv.id, lb.members[d["user"]])
 
     def where(conn) -> str:
-        """The machine a request or a socket comes from, for the log."""
         return f"{conn.client.host}:{conn.client.port}" if conn.client else "?"
 
     def sides_of(lv: Level) -> list[dict]:
-        """What a level may be played as: any faction of its scenarios, or MASTER."""
         ids = dict.fromkeys(f for s in lv.scenarios if s in world.scenarios for f in world.scenarios[s].factions)
         return [*({"id": f, "label": world.factions.label(f) if f in world.factions else f} for f in ids),
                 {"id": picture.MASTER, "label": "MASTER"}]
 
     def granted(user: str | None):
-        """What a member's lobby grants them: (the lobby, its level, their side, that side's player).
-        A guest's: the preview's, as [preview] side."""
         guest = previewing and accounts.is_guest(user)
         lb = shown if guest else lobbies.of(user) if user else None
         lv = world.levels.get(lb.level) if lb else None
@@ -939,16 +879,13 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         return lb, lv, view, ((world.side_player(sc, view) if view else sc.player) if sc else None)
 
     def bound(req: dict, user: str | None) -> dict:
-        """A request as its user may make it: as their side in their lobby's level (and of a
-        scenario of it), whatever it said of level, view, player and scenario; out of a lobby, none
-        of them (a system's bodies alone). With auth off, as it came."""
         if not auth:
             return req
         out = {k: v for k, v in req.items() if k not in ("level", "view", "player", "scenario", "picture")}
         g = granted(user)
         if g is not None:
             lb, lv, view, player = g
-            out.update(view=view, player=player, picture=dict(lb.picture))      # the lobby's switches, not the map's
+            out.update(view=view, player=player, picture=dict(lb.picture))
             if req.get("scenario") in lv.scenarios:
                 out["scenario"] = req["scenario"]
             if "level" in req:
@@ -956,7 +893,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         return out
 
     def signed(request: Request) -> str | None:
-        """The user asking (auth on: none signed in, refused)."""
         user = user_of(request)
         if auth and user is None:
             raise HTTPException(401, "sign in first")
@@ -967,7 +903,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
             raise HTTPException(403, "a guest looks and gives nothing: sign in for that")
 
     def acting(request: Request) -> str | None:
-        """The user asking, to change something: signed in, and not a guest."""
         no_guest(request)
         return signed(request)
 
@@ -976,20 +911,17 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
                       key=lambda d: (d["own"], d["name"]))
 
     async def push() -> None:
-        """Every open lobby socket told how the lobbies and the levels stand (as they stand when
-        it is sent: pushes come one at a time)."""
         async with pushing:
             clocks = await sim.call("levels", None)
-            listed = [d for d in levels_now(clocks) if not (previewing and d["id"] == P["level"])]   # (the guests')
+            listed = [d for d in levels_now(clocks) if not (previewing and d["id"] == P["level"])]
             state = {"lobbies": lobbies.as_list(set(hub.values())), "levels": listed}
             for sock, user in list(hub.items()):
                 try:
                     await sock.send_json({"kind": "lobby", "you": user, **state})
-                except Exception:                        # gone: it is dropped when its loop ends
+                except Exception:
                     hub.pop(sock, None)
 
     async def act(user: str, msg: dict) -> None:
-        """One lobby action of a user's (astrum/lobby.py); LobbyError if it may not be."""
         do, closed = msg.get("do"), None
         if msg.get("level") and previewing and msg["level"] == P["level"]:
             raise LobbyError("the preview is the guests': it runs on its own")
@@ -1007,23 +939,23 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
             if lb is None or msg.get("side") not in (x["id"] for x in sides_of(world.levels[lb.level])):
                 raise LobbyError("not a side of this level")
             lb.choose(user, msg["side"], lb.level in await sim.call("levels", None))
-        elif do == "rules":                              # the host's
+        elif do == "rules":
             lb = lobbies.hosted(user)
             lb.set_rules(msg.get("rules") or {})
             if "combat" in (msg.get("rules") or {}) and lb.level in await sim.call("levels", None):
-                out = await level_do({"id": lb.level, "do": "combat", "combat": lb.rules["combat"]})    # (the sim's: its level's)
+                out = await level_do({"id": lb.level, "do": "combat", "combat": lb.rules["combat"]})
                 if not out["ok"]:
                     raise LobbyError(out["detail"])
-        elif do == "picture":                            # the host's: what every member is shown by
+        elif do == "picture":
             lobbies.hosted(user).set_picture(msg.get("picture") or {})
-        elif do == "level":                              # the host's other choice, while it does not run
+        elif do == "level":
             lb, lv = lobbies.hosted(user), world.levels.get(msg.get("level") or "")
             if lv is None or lobbies.holding(lv.id):
                 raise LobbyError("no such level, or it has a lobby of its own")
             if lb.level in await sim.call("levels", None):
                 raise LobbyError("stop the level first")
             lb.level, lb.members = lv.id, dict.fromkeys(lb.members)
-        elif do in ("run", "pause", "warp", "tick"):     # the host's, or anyone's by the host's rule
+        elif do in ("run", "pause", "warp", "tick"):
             lb = lobbies.of(user)
             if lb is None or not lb.may_time(user):
                 raise LobbyError(f"only the host, {lb.host if lb else 'of the lobby'}, works the level's clock (the host's rule)")
@@ -1037,7 +969,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
                 raise LobbyError(out["detail"])
         else:
             raise LobbyError(f"no lobby action {do!r}")
-        if closed is not None:                           # its last member left: its level stops
+        if closed is not None:
             await level_do({"id": closed.level, "do": "stop"})
 
     @app.post("/api/signin")
@@ -1052,7 +984,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     @app.post("/api/guest")
     async def guest(request: Request, response: Response):
-        """A guest's session (Accounts.guest): the preview, as [preview] side; nothing given."""
         if not previewing:
             raise HTTPException(404, "no preview on this server")
         name, token = accounts.guest()
@@ -1075,7 +1006,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     @app.get("/api/me")
     def me(request: Request):
-        """Who this browser is signed in as (None), and whether the server asks."""
         user = user_of(request)
         lv = world.levels.get(P["level"]) if previewing else None
         return {"user": user, "auth": auth, "dev": dev, "admin": admin(user), "lobby": (lb := lobbies.of(user)) and lb.id,
@@ -1085,7 +1015,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     @app.websocket("/ws/lobby")
     async def lobby_ws(sock: WebSocket):
-        """The lobbies, pushed to every signed-in user as they change; their actions come back on it."""
         user = user_of(sock)
         if user is None or accounts.is_guest(user):
             await sock.close(code=4401 if user is None else 4403)
@@ -1114,9 +1043,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     @app.get("/api/meta")
     def meta(request: Request, view: str | None = None, player: str | None = None):
-        """Everything the map needs to start, each scenario's units as the side asked for holds
-        them (view: one of its factions, or MASTER; else the player's). With auth, as the user's
-        lobby grants: the units of its level's scenarios, as their side; of any other, none."""
         world.check()
         g = granted(user_of(request)) if auth else None
         if auth:
@@ -1147,7 +1073,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         }
 
     def admin(user: str | None) -> bool:
-        """May edit the shared data: anyone with signing in off, the --dev user, an admin."""
         return not auth or (dev and user == config["dev"]["user"]) or accounts.role(user) == "admin"
 
     @app.get("/api/fleets")
@@ -1164,13 +1089,10 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
             raise HTTPException(404, f"no fleet {fid!r}")
         return {**fleet_dict(world, fl, units=True), "admin": admin(user_of(request))}
 
-    fleet_writing = threading.Lock()                     # one edit of the fleet files at a time
+    fleet_writing = threading.Lock()
 
     @app.put("/api/fleets/{fid}")
     def fleet_edit(request: Request, fid: str, req: dict = Body(...)):
-        """An admin's edit of a fleet's units, written into its file line by line. Levels already
-        running keep the copy they started with; the next start reads the edit. An edit that would
-        not load (a class that does not fly, a broken scenario) is undone and refused."""
         user = user_of(request)
         if not admin(user):
             raise HTTPException(403, "only an admin edits the fleets")
@@ -1200,15 +1122,11 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     @app.get("/api/levels")
     async def levels():
-        """Every level, and how each running one's clock stands: the authored ones first, then each
-        system alone."""
         world.check()
         return levels_now(await sim.call("levels", None))
 
     @app.post("/api/level/{lid}")
     async def level(lid: str, request: Request, req: dict = Body(...)):
-        """The host's hand on a level's clock (simhost.SimHost.level): start, run, pause, warp, tick
-        (the battle tick), restart or stop. Answers how its clock stands. With auth, its lobby's host's alone."""
         user = acting(request)
         lb = lobbies.holding(lid)
         if auth and not (lb and (lb.host == user or (req.get("do") in ("run", "pause", "warp", "tick") and lb.may_time(user)))):
@@ -1329,7 +1247,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         return workshop.source(Path(s.source))
 
     def workshop_check_here(doc: dict) -> dict:
-        """Build a document. If it builds, it becomes the draft the map can show as "draft"."""
         system, findings = workshop.check(doc)
         out = {"ok": system is not None, "findings": [f.__dict__ for f in findings]}
         if system is not None:
@@ -1343,7 +1260,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         no_guest(request)
         out = workshop_check_here(doc)
         if out["ok"]:
-            await sim.call("draft", doc)                 # the simulation's side draws the draft too
+            await sim.call("draft", doc)
         return out
 
     @app.post("/api/workshop/save")
@@ -1358,8 +1275,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     @app.post("/api/bullseyes")
     async def bullseye_make(request: Request, req: dict = Body(...)):
-        """A commander's new bullseye (World.make_bullseye); the simulation's side reads it too.
-        With auth, their side's player's."""
         req = {**req, "player": bound(req, acting(request)).get("player")}
         try:
             b = world.make_bullseye(req.get("player") or "", req)
@@ -1370,7 +1285,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     @app.delete("/api/bullseyes/{player}/{bid}")
     async def bullseye_drop(request: Request, player: str, bid: str):
-        """Delete one: orders and stations given off it keep it (World.drop_bullseye)."""
         if auth and player != bound({}, acting(request)).get("player"):
             raise HTTPException(403, "not your side's bullseye")
         try:
@@ -1382,9 +1296,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     @app.get("/api/profiles")
     def profile_list(request: Request, player: str | None = None):
-        """The combat profiles a player reads (the shared ones, the root first, then their own), and
-        what a profile is made of: the MINERVA's ReadyStances (stances: each one's label), the ranges'
-        presets, the targets, and what an engagement's nodes may do and wait on."""
         world.check()
         player = bound({"player": player}, user_of(request)).get("player")
         M = world.minerva
@@ -1395,8 +1306,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     @app.post("/api/profiles")
     async def profile_make(request: Request, req: dict = Body(...)):
-        """A commander's new profile, or one of theirs changed (World.make_profile); the simulation's
-        side reads it too."""
         req = {**req, "player": bound(req, acting(request)).get("player")}
         try:
             p = world.make_profile(req.get("player") or "", {k: v for k, v in req.items() if k != "player"})
@@ -1407,7 +1316,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     @app.delete("/api/profiles/{player}/{pid}")
     async def profile_drop(request: Request, player: str, pid: str):
-        """Delete one of a commander's profiles: their units on it read the root."""
         if auth and player != bound({}, acting(request)).get("player"):
             raise HTTPException(403, "not your side's profile")
         try:
@@ -1420,8 +1328,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
     @app.get("/api/engagement/{scenario}/{unit}")
     async def engagement(request: Request, scenario: str, unit: str, t: float | None = None, view: str | None = None,
                          player: str | None = None, n: int = 3):
-        """How one of the side's units stands (its stance and combat profile, and where each comes
-        from) at t, and the last n orders given it."""
         q = bound({"scenario": scenario, "unit": unit, "t": t, "view": view, "player": player, "n": n}, signed(request))
         out = await sim.call("engagement", q)
         if not out["ok"]:
@@ -1430,8 +1336,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     @app.delete("/api/order/{scenario}/{order_id}")
     async def order_withdraw(request: Request, scenario: str, order_id: str, view: str | None = None, player: str | None = None):
-        """Take back an order given from the map: as if it had never been given (Fleet.withdraw);
-        MASTER's alone (a side stops or decelerates instead)."""
         got = await sim.call("withdraw", bound({"scenario": scenario, "order_id": order_id, "view": view, "player": player}, acting(request)))
         if not got["ok"]:
             raise HTTPException(got.get("status", 404), got.get("detail") or f"no order {order_id!r} from the map in {scenario}")
@@ -1439,16 +1343,12 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     @app.delete("/api/track/{scenario}/{track}")
     async def track_dismiss(request: Request, scenario: str, track: str, view: str | None = None, player: str | None = None):
-        """Remove an old track from a side's picture (until she is seen again)."""
         if not (await sim.call("dismiss", bound({"scenario": scenario, "track": track, "view": view, "player": player}, acting(request))))["ok"]:
             raise HTTPException(404, f"no track {track!r} in {scenario}")
         return {"ok": True}
 
     @app.post("/api/order")
     async def order(request: Request, req: dict = Body(...)):
-        """An order at the map's clock, for one ship or for every ship under a formation: given by
-        the simulation's side (simhost.give_order), which flies again only what it touches. With
-        auth: as the user's side, on their lobby's level, and only while it runs (at its moment)."""
         user, oid = acting(request), req.get("id")
         body = {k: v for k, v in req.items() if k != "id"}
         if auth:
@@ -1477,8 +1377,6 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     @app.websocket("/ws")
     async def ws(sock: WebSocket):
-        """The map's pictures: asked for and answered by the simulation's side, JSON ready to send.
-        With auth, each as the user's lobby grants (bound): its level, their side."""
         user = user_of(sock)
         if auth and user is None:
             await sock.close(code=4401)
@@ -1490,14 +1388,14 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         try:
             while True:
                 req = await sock.receive_json()
-                if auth and user_of(sock) != user:       # its session ended (signed out): the map opens another
+                if auth and user_of(sock) != user:
                     await sock.close(code=4401)
                     return
-                if req.get("level") and not asking:      # a level's: watched, and sent PICTURE_HZ a second unasked
-                    w.req = {**req, "lead": 2 / hz, "step": 1 / hz}      # two pushes ahead, on moments a push apart
+                if req.get("level") and not asking:
+                    w.req = {**req, "lead": 2 / hz, "step": 1 / hz}
                     watching[conn] = w
                     await send_picture(w)
-                else:                                    # a system's bodies at the moment it says, or (asking) a level's: answered once
+                else:
                     watching.pop(conn, None)
                     w.req = None
                     text = await sim.call("frame", (bound(req, user), conn))
@@ -1512,53 +1410,48 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
 
     # ---- pictures pushed: every map watching a running level, PICTURE_HZ a second ------------------
     hz = config["server"]["picture_hz"]
-    asking = config["server"].get("pictures") == "ask"          # each map asks for its own instead (as each lands)
+    asking = config["server"].get("pictures") == "ask"
 
     class Watch:
-        """A map's picture socket: the level it watches, as it asked (bound again each time: the
-        lobby may have changed its side), whether a picture is on its way, and one sender at a time."""
         def __init__(self, sock, user, conn):
             self.sock, self.user, self.conn, self.req, self.busy, self.sending = sock, user, conn, None, False, asyncio.Lock()
 
     async def send_picture(w: "Watch") -> None:
-        """One picture to a watching map (a side's, made once for all its maps: SimHost.frame)."""
         req = w.req
         if req is None or w.busy:
             return
         w.busy = True
         try:
-            if auth and user_of(w.sock) != w.user:       # its session ended: closed, the map opens another as whoever it is now
+            if auth and user_of(w.sock) != w.user:
                 watching.pop(w.conn, None)
                 await w.sock.close(code=4401)
                 return
-            if auth and granted(w.user) is None:         # out of the lobby: back to it
+            if auth and granted(w.user) is None:
                 text = json.dumps({"error": "you are in no lobby playing it", "stopped": req["level"], "system": req.get("system")})
             else:
                 text = await sim.call("frame", (bound(req, w.user), w.conn))
-            if text.startswith('{"error"'):              # its level stopped: no more till asked again
+            if text.startswith('{"error"'):
                 watching.pop(w.conn, None)
             async with w.sending:
                 await w.sock.send_text(text)
             pushed[0] += 1
-        except Exception:                                # gone: its own loop ends it
+        except Exception:
             watching.pop(w.conn, None)
         finally:
             w.busy = False
 
     async def pump() -> None:
-        """PICTURE_HZ times a second, a picture to every watching map whose last one has gone."""
         while True:
             await asyncio.sleep(1 / hz)
             for w in list(watching.values()):
                 if not w.busy:
                     asyncio.create_task(send_picture(w))
             now = time.monotonic()
-            if now - pushed[1] >= 5:                     # the rate, for the health check
+            if now - pushed[1] >= 5:
                 pushed[:] = [0, now, pushed[0] / (now - pushed[1])]
 
     @app.get("/api/health")
     async def health():
-        """Whether the server and its simulation answer, and who is on it: 200 if both do, else 503."""
         t0 = time.monotonic()
         try:
             clocks = await asyncio.wait_for(sim.call("levels", None), 2.0)

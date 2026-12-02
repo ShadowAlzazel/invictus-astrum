@@ -1,19 +1,4 @@
-"""Bullseyes: each player's own reference for azimuth, elevation and range.
-
-The simulation runs in the system frame. A bullseye is only a way of reading it: an origin
-and an orientation (000 and Eve). Every player keeps their own; the system's default
-bullseye (origin at the root, axes of the system frame) is what the engine uses internally.
-
-Origin, one of:
-    {body = "earth"}                       moves with the body
-    {body = "earth", offset_km = [x,y,z]}  a point carried with the body, system axes
-    {xyz_km = [x, y, z]}                   fixed in the system frame
-    {aer = [bearing, elevation, range_km], from = "<bullseye id>"}   fixed, placed from another
-
-Up (Eve), one of: "system", "ecliptic", "galactic", "icrs", "pole:<body>", or [x, y, z].
-000, one of: "system" (+x), "galactic-centre", "vernal-equinox", "toward:<body>", or [x, y, z];
-then `roll_deg` turns 000 clockwise about Eve. 000 is always made perpendicular to Eve.
-"""
+"""Bullseyes: each player's own reference for azimuth, elevation and range."""
 from __future__ import annotations
 
 import math
@@ -54,13 +39,13 @@ class Bullseye:
 
 @dataclass(frozen=True)
 class Resolved:
-    """A bullseye at one instant: origin (m) and axes (columns 000, 270, Eve) in the system frame."""
+    """A bullseye at one instant."""
     id: str
     origin: np.ndarray
     axes: np.ndarray
 
     def aer(self, x) -> tuple[float, float, float]:
-        """System-frame point -> (bearing, elevation, range): radians, radians, metres."""
+        """System-frame point -> (bearing, elevation, range)."""
         return to_aer(self.axes.T @ (np.asarray(x, dtype=float) - self.origin))
 
     def point(self, bearing: float, elevation: float, rng: float) -> np.ndarray:
@@ -97,7 +82,7 @@ def _direction(system: StellarSystem, spec, positions, origin, what: str) -> np.
         if bid not in system.bodies:
             raise BullseyeError(f"no body {bid!r} in {system.name}")
         b, T = system.bodies[bid], system.frame.to_icrs
-        if not b.pole or T is None:                  # as Ephemeris.equator: no sky, the pole is +z
+        if not b.pole or T is None:
             return np.array([0.0, 0.0, 1.0])
         return T.T @ pole_frame(*b.pole)[:, 2]
     if isinstance(spec, str) and spec.startswith("toward:"):
@@ -138,7 +123,7 @@ def resolve(system: StellarSystem, b: Bullseye, positions: dict[str, np.ndarray]
         ref = _direction(system, b.ref, positions, origin, "ref")
         if abs(float(np.dot(unit(ref), up))) > 0.999:
             raise BullseyeError(f"bullseye {b.id!r}: 000 is parallel to Eve; choose another reference")
-        axes = basis(ref, up) @ rot_z(-math.radians(b.roll_deg))     # clockwise seen from Eve
+        axes = basis(ref, up) @ rot_z(-math.radians(b.roll_deg))
         if fixed:
             if len(_FIXED_AXES) > 1024:
                 _FIXED_AXES.clear()
@@ -151,8 +136,7 @@ _FIXED_AXES: dict[tuple, np.ndarray] = {}
 
 def resolve_many(system: StellarSystem, b: Bullseye, ids: list[str], P: np.ndarray,
                  others: dict[str, "Bullseye"] | None = None, _depth: int = 0) -> tuple[np.ndarray, np.ndarray]:
-    """resolve at many moments at once, from the bodies' positions then (P: T × len(ids) × 3):
-    origins (T × 3) and axes (T × 3 × 3). The same frames resolve gives, one numpy pass for all."""
+    """resolve at many moments at once, from the bodies' positions then (P: T × len(ids) × 3)."""
     if _depth > 8:
         raise BullseyeError(f"bullseye {b.id!r}: origins refer to each other in a loop")
     col = {bid: k for k, bid in enumerate(ids)}
@@ -174,7 +158,7 @@ def resolve_many(system: StellarSystem, b: Bullseye, ids: list[str], P: np.ndarr
     else:
         raise BullseyeError(f"bullseye {b.id!r}: origin needs body, xyz_km or aer")
     toward = [x[7:] for x in (b.up, b.ref) if isinstance(x, str) and x.startswith("toward:")]
-    if not toward:                                   # fixed directions: the axes of any one moment
+    if not toward:
         first = {bid: P[0, k] for bid, k in col.items()}
         return origin, np.broadcast_to(resolve(system, b, first, others, _depth).axes, (T, 3, 3))
     dirs = []

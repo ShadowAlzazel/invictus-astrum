@@ -1,18 +1,4 @@
-"""Where a scenario's contacts stand, worked out as one array operation.
-
-A contact is placed one of three ways: an AER from a bullseye, an offset from a body, or (a
-formation) at its flagship or at the mean of its members. The first two are where everything
-starts; the third is a fixed linear combination of them, whatever the moment. So a scenario's
-placement is read once into a plan:
-
-    base     the contacts placed directly: for each bullseye, its contacts' local vectors (an AER
-             is a fixed vector in the bullseye's frame), and for each body, its contacts' offsets
-    W        every placed contact as a weighted sum of the base ones (a flagship: one weight of 1;
-             a formation: its members' weights, averaged, down through its sub-formations)
-
-and at any moment it is a matrix product per bullseye, a sum per body, and one product by W.
-Ships flown by the simulation stand where they are flown: they replace their base rows first.
-"""
+"""Where a scenario's contacts stand, worked out as one array operation."""
 from __future__ import annotations
 
 import math
@@ -51,12 +37,12 @@ class Placement:
             w = np.zeros(nb)
             w[self.base_row[cid]] = 1.0
             weights[cid] = w
-        for c in contacts.values():                     # a formation placed at its flagship
+        for c in contacts.values():
             flag = c.position.get("unit")
             if flag in weights:
                 weights[c.id] = weights[flag].copy()
         members = {c.id: [m.id for m in contacts.values() if m.formation == c.id] for c in contacts.values()}
-        for _ in range(len(contacts)):                  # nested formations settle bottom-up
+        for _ in range(len(contacts)):
             placed = len(weights)
             for c in contacts.values():
                 ms = members[c.id]
@@ -86,11 +72,10 @@ class Placement:
         return P
 
     def base_many(self, bullseyes: dict, bodies: dict, T: int) -> np.ndarray:
-        """base_positions at T moments (T × nb × 3): bullseyes as {id: (origins T × 3, axes T × 3 × 3)},
-        bodies as {id: T × 3}. Each moment is worked out as base_positions works out one: the same bits."""
+        """base_positions at T moments (T × nb × 3)."""
         P = np.full((T, len(self.base), 3), np.nan)
         for bid, (rows, L) in self.by_bull.items():
-            if bid in bullseyes:                         # (every moment's product at once: the same bits)
+            if bid in bullseyes:
                 O, A = bullseyes[bid]
                 P[:, rows] = np.asarray(O)[:, None, :] + np.matmul(L[None], np.swapaxes(A, 1, 2))
         for body, (rows, off) in self.by_body.items():
@@ -99,7 +84,7 @@ class Placement:
         return P
 
     def arrays(self, bullseyes: dict, bodies: dict, ships: dict | None = None) -> tuple[list[str], np.ndarray]:
-        """positions() as (ids, positions n×3): what rests on a bullseye or body not given is left out."""
+        """positions() as (ids, positions n×3)."""
         P = self.base_positions(bullseyes, bodies, ships)
         if not len(self.ids):
             return [], np.zeros((0, 3))
@@ -111,8 +96,7 @@ class Placement:
         return self.ids, X
 
     def positions(self, bullseyes: dict, bodies: dict, ships: dict | None = None) -> dict[str, np.ndarray]:
-        """{contact id: position (m)} at the moment the bullseyes and bodies are given for. What
-        rests on a bullseye or body not given is not placed."""
+        """{contact id: position (m)} at the moment the bullseyes and bodies are given for."""
         P = self.base_positions(bullseyes, bodies, ships)
         if not len(self.ids):
             return {}

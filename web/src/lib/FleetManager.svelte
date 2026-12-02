@@ -1,11 +1,5 @@
 <script>
-  // The fleets (data/fleets, astrum/fleets.py): every fleet, its ships by class, and its order of
-  // battle, formation by formation: as a table, or as a chart in the NATO manner, each unit under
-  // the one above it with the map's own symbols. An admin renames units, changes a ship's hull
-  // number or class in either; in the table, any unit's veterancy (else handed down) and the ship
-  // that leads a formation (the top one's: the fleet flagship), which the chart marks as the map
-  // does (stars, pennants); the server writes it into the fleet's file. A level already
-  // running keeps the copy it started with: an edit is played from the next start.
+  // The fleets (data/fleets, astrum/fleets.py).
   import { onMount } from 'svelte';
   import { api } from './api.js';
   import OrgNode from './OrgNode.svelte';
@@ -34,7 +28,6 @@
   }
   onMount(load);
 
-  // the order of battle: each unit under the one above it, depth by depth
   $: rows = fleet ? tree(fleet.units) : [];
   function tree(units) {
     const kids = {};
@@ -44,7 +37,6 @@
     walk('', 0);
     return out;
   }
-  // the chart: from its top formation (the fleet's own, or the one chosen), its units under it
   $: nodes = fleet ? (() => {
     const by = Object.fromEntries(fleet.units.map((u) => [u.id, { ...u, kids: [] }]));
     for (const u of Object.values(by)) if (u.formation && by[u.formation]) by[u.formation].kids.push(u);
@@ -53,8 +45,6 @@
   $: roots = fleet ? (top && nodes[top] ? [nodes[top]] : fleet.units.filter((u) => !u.formation).map((u) => nodes[u.id])) : [];
   $: trail = top && nodes[top] ? (() => { const t = []; for (let u = nodes[top]; u; u = nodes[u.formation]) t.unshift(u); return t; })() : [];
   const value = (u, k) => edits[u.id]?.[k] ?? u[k];
-  // who leads: a formation's flag, else its first ship (in a scenario, the ship it is placed on first);
-  // the top formation's leader is the fleet flagship. Read with the unsaved edits, so a change shows at once.
   $: byId = fleet ? Object.fromEntries(fleet.units.map((u) => [u.id, u])) : {};
   $: under = fleet ? (() => {
     const kids = {};
@@ -64,12 +54,12 @@
   })() : {};
   $: leader = (edits, Object.fromEntries(Object.keys(under).map((id) => [id, value(byId[id], 'flag') || byId[id].first])));
   $: flagship = fleet ? leader[fleet.units.find((u) => !u.formation && !u.class)?.id] : null;
-  $: role = ((lead, fs) => (u) => {     // a ship's: the fleet flagship, else the nearest formation she leads
+  $: role = ((lead, fs) => (u) => {
     if (u.id === fs) return 'Flagship';
     for (let f = byId[u.formation]; f; f = byId[f.formation]) if (lead[f.id] === u.id) return `Leads ${value(f, 'callsign')}`;
     return '';
   })(leader, flagship);
-  $: handed = (edits, (u) => {           // the veterancy handed down to her: the nearest above that states one
+  $: handed = (edits, (u) => {
     for (let f = byId[u.formation]; f; f = byId[f.formation]) if (value(f, 'veterancy')) return value(f, 'veterancy');
     return 'rated';
   });

@@ -34,7 +34,7 @@ def test_overrides_are_checked(rules):
     values, problems = display.merge(rules, {"text": {"unit_label_px": 99, "readout_px": 11},
                                              "icons": {"hq_staff": "yes"}, "nope": {}})
     assert values["text"]["readout_px"] == 11
-    assert values["text"]["unit_label_px"] == 12                 # rejected, default kept
+    assert values["text"]["unit_label_px"] == 12
     assert len(problems) == 3
 
 
@@ -111,7 +111,6 @@ def test_units_are_placed_from_their_scenario_whoever_watches():
             w.send_json({"system": "sol", "t": 0.0, "player": player, "scenario": "sol-demo"})
             seen[player] = w.receive_json()["contacts"]
     assert seen["arcvs"] == seen["terran"] == seen[None]
-    # Task Force 2 sits on its flagship; the wedge is half a light-second below the Moon
     assert seen["arcvs"]["tf-2"] == seen["arcvs"]["tf2-lf1-bs-1"]
     units = {u["id"]: u for u in next(s for s in c.get("/api/meta").json()["scenarios"] if s["id"] == "sol-demo")["contacts"]}
     assert len([u for u in units.values() if u["ancestors"][:1] == ["tf-2"] or "tf-2" in u["ancestors"]

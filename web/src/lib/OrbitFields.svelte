@@ -1,6 +1,5 @@
 <script>
-  // An orbit, as the TOML writes it. The common elements get their own fields; anything else the
-  // document carries (drift rates, epochs, ϖ or L instead of ω or M) stays and is editable as raw keys.
+  // An orbit, as the TOML writes it.
   import UnitField from './UnitField.svelte';
 
   export let orbit;

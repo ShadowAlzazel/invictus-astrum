@@ -1,6 +1,5 @@
 <script>
-  // Signing in (astrum/accounts.py): a name and a password, checked by the server, which keeps the
-  // session in a cookie. Basic, for a local network: the users are data/users.toml.
+  // Signing in (astrum/accounts.py).
   import { api } from './api.js';
 
   export let onsigned = () => {};      // (user)

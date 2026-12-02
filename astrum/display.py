@@ -1,17 +1,4 @@
-"""Display rules and settings, readable by any client.
-
-    display.toml    the rules, and the default of every setting (with its range or choices)
-    settings.toml   one player's choices; overrides the defaults; written by the map
-
-The rules also define what a selection shows in a formation tree. That logic lives here, as the
-reference any client follows (the web map implements the same rule over the same data):
-
-    reveal(tree, selected, rules) -> {"open": [...], "children": [...], "parents": [...]}
-
-A selected formation is *open* to `reveal_children` levels: its direct units are drawn on their
-own, highlighted, even where zoom would fold them. Its ancestors are open too, so the path to
-it stays visible; with `reveal_parent`, the formation it answers to is marked.
-"""
+"""Display rules and settings, readable by any client."""
 from __future__ import annotations
 
 import json
@@ -38,7 +25,8 @@ def _kind(v) -> str | None:
 
 
 def load_rules(path: str | Path) -> dict:
-    """display.toml, checked: {section: {"label": ..., "settings": {key: spec}, "rules": {key: value}}}."""
+    """display.toml, checked: {section: {"label": ..., "settings": {key: spec}, "rules": {key:
+    value}}}."""
     path = Path(path)
     with path.open("rb") as f:
         doc = tomllib.load(f)
@@ -98,7 +86,7 @@ def defaults(rules: dict) -> dict:
 
 
 def merge(rules: dict, overrides: dict) -> tuple[dict, list[str]]:
-    """Defaults with a player's overrides applied. Bad overrides are reported and skipped."""
+    """Defaults with a player's overrides applied."""
     values, problems = defaults(rules), []
     for sec, entries in (overrides or {}).items():
         if sec not in rules or not isinstance(entries, dict):
@@ -128,7 +116,7 @@ def load_settings(rules: dict, path: str | Path) -> tuple[dict, list[str]]:
 
 
 def save_settings(rules: dict, values: dict, path: str | Path) -> dict:
-    """Write the values that differ from the defaults. Raises ValueError listing every bad one."""
+    """Write the values that differ from the defaults."""
     merged, problems = merge(rules, values)
     if problems:
         raise ValueError("; ".join(problems))
@@ -160,8 +148,7 @@ def _toml(v) -> str:
 
 # ---- formation trees -------------------------------------------------------------------------------
 def tree(contacts: list[dict], echelons: list[str] | None = None) -> tuple[dict, list[str]]:
-    """{id: {parent, children, ancestors, depth}} from contacts' `formation`, and problems found:
-    unknown parents, loops, and (given the echelon order) a unit outranking its formation."""
+    """{id: {parent, children, ancestors, depth}} from contacts' `formation`, and problems found."""
     by_id = {c["id"]: c for c in contacts}
     out, problems = {}, []
     for c in contacts:
@@ -191,7 +178,8 @@ def tree(contacts: list[dict], echelons: list[str] | None = None) -> tuple[dict,
 
 def reveal(t: dict, selected: str | None, rules: dict | None = None, values: dict | None = None) -> dict:
     """What a selection opens. `open`: formations drawn as their units rather than folded;
-    `children`: units revealed and highlighted; `parents`: the formation the selection answers to."""
+    `children`: units revealed and highlighted; `parents`: the formation the selection answers
+    to."""
     if not selected or selected not in t:
         return {"open": [], "children": [], "parents": []}
     sel = (values or {}).get("selection", {})

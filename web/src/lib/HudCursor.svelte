@@ -1,7 +1,5 @@
 <script>
-  // The galmap HUD cursor: same diamond, hairlines and colours. Here it locks onto any mark
-  // (body or unit), reads bearing / range / Eve–Haid from the active bullseye, and brackets
-  // the selection. When free, it reads the point under it on the bullseye's plane.
+  // The galmap HUD cursor: same diamond, hairlines and colours.
   import { onMount, onDestroy } from 'svelte';
   import { km, bearing, elev, lightTime } from './format.js';
   import { niceLength } from './SystemMap.js';
@@ -53,8 +51,6 @@
     ctx.beginPath(); ctx.moveTo(s.x - 5, s.y); ctx.lineTo(s.x + 5, s.y); ctx.stroke();
   }
 
-  // the scale on the hairlines: a notch every round distance (at the depth of what is under the
-  // cursor), every fifth longer, the first one read
   const NOTCH_PX = 40;              // notches 40 to about 100 px apart
   function notches(x, y, p, c, size) {
     const k = map.pxPerKm(p ?? undefined);
@@ -89,7 +85,6 @@
     if (!style) return;
     const V = style.palette.violet, F = style.palette.fuchsia, INK = style.palette.ink;
 
-    // selection
     const sel = map?.selected;
     const sp = sel && map.position(sel);
     const ss = sp && map.project(sp);

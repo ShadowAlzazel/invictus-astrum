@@ -1,7 +1,5 @@
 <script>
   // The ship registry: every class in data/ships/classes, as the server reads and derives it.
-  // Read-only; the server is the authority on every figure, and this screen only lays them out.
-  // Laid out in tabs down a right-hand rail: Overview, Drive, Armament, Systems, Sensors, Lore, Open.
   import { onMount } from 'svelte';
   import { api } from './api.js';
   import { unitSymbol } from './symbols.js';
@@ -21,9 +19,8 @@
     { id: 'open', label: 'Open', icon: 'open' },
   ];
   let reg = null, cls = null, current = null, tier = 'rated', error = null, tab = 'overview', why = {}, mainEl;
-  $: if (mainEl && (tab || current)) mainEl.scrollTo(0, 0);           // each tab and class opens at its top
+  $: if (mainEl && (tab || current)) mainEl.scrollTo(0, 0);
 
-  // Garden first, then the Old Forest; within each, by rate in the order the rules list them
   $: groups = reg ? group(reg) : [];
   $: flat = groups.flatMap((g) => g.list);
   function group(r) {
@@ -59,7 +56,6 @@
   onMount(load);
   export function refresh() { load(); }
 
-  // the class's own tactical symbol, drawn by the same code as the map's units
   function symbol(canvas, { sym, size, color }) {
     const draw = (p) => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2), w = p.size * 2.2, h = p.size * 1.7;
@@ -110,14 +106,11 @@
   const toggle = (k) => (why = { ...why, [k]: !why[k] });
 
   $: d = cls?.drive ?? null;
-  // what she is called, in one line: her rate, then her terms (one the rate already says, once)
   $: called = cls ? [cls.rate_rules.label ?? '', ...cls.terms.filter((t) => t.toLowerCase() !== (cls.rate_rules.label ?? '').toLowerCase())] : [];
   $: pat = d?.pattern ?? null;
-  // the load the drive is judged at: the heaviest, tanks full
   $: heavy = d ? d.cruise?.heaviest ?? [...d.loads].sort((a, b) => (v(b.mass_t) ?? 0) - (v(a.mass_t) ?? 0))[0] ?? null : null;
   $: heavyDry = d && heavy ? d.loads.find((r) => r.load === heavy.load && r.tanks === 'dry') : null;
 
-  // the Overview: what the hull is, and what the simulation reads from it
   $: lightDry = d ? [...d.loads].filter((r) => r.tanks === 'dry').sort((a, b) => (v(a.mass_t) ?? 0) - (v(b.mass_t) ?? 0))[0] ?? null : null;
   $: crew = cls ? v(pickNamed(hullRow('complement'))) : null;
   $: attrs = cls ? [
@@ -132,7 +125,6 @@
     for (const p of pd) if (p.at_km != null && p.kills_per_s) best[p.at_km] = Math.max(best[p.at_km] ?? 0, v(p.kills_per_s));
     return Object.entries(best).sort((a, b) => a[0] - b[0]).map(([km, k]) => `${num(k, k < 10 ? 1 : 0)}/s at ${num(+km)} km`).join(' · ');
   };
-  // no stated point defence: what the optical batteries give, summed at each range
   const pdDerived = (c) => {
     const sum = {};
     for (const b of c.batteries) for (const [km, k] of Object.entries(b.pd ?? {})) sum[km] = (sum[km] ?? 0) + k;
@@ -166,7 +158,6 @@
       ['Protection', hullRow('protection_kgm2') ? row(hullRow('protection_kgm2')) : '—'],
     ] },
   ] : [];
-  // the Armament tab's gunnery: her stack against a hull, by range, as the server's salvos land
   let gTarget = 'phalaena', gAspect = 'broadside', gHp = '', gBattery = null, gun = null;
   $: gunFor = cls && reg ? { id: cls.id, target: reg.classes.some((c) => c.id === gTarget) ? gTarget : cls.id, tier, aspect: gAspect,
                               hp: Number(gHp) > 0 ? Number(gHp) : null, battery: gBattery } : null;
@@ -181,12 +172,10 @@
   const TAKES = { destroyed: 'destroyed', disabled: 'disabled', damaged: 'damaged' };
   const takes = (t) => Object.entries(t ?? {}).filter(([, st]) => st).map(([k, st]) => `${k} ${TAKES[st]}`).join(' · ') || 'nothing';
 
-  // the armament: engagement range first, then how many
   const engage = (b) => (b.engage?.q ? `${num(v(b.engage.q))}` : '—');
   $: focusBat = cls?.batteries.find((b) => b.focus) ?? null;
   $: spreadOf = cls?.batteries.filter((b) => b.spread).sort((a, b) => b.focus - a.focus)[0] ?? null;
 
-  // the Drive tab: each figure the simulation reads, and how the technical values give it
   $: primary = d ? [
     { k: 'thrust', icon: 'thrust', label: 'Thrust', value: q(d.thrust_mn, 'MN'), typed: false,
       why: d.thrust_sized_g ? `sized to ${d.thrust_sized_g.lo} g at full load: ${d.thrust_sized_g.lo} × 9.80665 m/s² × ${num(v(heavy?.mass_t))} t`
@@ -317,7 +306,6 @@
                 {/if}
               </div>
             </div>
-            <!-- what she is called, in one line: her lineage, her rate, her terms -->
             <div class="chips">
               <span>{cls.lineage_rules.label ?? cls.lineage}</span>
               {#each called as term, i}<span class:blank={!term} class:hl={i === 0 && cls.rate}>{term || 'Not yet rated'}</span>{/each}

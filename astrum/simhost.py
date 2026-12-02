@@ -1,27 +1,4 @@
-"""The simulation's side of the server: fleets flown ahead of the clock, pictures and orders.
-
-The web server only talks: it hands the map's picture requests and orders to a SimHost and sends
-back what it answers. The SimHost owns its own World (the data, the body tables, the fleets) and
-answers from it:
-
-    a picture   read off the fleet's timeline at the moment asked (nothing flown for it), the
-                station ships and the scenario's contacts placed at that moment, all at once,
-                the ships' figures made from the arrays (astrum/encode.py), JSON ready to send
-    an order    given to the fleet: if the fleet has flown past it, only the rows it touches fly
-                again (Fleet.command)
-
-The clock is a LEVEL's (astrum/level.py): the host starts a level, and from then its clock runs
-here, watched or not. A picture of a running level is of its moment (a little ahead, for the map's
-way there), an order on it is given at its moment, whatever the map's clock said; a request with
-no level (a system's preview, a test, a tool) says its own moment. A run-ahead worker keeps every
-running level's fleets ahead of its clock (three seconds of it, from ten minutes to twelve hours),
-so the timeline is there before it is asked for, and gives the AI the level's moment. Another thread answers when each order gets there (Fleet.arrivals): an order is
-given, and flown, on the one-dimensional estimate, and its time to target flown ahead under gravity
-a few milliseconds after, run-ahead or not.
-
-It runs in a process of its own (ProcessSim: the server's other process, over a pipe), or in the
-server's (InlineSim, for tests and tools): the same SimHost either way.
-"""
+"""The simulation's side of the server."""
 from __future__ import annotations
 
 import asyncio
@@ -68,12 +45,10 @@ _order_n = itertools.count(1)   # order ids stay unique however many are given i
 
 
 def _km(v) -> list[float]:
-    """A position in km, to the metre."""
     return [round(x, 3) for x in (np.asarray(v) * KM).tolist()]
 
 
 def _km_all(ids, X) -> dict:
-    """Many positions in km, to the metre, rounded at once."""
     return dict(zip(ids, np.round(np.asarray(X) * KM, 3).tolist()))
 
 
@@ -88,13 +63,7 @@ KNOWN = ("callsign", "name", "unit_type", "class_name", "ship_class", "hull_numb
 
 
 class Side:
-    """One side's table of a scenario: what it calls each of the fleet's ships (its own by their
-    ids; every other by a track id that says nothing of who she is), and how it knows each other
-    ship it has seen, by her track's stage (picture.STAGES): detected or tracked, a bogey; classified,
-    her class (if in its journal), still a bogey; identified, her name and faction. An old track
-    stays a point where she was last seen, until it expires or the side removes it (dismissed:
-    ship -> the minute she was last seen, kept by the host). MASTER holds everything, by the
-    ships' own ids."""
+    """One side's table of a scenario."""
 
     def __init__(self, world, sc, fleet, view: str, dismissed: dict | None = None):
         n = len(fleet.c.row)
@@ -111,10 +80,10 @@ class Side:
         self.last_k: dict[str, int] = {}                 # ... and the minute it last saw her
         self.dismissed = {} if dismissed is None else dismissed
         self.knows = picture.journal(fleet, world.factions, view)
-        F, home = world.factions, world.home(sc)        # whom it holds hostile, once identified: the scenario's own
-        me = next((sc.contacts[sid] for i, sid in enumerate(ids) if self.own[i]), None)   # side as its contacts say;
-        foe = lambda x: F.head(x.faction) != F.head(view) and (                           # another, the own side if it
-            x.affiliation == "hostile" if view == home else                               # holds that side hostile
+        F, home = world.factions, world.home(sc)
+        me = next((sc.contacts[sid] for i, sid in enumerate(ids) if self.own[i]), None)
+        foe = lambda x: F.head(x.faction) != F.head(view) and (
+            x.affiliation == "hostile" if view == home else
             bool(me and me.affiliation == "hostile") if F.owner(x.faction) == home else False)
         self.hostile = np.array([not master and foe(sc.contacts[sid]) for sid in ids], dtype=bool)
         home, top, tree = world.home(sc), world.factions.head(view), world.trees.get(sc.id)
@@ -136,7 +105,7 @@ class Side:
         """What the side calls each row in this picture (None: not in it), and its tracks as it
         knows them."""
         shown = seen["shown"].copy()
-        for i in np.flatnonzero(seen["old"]):            # an old track the side removed (seen again since: a new one)
+        for i in np.flatnonzero(seen["old"]):
             if self.dismissed.get(self.rows.get(self.names[i])) == seen["seen_k"][i]:
                 shown[i] = False
         names = [nm if s else None for nm, s in zip(self.names, self.own | shown)]
@@ -144,7 +113,7 @@ class Side:
         for i in np.flatnonzero(~self.own & shown):
             t_, st = self.names[i], int(seen["stage"][i])
             d = self.known[t_] if st == 4 else self.classed[t_] if st == 3 else self.bogey[t_]
-            if st == 4 and not self.knows[i]:            # who she is, but not her class: not in the journal
+            if st == 4 and not self.knows[i]:
                 d = {**d, "unit_type": "", "class_name": "", "ship_class": ""}
             d = {**d, "stage": picture.STAGES[st], "old": bool(seen["old"][i]), "class_known": bool(self.knows[i]),
                  "status": ["old-track"] if seen["old"][i] else ["track-lost"] if seen["lost"][i] else []}
@@ -159,8 +128,7 @@ class Side:
         return out
 
     def told(self, ship: dict) -> dict:
-        """A ship's figures as the side may read them: the ship an order of hers aims at, by the
-        side's name for her."""
+        """A ship's figures as the side may read them."""
         tg = (ship.get("goal") or {}).get("target")
         if isinstance(tg, dict) and tg.get("unit") in self.alias:
             ship = {**ship, "goal": {**ship["goal"], "target": {**tg, "unit": self.alias[tg["unit"]]}}}
@@ -169,16 +137,14 @@ class Side:
 
 # ---- orders --------------------------------------------------------------------------------------
 def order_units(unit) -> list[str]:
-    """The units an order is given to: one, or a group given it together ("a+b", the map's
-    selection of several), each once."""
+    """The units an order is given to."""
     return list(dict.fromkeys(u for u in str(unit or "").split("+") if u))
 
 
 def order_ships(world, sc, fleet, unit) -> list[str]:
-    """The ships an order goes to: the unit itself if she is a ship, else every ship under it; a
-    group's, every ship of each of its units, once."""
+    """The ships an order goes to."""
     units = order_units(unit)
-    if len(units) > 1:                               # (a group naming a unit not in the scenario: none)
+    if len(units) > 1:
         each = [order_ships(world, sc, fleet, u) for u in units]
         return list(dict.fromkeys(sid for ships in each for sid in ships)) if all(each) else []
     if fleet is None or unit not in sc.contacts:
@@ -197,8 +163,7 @@ def order_ships(world, sc, fleet, unit) -> list[str]:
 
 def order_reply(fleet, t: float, unit: str, ships: list[str], orders: list, side: Side) -> dict:
     """Give the orders (all at once: one formation, one lead, one flight again) and say how the
-    ships stand once they are given. If the fleet has not got to them yet, they wait for it
-    (queued), and nothing waits for them."""
+    ships stand once they are given."""
     flown = fleet.command(*orders)
     out = {"ok": True, "unit": unit, "queued": flown is None,
            "ships": {sid: side.told(flown[sid].as_dict()) for sid in ships if sid in flown} if flown else {}}
@@ -208,25 +173,14 @@ def order_reply(fleet, t: float, unit: str, ships: list[str], orders: list, side
 
 
 def ordering(side: Side, fleet, ships: list[str]) -> None:
-    """A side may order only its own ships (MASTER, every ship): refused otherwise."""
+    """A side may order only its own ships (MASTER, every ship)."""
     theirs = [side.alias.get(sid, sid) for sid in ships if not side.own[fleet.c.row[sid]]]
     if theirs:
         raise OrderRefused(403, f"{', '.join(theirs[:3])}{'…' if len(theirs) > 3 else ''}: not {side.view or 'yours'} to order")
 
 
 def give_order(world, req: dict, side_of=None, overrule=None) -> dict:
-    """An order at the map's clock, for one ship or for every ship under a formation.
-    target: {bullseye, aer: [deg, deg, km]} (the ordering player's bullseye, so the point moves
-    with its frame), {unit} (one of the side's units, or one of its tracks), or {body}; or halt:
-    {bullseye} in place of a target, DECELERATE: turn and burn at g to rest in that bullseye's
-    frame, where she would come to rest, and hold there (a go-to, so it is an order like any
-    other). g of 0 (STOP): the order and the drive cut, she flies on as she goes. side_of
-    (scenario, fleet, view): the side's table (Side), kept (else made). g is the acceleration held, each ship capped at her most;
-    0 cuts the drive. free (no target): each gives up her place, onto an orbit of the body whose well
-    she is in, else coasting; free with a move: so once there. keep_target: only the g of the order they are flying changes. cold: true
-    folds their wings (they run cold, as long as their stores last), false spreads them.
-    A formation's ships each keep their offset from the formation as it stands now, so they
-    arrive laid out as they left, not on one point."""
+    """An order at the map's clock, for one ship or for every ship under a formation."""
     world.check()
     sc = world.scenarios.get(req.get("scenario") or "")
     if sc is None:
@@ -236,7 +190,7 @@ def give_order(world, req: dict, side_of=None, overrule=None) -> dict:
     unit, g, t = req.get("unit"), req.get("g"), req.get("t")
     switch = next((k for k in ("cold", "active") if isinstance(req.get(k), bool)), None)
     stance = {k: req[k] for k in ("stance", "profile") if k in req}
-    if "stance" in stance and req.get("frame"):      # guard: her post held in this bullseye's frame
+    if "stance" in stance and req.get("frame"):
         stance["frame"] = req["frame"]
     if (switch or stance) and isinstance(t, (int, float)):
         # wings folded or spread; active sensors swept (pinging) or not; a stance or combat profile
@@ -273,18 +227,18 @@ def give_order(world, req: dict, side_of=None, overrule=None) -> dict:
     if not isinstance(g, (int, float)) or g < 0 or not isinstance(t, (int, float)):
         raise OrderRefused(400, "an order needs t, and g of 0 or more")
     t = float(t)
-    with fleet.lock:                                 # the fleet flies on toward the order a moment, no more
+    with fleet.lock:
         tp = fleet.reach(t, ORDER_BUDGET_S)
     ships = order_ships(world, sc, fleet, unit)
     if not ships:
         raise OrderRefused(400, f"{unit!r} is not a ship in {sc.id}, nor a formation with ships under it")
     ordering(side, fleet, ships)
-    if req.get("keep_target"):                      # the telegraph: one order's g, or every order under the unit
+    if req.get("keep_target"):
         return order_reply(fleet, t, unit, ships, [Order(sid, t, "setg", g=float(g), source="map",
                                                          order_id=req.get("order_id")) for sid in ships], side)
     mode = req.get("mode") or "move"
     if g == 0 and mode != "turn":
-        if overrule is not None:                     # (the AI's later orders to them go: ai.AI.overrule)
+        if overrule is not None:
             overrule(sc, fleet, ships, t)
         return order_reply(fleet, t, unit, ships, [Order(sid, t, "coast", source="map") for sid in ships], side)
     s, _ = world.system(sc.system)
@@ -292,10 +246,10 @@ def give_order(world, req: dict, side_of=None, overrule=None) -> dict:
     halt = req.get("halt")
     if halt is not None:
         tg = halt_target(world, sc, fleet, player, ships, tp, float(g), (halt or {}).get("bullseye", "system"))
-    if "at_m" in tg:                                 # a point carried with a body (a halt)
+    if "at_m" in tg:
         target = tg
     elif "bullseye" in tg:
-        listed = world.bullseyes(sc.system, player, listed=True)        # not a deleted one
+        listed = world.bullseyes(sc.system, player, listed=True)
         if tg["bullseye"] not in listed:
             raise OrderRefused(400, f"no bullseye {tg['bullseye']!r} for {player!r}")
         brg, el, rng = (float(x) for x in tg["aer"])
@@ -305,7 +259,7 @@ def give_order(world, req: dict, side_of=None, overrule=None) -> dict:
                   "label": tg.get("label") or f"{round(brg) % 360:03d}° {tilt}, {rng:,.0f} km from {bname}"}
         if halt is not None:
             target.update(halt=True, label=f"hold {target['label']}")
-    elif "unit" in tg:                               # one of the side's units, or one of its tracks
+    elif "unit" in tg:
         cid = side.rows.get(tg["unit"]) or (tg["unit"] if tg["unit"] in side.units else None)
         c = sc.contacts.get(cid or "")
         if c is None or cid in order_units(unit) or cid in ships:
@@ -331,26 +285,26 @@ def give_order(world, req: dict, side_of=None, overrule=None) -> dict:
         # to keep station at the point (K while aiming; the usual attack-move still does)
         return ballistic_order(world, sc, fleet, side, unit, ships, t, tp, target, float(g), overrule, attack=mode == "attack")
     formation, offsets, anchor = len(ships) > 1 or unit not in ships, {sid: np.zeros(3) for sid in ships}, None
-    if formation or mode == "patrol":                # where it is now (where the fleet has got, if it is behind the clock)
+    if formation or mode == "patrol":
         flown = fleet.positions_at(tp)
         pos = world.table(sc.system).positions(tp)
         placed = contact_positions(sc, world.resolved(sc.system, sc.player, pos), pos, flown)
         at = [placed[u] for u in order_units(unit) if u in placed]
-        anchor = np.mean(at, axis=0) if at else None  # a group's: the middle of its units
-        if formation and anchor is not None:         # a formation (or a group): each ship keeps her place in it, as it stands,
+        anchor = np.mean(at, axis=0) if at else None
+        if formation and anchor is not None:
             offsets = {sid: flown[sid] - anchor for sid in ships}
             shape = world.formations.get(req.get("shape")) if world.formations else None
             aim = fleet._point(target, tp) if shape is not None and not shape.keep else None
-            if aim is not None and np.linalg.norm(aim - anchor) > 0:    # or takes the preset's shape, laid out on the move
+            if aim is not None and np.linalg.norm(aim - anchor) > 0:
                 at = shape.places(len(ships), aim - anchor)
                 offsets = {sid: at[k] for k, sid in enumerate(ships)}
-    if req.get("free") is True and mode == "move" and halt is None:    # there, free: an orbit in a well, else coasting
+    if req.get("free") is True and mode == "move" and halt is None:
         target.update(free=True, label=f"{target['label']}, then free")
-    if mode == "attack" and req.get("destroy") is True:     # on Destroy orders: the passed over and the wrecks too
+    if mode == "attack" and req.get("destroy") is True:
         target.update(attack=True, destroy=True, label=f"attack-move to {target['label']}, destroy")
-    elif mode == "attack":                           # aggressive the whole way, on Standing orders (the CAPTAIN reads it)
+    elif mode == "attack":
         target.update(attack=True, label=f"attack-move to {target['label']}")
-    elif mode == "patrol" and anchor is not None:    # to the point and back to where it is now, over and over
+    elif mode == "patrol" and anchor is not None:
         bid = target["bullseye"]
         az, el, rng = world.resolved(sc.system, player, pos, only=bid)[bid].aer(anchor)
         back = {"bullseye": bid, "player": player, "aer": [math.degrees(az) % 360, math.degrees(el), rng],
@@ -372,12 +326,7 @@ def ballistic_order(world, sc, fleet, side, unit: str, ships: list[str], t: floa
     """BALLISTIC: a move that keeps its speed. Every ship burns at g along one line for half the
     way, then her drive is cut and she coasts on through the target at the speed she reached: no
     braking, no order left to fly (a timed burn, as a scenario writes one, so the formation keeps
-    its shape). Aimed as a straight line, gravity left out: from where the formation is (the mean of
-    its ships) with its own drift, at where the target will be when she gets there (worked out again
-    until that settles); at a body, past it at the distance a go-to would stop short of it. As the
-    map's predictor aims it (web/src/lib/kepler.js ballisticAim). attack: an attack-move told to pass
-    on by. The burn is marked so, and she flies Ballistic orders: aggressive the whole way, and she
-    does not brake to keep station at the point (the usual attack-move flies Standing orders)."""
+    its shape)."""
     a = g * G0
     if a <= 0:
         raise OrderRefused(400, "a ballistic move needs g above 0")
@@ -391,7 +340,7 @@ def ballistic_order(world, sc, fleet, side, unit: str, ships: list[str], t: floa
             P = fleet._point(target, tp + T)
             if P is None:
                 raise OrderRefused(400, f"{target.get('label', 'the target')} is not there to aim at")
-            if "body" in target:                       # a flyby, not a collision
+            if "body" in target:
                 b = next((x for x in s if x.id == target["body"]), None)
                 across = np.cross([0.0, 0.0, 1.0], P - r0)
                 if np.linalg.norm(across) < 1.0:
@@ -400,7 +349,7 @@ def ballistic_order(world, sc, fleet, side, unit: str, ships: list[str], t: floa
                 P = P + stand * across / np.linalg.norm(across)
             D = P - r0 - v0 * T
             tb, was = math.sqrt(float(np.linalg.norm(D)) / a), T
-            T = 1.5 * tb                               # half the way burning, the rest at the speed reached
+            T = 1.5 * tb
             if abs(T - was) < 1e-9 * T:
                 break
     brg, el, _ = to_aer(D)
@@ -411,7 +360,7 @@ def ballistic_order(world, sc, fleet, side, unit: str, ships: list[str], t: floa
     label = f"attack-move, pass by {name}" if attack else f"ballistic to {name}"
     burn = {"bullseye": "system", "bearing": math.degrees(brg), "elevation": math.degrees(el), "g": g, "duration_s": tb}
     if attack:
-        burn["attack"] = True                         # aggressive the whole way; she does not brake to station
+        burn["attack"] = True
     orders = [Order(sid, t, "burn", burn=burn, source="map", order_id=oid, by=unit) for sid in ships]
     out = order_reply(fleet, t, unit, ships, orders, side)
     return {**out, "ballistic": {"burn_s": tb, "there_s": T, "label": label, "attack": attack}}
@@ -420,8 +369,8 @@ def ballistic_order(world, sc, fleet, side, unit: str, ships: list[str], t: floa
 def turn_order(world, sc, fleet, side, unit: str, ships: list[str], t: float, tp: float, target: dict, player: str,
                overrule=None) -> dict:
     """TURN: each ship's hull pointed at the target (a point off a bullseye, a unit, a body) as it
-    stands at t, and nothing flown: a ship flying an order drops it (her drive cut, she flies on as
-    she goes); one holding station turns where she holds."""
+    stands at t, and nothing flown: a ship flying an order drops it (her drive cut, she flies on
+    as she goes); one holding station turns where she holds."""
     with fleet.lock:
         pic = fleet.picture(tp)
     pos = world.table(sc.system).positions(tp)
@@ -452,8 +401,7 @@ def turn_order(world, sc, fleet, side, unit: str, ships: list[str], t: float, tp
 
 
 def queue_tails(fleet, ships: list[str], tp: float, t: float) -> dict[str, str]:
-    """For each ship flying an order at tp, the order a new one queued at t follows: the last queued
-    after hers (orders.QUEUE), else hers."""
+    """For each ship flying an order at tp, the order a new one queued at t follows."""
     B = fleet.book
     with fleet.lock:
         mver = fleet.picture(tp)["mver"]
@@ -471,11 +419,7 @@ def queue_tails(fleet, ships: list[str], tp: float, t: float) -> dict[str, str]:
 
 def halt_target(world, sc, fleet, player: str, ships: list[str], t: float, g: float, bid: str) -> dict:
     """DECELERATE: where ships flying as one come to rest in a frame, braking at g (the slowest's
-    most, if less) from how they move in it at t, held there. The frame is the bullseye's (a point
-    fixed in it moves as it does: its origin carried, its axes turned); the star centre's is no
-    frame to stop in (she would shed her orbit), so then it is the body that pulls on her hardest,
-    the star aside, and the point is carried with it. As a target: {bullseye, aer [deg, deg, km]},
-    or {body, at_m}."""
+    most, if less) from how they move in it at t, held there."""
     if bid not in world.bullseyes(sc.system, player, listed=True):
         raise OrderRefused(400, f"no bullseye {bid!r} for {player!r}")
     table = world.table(sc.system)
@@ -530,28 +474,28 @@ class SimHost:
             return self.frame(req, conn)
         if kind == "level":
             return self.level(payload)
-        if kind == "levels":                           # how each running level's clock stands
+        if kind == "levels":
             return {lid: c.as_dict() for lid, c in self.clocks.items()}
-        if kind in ("order", "engagement"):            # on a running level: at its moment
+        if kind in ("order", "engagement"):
             payload = self.at_clock(payload)
         if kind in ("order", "withdraw", "dismiss", "level"):
-            self._shared.clear()                         # what was pictured may have changed
+            self._shared.clear()
         if kind == "order":
             try:
                 out = {"ok": True, "reply": give_order(self.world, payload, self._side, self.ai.overrule)}
                 return out
             except OrderRefused as e:
                 return {"ok": False, "status": e.status, "detail": e.detail}
-        if kind == "withdraw":                         # an order from the map taken back (Fleet.withdraw)
+        if kind == "withdraw":
             sc = self.world.scenarios.get(payload.get("scenario") or "")
             fleet = self.world.fleet(sc) if sc else None
             if fleet is None:
                 return {"ok": False}
             side = self._side(sc, fleet, self.world.side(sc, payload.get("view"), payload.get("player")))
-            if side.view != picture.MASTER:              # a side cannot unmake what it ordered: it stops, or decelerates
+            if side.view != picture.MASTER:
                 return {"ok": False, "status": 403, "detail": "only MASTER takes an order back; stop (Z) or decelerate (X) instead"}
             return {"ok": bool(fleet.withdraw(payload.get("order_id") or ""))}
-        if kind == "dismiss":                          # an old track removed by its side, until she is seen again
+        if kind == "dismiss":
             sc = self.world.scenarios.get(payload.get("scenario") or "")
             fleet = self.world.fleet(sc) if sc else None
             if fleet is None:
@@ -565,14 +509,14 @@ class SimHost:
         if kind == "close":
             self._encoders.pop(payload, None)
             return None
-        if kind == "bullseye":                          # made or deleted on the map (the web side saved it)
+        if kind == "bullseye":
             player, made = payload["player"], self.world.made.get(payload["player"], {})
             if "make" in payload:
                 self.world.make_bullseye(player, payload["make"], save=False)
             elif payload["drop"] in made:
                 self.world.drop_bullseye(player, payload["drop"], save=False)
             return None
-        if kind == "profile":                           # made, changed or deleted on the map (the web side saved it)
+        if kind == "profile":
             if "make" in payload:
                 d = payload["make"]
                 self.world.keep_profile(profiles.make(d, d["player"]), save=False)
@@ -614,7 +558,7 @@ class SimHost:
             **{k: (each[0][k] if all(s[k] == each[0][k] for s in each) else None) for k in ("stance", "profile")},
             "stances": {s: sum(x["stance"] == s for x in each) for s in dict.fromkeys(x["stance"] for x in each)},
             "profile_name": each[0]["profile_name"] if all(x["profile"] == each[0]["profile"] for x in each) else None}
-        if len(ships) == 1:                              # her combat state at t (astrum/combat.py), and her MINERVA's node
+        if len(ships) == 1:
             with fleet.lock:
                 out["combat"] = fleet.combat.state(fleet, fleet.c.row[ships[0]], t)
             out["minerva"] = self.ai.place(sc, fleet, ships[0], t)
@@ -622,12 +566,7 @@ class SimHost:
 
     # ---- the levels ------------------------------------------------------------------------------
     def level(self, req: dict) -> dict:
-        """The host's hand on a level's clock. start: its clock made at the level's start, running
-        at its warp, or req["warp"] (nothing ticks before); run, pause; warp: at req["warp"]; tick: the battle
-        tick at req["tick_s"] (one of the MINERVA's ticks); combat: on or off (req["combat"]: off, no
-        ship enters an engagement, and one in it leaves); restart: from its
-        start again, its fleets built afresh from their scenarios; stop: no clock, no fleets.
-        Returns {ok, clock} (clock None once stopped)."""
+        """The host's hand on a level's clock."""
         lv = self.world.levels.get(req.get("id") or "")
         if lv is None:
             return {"ok": False, "status": 404, "detail": f"no level {req.get('id')!r}"}
@@ -651,11 +590,11 @@ class SimHost:
         elif do == "combat" and isinstance(req.get("combat"), bool):
             clock.set(combat=req["combat"])
         elif do in ("restart", "stop"):
-            for sc in lv.scenarios:                      # its fleets go; the next ask builds them afresh
+            for sc in lv.scenarios:
                 self.world.fleets.pop(sc, None)
                 for key in [k for k in self._dismissed if k[0] == sc]:
                     del self._dismissed[key]
-            self.world.played(lv.id, do)               # let go of its copy (restart: copied afresh)
+            self.world.played(lv.id, do)
             if do == "stop":
                 del self.clocks[lv.id]
                 return {"ok": True, "clock": None}
@@ -682,12 +621,7 @@ class SimHost:
 
     # ---- a picture ------------------------------------------------------------------------------
     def frame(self, req: dict, conn=None) -> str:
-        """One picture of the system for the map, as JSON text. Ships go as what changed since
-        this connection's last picture (full: false); its first, and any after the system, the
-        scenario or the data changed, has everything (full: true). If the fleet cannot be got to
-        the moment within FRAME_BUDGET_S, the picture is of the moment it reached (behind_s).
-        A running level's picture is made once per side and moment (moments SHARE_WALL_S of its
-        wall time apart) and shared by every map of that side: only the changes are each its own."""
+        """One picture of the system for the map, as JSON text."""
         world = self.world
         world.check()
         sid = req.get("system")
@@ -696,7 +630,7 @@ class SimHost:
             return json.dumps({"error": f"no system {sid!r}", "system": sid})
         s, eph = got
         lid, clock, key = req.get("level"), None, None
-        if lid is not None:                              # a level's: at its moment, and of its scenario there
+        if lid is not None:
             lv, clock = world.levels.get(lid), self.clocks.get(lid)
             if lv is None or clock is None or sid not in (x.id for x in lv.systems):
                 return json.dumps({"error": f"level {lid!r} is not running" if lv else f"no level {lid!r}",
@@ -704,7 +638,7 @@ class SimHost:
             now = clock.now()
             warp = 0.0 if clock.paused else clock.warp
             t = now + warp * min(max(float(req.get("lead") or 0.0), 0.0), LEAD_WALL_S)
-            if warp > 0:                                 # on the side's shared moments (as far apart as the pushes, if it says)
+            if warp > 0:
                 q = warp * min(max(float(req.get("step") or SHARE_WALL_S), 0.005), 1.0)
                 t = math.ceil(t / q) * q
             sc = world.scenarios.get(lv.scenario_in(sid) or "")
@@ -716,7 +650,7 @@ class SimHost:
         switches = resolve(world.config["picture"], req.get("picture"))
         if clock is not None:
             key = (lid, sid, side.view if side else None, req.get("player"), t, tuple(sorted(switches.items())),
-                   world.version, id(fleet), fleet.book.before(t + 2e-6) if fleet is not None else 0)   # (orders up to t: the AI's are ahead)
+                   world.version, id(fleet), fleet.book.before(t + 2e-6) if fleet is not None else 0)
         pic = self._shared.get(key) if key is not None else None
         if pic is None:
             pic = self._picture(sid, s, eph, sc, fleet, side, t, switches, req.get("player"))
@@ -730,22 +664,20 @@ class SimHost:
         if fleet is not None:
             ships, full = enc.encode(fleet, pic["cols"], pic["names"], (sid, sc.id, world.version, id(fleet), side.view, *sorted(switches.items())),
                                      side.alias)
-            if full or pic["tracks"] != enc.tracks:      # its tracks as it knows them: when that changes
+            if full or pic["tracks"] != enc.tracks:
                 out["tracks"] = enc.tracks = pic["tracks"]
         else:
             enc.key = None
         return pic["head"] + ", " + json.dumps({"ships": ships, "full": full, **out})[1:]
 
     def _picture(self, sid: str, s, eph, sc, fleet, side, t: float, switches: dict, player) -> dict:
-        """A side's picture at t, all but what is each map's own: {head: the message, cols and
-        names: its ships' figures (each map is sent what changed of them), tracks}."""
         world = self.world
         asked, cols, names, tracks, flown = t, None, {}, {}, {}
         if fleet is not None:
             t, ids, cols, flown, seen = self._ships_at(fleet, t, side.own, side.view, side.friendly, switches, side.knows)
             names, tracks = side.picture(seen)
         table = world.table(sid)
-        states = table.states(t) if hasattr(table, "states") else None    # the table: what the fleet flew among
+        states = table.states(t) if hasattr(table, "states") else None
         pos = {k: p for k, (p, _) in states.items()} if states else table.positions(t)
         bulls = world.resolved(sid, player, pos)
         contacts = {}
@@ -767,7 +699,6 @@ class SimHost:
         return {"head": head, "cols": cols, "names": names, "tracks": tracks}
 
     def _side(self, sc, fleet, view: str) -> Side:
-        """The side's table of the scenario (Side), kept while the data and the fleet stand."""
         key = (sc.id, id(fleet), self.world.version, len(fleet.c.row), view)
         got = self._sides.get(key)
         if got is None:
@@ -777,10 +708,6 @@ class SimHost:
         return got
 
     def _ships_at(self, fleet, t: float, own, view: str = "", friendly=None, switches: dict | None = None, knows=None):
-        """The ships at t (or as near as the fleet could be got), as the player is shown them
-        (astrum/picture.py): (the moment, ids, their figures, {id: position}). Read off the
-        timeline, the fleet got ready for it first (Fleet.reach). switches: config.toml [picture],
-        as the map asked for it."""
         with fleet.lock:
             t = fleet.reach(t, FRAME_BUDGET_S)
             pic = fleet.picture(t)
@@ -794,19 +721,14 @@ class SimHost:
 
 
 def front_of(t0: float, now: float, warp: float, tick_s: float | None = None) -> float:
-    """Where the run-ahead keeps a fleet's front edge: the clock's wall time ahead at its warp
-    (LOOKAHEAD_WALL_S, within LOOKAHEAD_S), on the block grid; while ships are engaged (tick_s, the
-    battle tick), near the clock (ENGAGED_WALL_S, at least a tick), on the tick's grid: an order
-    mid-battle sets back whom she fights, and the CAPTAIN decides for them again at the front."""
+    """Where the run-ahead keeps a fleet's front edge."""
     wall, lo, step = (LOOKAHEAD_WALL_S, LOOKAHEAD_S[0], BLOCK_S) if tick_s is None else (ENGAGED_WALL_S, tick_s, tick_s)
     ahead = min(max(warp * wall, lo), LOOKAHEAD_S[1])
     return t0 + math.ceil((now + ahead - t0) / step - 1e-9) * step
 
 
 class RunAhead:
-    """The levels' tick, in a thread of its own: keeps every running level's fleets ahead of its
-    clock, watched or not, and gives the AI the level's moment (Pictures.clock). The compiled step
-    lets go of the interpreter, so pictures and orders are answered while it flies."""
+    """The levels' tick, in a thread of its own."""
 
     def __init__(self, host):
         self.host, self.world = host, host.world
@@ -834,14 +756,14 @@ class RunAhead:
                     if f is None:
                         continue
                     target = front_of(f.t0, now, warp, clock.tick_s if self.host.ai.engaged(f) else None)
-                    if f.t < target - 1e-6 or f.mending is not None:    # behind, or an order's rows still on their way
+                    if f.t < target - 1e-6 or f.mending is not None:
                         f.keep_timeline()
                         f.advance(max(target, f.t), budget_s=0.02, view=lambda _: None)
                         busy = True
-                    with f.lock:                         # what every side saw of what was just flown
+                    with f.lock:
                         f.sweeper.catch_up()
             if busy:
-                time.sleep(0.001)                         # let a picture or an order waiting on the fleet in first
+                time.sleep(0.001)
             else:
                 self._wake.wait(0.1)
                 self._wake.clear()
@@ -849,7 +771,7 @@ class RunAhead:
 
 class Arrivals:
     """Flies ahead every time to target the fleets' flight asked for (Fleet.arrivals), in a thread
-    of its own: the fleet's lock is held only to take a question and to give its answer."""
+    of its own."""
 
     def __init__(self, world):
         self.world = world
@@ -866,13 +788,13 @@ class Arrivals:
                 if f.asked:
                     try:
                         f.arrivals()
-                    except Exception:                     # one bad question: told, and the rest still answered
+                    except Exception:
                         traceback.print_exc()
 
 
 # ---- the two ways to run it ------------------------------------------------------------------------
 class InlineSim:
-    """The SimHost in the server's own process: its world is the server's."""
+    """The SimHost in the server's own process."""
 
     def __init__(self, world, run_ahead: bool = False):
         self.host = SimHost(world, run_ahead)
@@ -885,8 +807,6 @@ class InlineSim:
 
 
 def _child(conn, config: dict, run_ahead: bool) -> None:
-    """The simulation's process: its own World, a SimHost (with its run-ahead worker, if asked),
-    and requests over the pipe, each answered in a thread of a small pool."""
     from concurrent.futures import ThreadPoolExecutor
     from .app import World
     world = World(config)
@@ -897,7 +817,7 @@ def _child(conn, config: dict, run_ahead: bool) -> None:
     def answer(rid, kind, payload):
         try:
             out = (rid, True, host.handle(kind, payload))
-        except Exception as e:                           # say what went wrong, keep serving
+        except Exception as e:
             out = (rid, False, f"{type(e).__name__}: {e}")
         with send:
             conn.send(out)
@@ -914,7 +834,7 @@ def _child(conn, config: dict, run_ahead: bool) -> None:
 
 
 class ProcessSim:
-    """The SimHost in a process of its own: the web server's process only talks."""
+    """The SimHost in a process of its own."""
 
     def __init__(self, config: dict, run_ahead: bool = True):
         import multiprocessing as mp
