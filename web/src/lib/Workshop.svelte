@@ -134,15 +134,12 @@
   const ROLE_FOR = { star: 'star', planet: 'world', dwarf: 'dwarf', moon: 'moon', station: 'station' };
 </script>
 
-<aside class="glass strong" data-ui>
-  <header>
-    <h1>Workshop</h1>
-    <button class="x" on:click={onexit} title="Back to levels">✕</button>
-  </header>
+<aside class="glass strong rise" data-ui>
+  <p class="strip"><b>//</b>Workshop<span><button class="x" on:click={onexit} title="Back to levels">✕</button></span></p>
 
   <section>
     <h2>System</h2>
-    <label class="f"><span>Id (file name)</span><input bind:value={doc.system.id} on:change={changed} /></label>
+    <label class="f" title="Its file: data/systems/{doc.system.id}.toml"><span>Id</span><input bind:value={doc.system.id} on:change={changed} /></label>
     <label class="f"><span>Name</span><input bind:value={doc.system.name} on:change={changed} /></label>
     <label class="f"><span>Clock starts</span><input bind:value={doc.system.epoch} placeholder="J2000 or 2026-10-19T00:00:00Z" on:change={changed} /></label>
     <label class="f"><span>Frame</span>
@@ -222,7 +219,7 @@
       </div>
     {/each}
     <div class="add">
-      <select bind:value={preset}>
+      <select bind:value={preset} title="A new body orbits the open card, or the root">
         <option value="">Add a body from a preset…</option>
         {#each Object.entries(presetGroups) as [kind, list]}
           <optgroup label={kind}>{#each list as [id, label]}<option value={id}>{label}</option>{/each}</optgroup>
@@ -230,7 +227,6 @@
       </select>
       <button on:click={addBody} disabled={!preset}>Add</button>
     </div>
-    <p class="hint">A new body orbits the open card, or the root.</p>
   </section>
 
   <section>
@@ -287,13 +283,12 @@
 <style>
   aside {
     position: fixed; top: 64px; left: 20px; bottom: 20px; width: 420px; overflow: auto; z-index: 25;
-    padding: 14px 16px; --accent: var(--fuchsia); }
-  header { display: flex; justify-content: space-between; align-items: baseline; }
-  h1 { font-family: var(--display); font-weight: 600; font-size: 22px; margin: 0; }
-  h2 { font-family: var(--display); font-weight: 400; font-size: 14px; color: var(--dim); margin: 0 0 8px; }
-  h3 { font-family: var(--display); font-weight: 400; font-size: 12px; color: var(--dim); margin: 8px 0 2px; }
-  .n { color: var(--violet); filter: brightness(1.5); margin-left: 6px; }
-  section { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line-strong); display: grid; gap: 5px; }
+    padding: 16px 20px 18px; --accent: var(--fuchsia); }
+  h2 { font-weight: 400; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin: 0 0 6px; }
+  h3 { font-weight: 400; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); margin: 8px 0 2px; }
+  .n { color: var(--violet); filter: brightness(1.5); margin-left: 6px; letter-spacing: 0; }
+  section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 5px; }
+  .strip + section { margin-top: 4px; padding-top: 0; border-top: 0; }
   .f { display: grid; grid-template-columns: 7.5em 1fr; gap: 6px; align-items: center; }
   .f > span { color: var(--dim); }
   input, select { background: var(--void); color: var(--ink); border: 1px solid var(--line-strong); font: inherit; padding: 2px 4px; min-width: 0; }
@@ -306,7 +301,7 @@
   button:hover:not(:disabled) { color: var(--ink); }
   button:disabled { opacity: 0.4; }
   .x:hover { color: var(--fuchsia); }
-  .card { border-left: 1px solid var(--line-strong); padding-left: 8px; }
+  .card { border-left: 1px solid var(--line); padding-left: 8px; }
   .card.open { border-left-color: var(--violet); }
   .card.bad { border-left-color: var(--fuchsia); }
   .row { display: grid; grid-template-columns: 10px auto 1fr; gap: 8px; align-items: center; width: 100%; }
@@ -320,13 +315,12 @@
   .del:hover { color: var(--fuchsia) !important; }
   .add { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 6px; }
   .add button, .act { color: var(--violet); filter: brightness(1.5); }
-  .hint { margin: 0; color: var(--dim); font-size: 10px; }
   .check { gap: 3px; }
   .check button { font-size: 11px; line-height: 1.35; }
   .err { color: var(--pink); }
   .warn { color: var(--warn-text); }
   .good { color: var(--ok); margin: 0; }
-  footer { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line-strong); display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  footer { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
   .save { color: var(--ink); font-family: var(--display); font-size: 14px; box-shadow: inset 0 -1px 0 var(--fuchsia); }
   .over { color: var(--fuchsia); }
   .status { flex-basis: 100%; margin: 0; color: var(--dim); font-size: 11px; overflow-wrap: anywhere; }
