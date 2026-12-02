@@ -15,7 +15,6 @@
   --engage: #ff3046;
   --relay: #3ddc84;
   --ok: #5fd38d;
-  --warn: #ffd27a;
   --heat: #ff8a5c;
   --silver: #c9cfd8;
   --gold: #e3c45a;
@@ -27,6 +26,7 @@
   --raised: color-mix(in srgb, var(--surface) 94%, transparent);
   --raised-2: color-mix(in srgb, var(--surface) 93%, var(--ink));
   --band: color-mix(in srgb, var(--ink) 3.5%, transparent);
+  --warn: var(--pink);                     /* a warning: findings, a lag, a short tank */
   --warn-text: color-mix(in srgb, var(--warn) 55%, var(--ink));
   --sheet: linear-gradient(115deg, color-mix(in srgb, var(--surface) 97%, transparent) 0%,
     color-mix(in srgb, var(--void) 92%, transparent) 60%, color-mix(in srgb, var(--fuchsia) 8%, var(--void)) 100%);
