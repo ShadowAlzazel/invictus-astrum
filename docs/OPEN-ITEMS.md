@@ -2,20 +2,20 @@
 
 What waits on the owner's answer, and what has been answered. An item leaves "Waiting" for
 "Answered" with its date and the answer, in the same commit as whatever the answer changes.
-Ours to build is in `docs/REFACTORS.md` (by number) and `docs/COMBAT.md` (Open).
+Ours to build is in `docs/ROADMAP.md`, each item with the answers it waits on.
 
 ## Waiting on the owner
 
 | # | Question | As it is today | Where |
 |---|---|---|---|
 | 1 | **The spine against light.** Light blinds (dazzle, a heated window, both while held) and burns radiators; a mount is lost only to a cracked window (~234 km) or the spine. With each ship going on to the next target at once, LF-1 takes all ten raiders within half an hour at 10, 30 and 60 s and loses none; TF-2 loses six. Is that the balance wanted? | The wreck rule (blind and no radiators is out) stands. | `astrum/damage.py`, COMBAT.md (the Venus action) |
-| 2 | **Where a hit lands.** (Each class's own `[damage.share]` and a shooter's `[damage.spread]`, now in the data, not yet read.) Her silhouette and attitude by basic shapes from her class's layout, in place of shares by kind; light on radiators by her profile and angle; her crew (§8.2) and prompt upset (§8.5). | A channel lands on a kind of system by its share of her (TEMPORARY). | `data/ships/rules.toml` [damage.share], REFACTORS 24 |
+| 2 | **Where a hit lands.** (Each class's own `[damage.share]` and a shooter's `[damage.spread]`, now in the data, not yet read.) Her silhouette and attitude by basic shapes from her class's layout, in place of shares by kind; light on radiators by her profile and angle; her crew (§8.2) and prompt upset (§8.5). | A channel lands on a kind of system by its share of her (TEMPORARY). | `data/ships/rules.toml` [damage.share], ROADMAP C3 |
 | 3 | **The damage figures** (data/ships/prototype.toml: not canon, under the class files). (Each class's `[damage]`: hp_mj, and per kind hits, damaged out or degraded, repairable, repair_s; the crew tiers' detect_k, repair_k, surrender_at: data, est., not yet read.) Hit points by rate, the citadel's factor, radiators by class. | 15,000 / 5,000 / 3,000 / 2,000 MJ (line, frigate, auxiliary, unrated); citadel 2x (TEMPORARY); radiators by class ([damage.systems.radiator] count: 2, AESHNA 4, BACILLUS 4, SALTICIDAE 8; her thermal store shed through all of them). | `data/ships/rules.toml` [damage], each class's `[damage.systems.radiator]` |
 | 4 | **Salvage, the tender, the tug** (COMBAT.md, After the fight). The tug's class (name, thrust, TAIYOMI's exhaust velocity: ~380 km/s est. from 100 km/s on 1,500 of 6,500 t); the tender's swap rate and ELYTRA stock; a wreck brought back in the field, or only at a base; what a towed ship's own drive may do. | Her crew repairs what her class says; destroyed, and a wreck's, stays out. COCCINELLA's figures in her class file, the blanks hers. | COMBAT.md, data/ships/classes/coccinella.toml, docs/canon/TUG_AND_FUEL.md |
 | 5 | **The drive's tiers at her rear.** She tanks more there. | Damaged 25, disabled 82.7, destroyed 165.4 MJ/m² (est., twice a hull's). | `data/ships/rules.toml` [damage.systems] |
 | 6 | **How hard she burns into a pass,** as a profile's setting ("the pass is expensive", 24 October). | Half the way at her cruise g. | `data/profiles.toml`, COMBAT.md |
 | 7 | **The lost node's wait.** | `wait_s = 600`, TESTING (root and Ballistic orders). | `data/profiles.toml` |
-| 8 | **Projectiles' figures.** Mass, g, burn time, payload, burst radius, seeker; whether point defence sees only what the sweep sees. | Launched and logged, not flown. | COMBAT.md, REFACTORS 23 |
+| 8 | **Projectiles' figures.** Mass, g, burn time, payload, burst radius, seeker; whether point defence sees only what the sweep sees. | Launched and logged, not flown. | COMBAT.md, ROADMAP C2 |
 | 9 | **A battery with no cycle in its data.** | `cycle_s = 60`, TEMPORARY. | `data/minerva.toml` |
 | 10 | **The heat figures.** What a ship sheds with her wings folded; how fast her store empties spread. | `cold_share = 0.01`, `recover = 4`, TEMPORARY. | `data/ships/rules.toml` |
 | 11 | **Old Forest and SALTICIDAE figures** not yet stated: aim (YGGDRASIL, HOLZWEIBER, DRYAD), quiet load (those and SALTICIDAE), whether a DRYAD has wings. | Marked `est`, TEMPORARY, each with a note. | `data/ships/classes/` |

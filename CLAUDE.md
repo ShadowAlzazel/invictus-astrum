@@ -15,10 +15,11 @@ Where it is going:
   functions on the server; no game logic in the browser.
 - **The sim process never depends on the network.** It flies, builds pictures and reads orders.
   Accounts, lobbies, the order gate and the pushing of pictures are the web process's.
-- **Later:** saving and resuming, combat resolved on the server, the networking corona, real
-  accounts. Not before they are asked for.
+- **Later:** saving and resuming, the networking corona, real accounts. Not before they are asked
+  for. `docs/ROADMAP.md` has what is left and what each waits on.
 
-`README.md` is how to run it; `docs/SIMULATION.md` how the simulation works; `docs/COMBAT.md` where
+`README.md` is how to run it; `docs/ANATOMY.md` the parts and how they fit (start there);
+`docs/SIMULATION.md` how the simulation works; `docs/ROADMAP.md` what is left; `docs/COMBAT.md` where
 combat and the ship AI are going; `docs/DEVOPS.md` the development loop; `docs/NOTES.md` the owner's
 own notes and ideas; `docs/OPEN-ITEMS.md` what waits on the owner's answer, and what was answered;
 `docs/CLAUDE-CHATS.txt` checkpoints and notes the owner kept from earlier chats.
@@ -76,8 +77,10 @@ what it did.
 
 ## The code
 
-- Match the code around it: short, plain, no more comments than its neighbours. Docstrings say
-  what a thing is and does, in sentences. A ship is "she".
+- Names carry the meaning: a function, a class and a variable read as what they are. A docstring
+  is one clause, where the name cannot say it all; a comment only for what the code cannot show (a
+  figure's source or units, an estimate, a workaround, a why that would be lost). How the parts
+  fit is `docs/ANATOMY.md`, kept with the code. A ship is "she".
 - Data over code: a figure lives once, in `data/`, and is derived everywhere else
   (`astrum/armoury.py`, `astrum/drives.py`, `astrum/ships.py`).
 - Tests that pin a figure move with the data, in the same commit.

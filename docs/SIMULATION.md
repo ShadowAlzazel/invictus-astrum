@@ -438,7 +438,7 @@ How it got here, on the container that develops it (each run side by side with t
 | a picture | 7–9 ms | 4–5 |
 | the sim process live at 1 h/s | three quarters of a core | a quarter |
 
-The git log has each change, with its figures. `docs/REFACTORS.md` lists what is left.
+The git log has each change, with its figures. `docs/REFACTORS.md` logs what was done, `docs/ROADMAP.md` what is left.
 
 ## On the wire
 
