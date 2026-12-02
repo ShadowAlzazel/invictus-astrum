@@ -102,7 +102,7 @@
 
 <div class="cp" data-ui>
   <header class="top">
-    <p><span class="sl">//</span> Combat profiles <span class="sl">/</span> <b>{profile?.name ?? '…'}</b></p>
+    <p><span class="sl">//</span> Combat profiles</p>
     <span class="who">MINERVA · read here · made in Settings, Combat</span>
     <button class="close" on:click={onback} title="Back to the menu (Esc)"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg></button>
   </header>
@@ -115,8 +115,6 @@
         <span class="sub">{p.targets.join(', ')}{p.engagement ? '' : ` · flies ${data.profiles.find((x) => x.id === p.map)?.name ?? p.map}`}{p.after ? ` · after: ${p.after}` : ''}{p.root ? ' · the root' : p.player ? ' · yours' : ''}</span>
       </button>
     {/each}
-    <p class="note"><b>MINERVA</b> is her ship AI: one automaton. Her <b>ReadyStance</b> is where she stands out of combat: her readiness, what takes her into combat, and what she does once out of it. It is ordered to a ship or a formation and passed down its chain; none ordered, she holds ground.</p>
-    <p class="note">Her <b>profile</b> is what she does in combat: the engagement in the middle, its nodes and the conditions between them, whom she engages and how far out. The CAPTAIN moves her through it and gives each node's orders.</p>
   </aside>
 
   <main class="rise" style="--delay:80ms">
@@ -127,7 +125,7 @@
         <div class="stances">
           <span class="dim">ReadyStance</span>
           {#each Object.values(data.minerva.stances) as s (s.id)}
-            <button class:on={s.id === stance} on:click={() => (stance = s.id)} title={s.text}>{s.label}{s.id === data.minerva.stance ? ' ·' : ''}</button>
+            <button class:on={s.id === stance} on:click={() => (stance = s.id)} title="{s.text}{s.id === data.minerva.stance ? ' (the default: none ordered)' : ''}">{s.label}{s.id === data.minerva.stance ? ' ·' : ''}</button>
           {/each}
         </div>
       </section>
@@ -138,17 +136,16 @@
             <path d="M0,0 L10,5 L0,10 z" fill="currentColor" /></marker>
         </defs>
         <rect class="region" x={X0 - NW / 2 - 22} y={TOP - 34} width={layout.exitX - (X0 - NW / 2 - 22) + 22} height={layout.busY - TOP + 50} />
-        <text class="cap" x={X0 - NW / 2 - 10} y={TOP - 16}>engagement · {profile.name}</text>
+        <text class="cap" x={X0 - NW / 2 - 10} y={TOP - 16}>engagement</text>
 
         <g class="ready" style="--tone: {rs.readiness === 1 ? 'var(--engage)' : rs.readiness === 2 ? 'var(--fuchsia)' : 'var(--violet)'}">
-          <rect x={layout.ready.x - 98} y={layout.ready.y - 70} width="196" height="140" />
+          <rect x={layout.ready.x - 98} y={layout.ready.y - 66} width="196" height="132" />
           <text class="cap2" x={layout.ready.x - 86} y={layout.ready.y - 50}>readystance</text>
-          <text class="lbl" x={layout.ready.x - 86} y={layout.ready.y - 29}>{rs.label}</text>
-          <text class="q" x={layout.ready.x - 86} y={layout.ready.y - 9}>readiness {ROMAN[rs.readiness]}</text>
-          <text class="dimt" x={layout.ready.x - 86} y={layout.ready.y + 8}>{QUARTERS[rs.readiness]}</text>
-          <text class="dimt" x={layout.ready.x - 86} y={layout.ready.y + 26}>enters on {ENTER[rs.enter]}</text>
-          {#if rs.enter !== 'never'}<text class="dimt" x={layout.ready.x - 86} y={layout.ready.y + 42}>within {sayReach(reach(profile, stance))}{profile.range?.[stance] != null ? ' (profile)' : ''}</text>{/if}
-          {#if !rs.moves}<text class="dimt" x={layout.ready.x - 86} y={layout.ready.y + 58}>never moves: hull turned</text>{/if}
+          <text class="q" x={layout.ready.x - 86} y={layout.ready.y - 24}>readiness {ROMAN[rs.readiness]}</text>
+          <text class="dimt" x={layout.ready.x - 86} y={layout.ready.y - 4}>{QUARTERS[rs.readiness]}</text>
+          <text class="dimt" x={layout.ready.x - 86} y={layout.ready.y + 16}>enters on {ENTER[rs.enter]}</text>
+          {#if rs.enter !== 'never'}<text class="dimt" x={layout.ready.x - 86} y={layout.ready.y + 32}>within {sayReach(reach(profile, stance))}{profile.range?.[stance] != null ? ' (profile)' : ''}</text>{/if}
+          {#if !rs.moves}<text class="dimt" x={layout.ready.x - 86} y={layout.ready.y + 48}>never moves: hull turned</text>{/if}
         </g>
         {#if rs.enter !== 'never'}
           {@const s = layout.at[eng.start]}
@@ -176,18 +173,21 @@
           <text class="cap2" x={layout.after.x - 90} y={layout.after.y - 17}>after{profile.after ? ' (profile)' : ''}</text>
           <text class="lbl" x={layout.after.x - 90} y={layout.after.y + 3}>{after}</text>
           {#each wrap(data.afters[after], 30) as l, k}<text class="dimt" x={layout.after.x - 90} y={layout.after.y + 20 + 13 * k}>{l}</text>{/each}
-          <path class="home" d="M{layout.after.x},{layout.after.y + 16 + 13 * wrap(data.afters[after], 30).length} L{layout.after.x},{layout.H - 14} L{layout.ready.x},{layout.H - 14} L{layout.ready.x},{layout.ready.y + 72}" marker-end="url(#cp-arr)" />
+          <path class="home" d="M{layout.after.x},{layout.after.y + 16 + 13 * wrap(data.afters[after], 30).length} L{layout.after.x},{layout.H - 14} L{layout.ready.x},{layout.H - 14} L{layout.ready.x},{layout.ready.y + 68}" marker-end="url(#cp-arr)" />
           <text class="dimt" x={(layout.after.x + layout.ready.x) / 2} y={layout.H - 20} text-anchor="middle">back to her ReadyStance</text>
         </g>
       </svg>
 
-      <section class="legend">
-        <div><h3>Conditions</h3>
+      <details class="legend">
+        <summary>How to read it</summary>
+        <p class="note"><b>MINERVA</b> is her ship AI: one automaton. Her <b>ReadyStance</b> is where she stands out of combat: her readiness, what takes her into combat, and what she does once out of it. It is ordered to a ship or a formation and passed down its chain; none ordered, she holds ground.</p>
+        <p class="note">Her <b>profile</b> is what she does in combat: the engagement in the middle, its nodes and the conditions between them, whom she engages and how far out. The CAPTAIN moves her through it and gives each node's orders.</p>
+        <div class="glossary"><div><h3>Conditions</h3>
           <dl>{#each used as c}<dt>{c}</dt><dd>{data.conditions[c]}</dd>{/each}</dl></div>
         <div><h3>Actions</h3>
           <dl>{#each acts as a}<dt>{a}</dt><dd>{data.actions[a]}</dd>{/each}
-            <dt>tick</dt><dd>engaged, every {data.minerva.engaged_s} s near her envelope, else by how fast she closes (at most {data.minerva.block_s / 60} min); a battery fires again after {data.minerva.cycle_s} s</dd></dl></div>
-      </section>
+            <dt>tick</dt><dd>engaged, every {data.minerva.engaged_s} s near her envelope, else by how fast she closes (at most {data.minerva.block_s / 60} min); a battery fires again after {data.minerva.cycle_s} s</dd></dl></div></div>
+      </details>
     {/if}
   </main>
 </div>
@@ -235,7 +235,6 @@
   .region { fill: color-mix(in srgb, var(--engage) 3.5%, transparent); stroke: var(--engage); stroke-dasharray: 4 4; stroke-opacity: 0.6; }
   .ready rect { fill: color-mix(in srgb, var(--void) 90%, transparent); stroke: var(--tone); stroke-width: 1.4; }
   .ready .q { fill: var(--tone); font-size: 15px; }
-  .ready .q tspan { font-size: 12px; }
   .enter { fill: none; stroke: var(--engage); stroke-width: 1.3; color: var(--engage); }
   .elbl { fill: var(--engage); font-size: 13px; }
   .node rect { fill: color-mix(in srgb, var(--void) 92%, transparent); stroke: var(--dim); stroke-width: 1.2; }
@@ -248,7 +247,11 @@
   .exit rect { fill: color-mix(in srgb, var(--void) 90%, transparent); stroke: var(--ink-2); }
   .exit path { fill: none; stroke: var(--ink-2); stroke-width: 1.1; }
   .exit .home { stroke-dasharray: 3 4; }
-  .legend { max-width: 1200px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 30px; }
+  .legend { max-width: 1200px; margin-top: 8px; }
+  .legend summary { cursor: pointer; width: max-content; color: var(--dim); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; }
+  .legend summary:hover, .legend[open] summary { color: var(--ink); }
+  .legend .note { max-width: 760px; }
+  .glossary { display: grid; grid-template-columns: 1fr 1fr; gap: 0 30px; margin-top: 10px; }
   .legend dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; align-content: start; }
   .legend dt { color: var(--ink); }
   .legend dd { margin: 0; color: var(--ink-2); }
