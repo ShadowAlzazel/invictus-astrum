@@ -107,7 +107,7 @@
     <button class="close" on:click={onback} title="Back to the menu (Esc)"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg></button>
   </header>
 
-  <aside class="roster">
+  <aside class="roster rise">
     <h3>Profiles</h3>
     {#each data?.profiles ?? [] as p (p.id)}
       <button class="item" class:on={p.id === pick} on:click={() => (pick = p.id)}>
@@ -119,7 +119,7 @@
     <p class="note">Her <b>profile</b> is what she does in combat: the engagement in the middle, its nodes and the conditions between them, whom she engages and how far out. The CAPTAIN moves her through it and gives each node's orders.</p>
   </aside>
 
-  <main>
+  <main class="rise" style="--delay:80ms">
     {#if error}<p class="err">{error}</p>{/if}
     {#if profile && eng && layout && rs}
       <section class="head">

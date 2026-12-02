@@ -155,7 +155,7 @@
 </script>
 
 {#if sel}
-<aside class="glass strong" data-ui>
+<aside class="glass strong rise" style="--rise:0px" data-ui>
   <header>
     <div>
       {#if body}
@@ -279,7 +279,7 @@
           <p class="low">Lowest fuel <b class:short={low.propellant_share <= 0.1}>{n(low.propellant_share * 100, 1)}%</b>
             <button class="unit inline" on:click={() => onselect({ kind: 'contact', id: lowest })}>{nameOf(lowest)}</button>
             <span class="dim">{n(low.dv_left_kms, 0)} km/s left</span></p>
-          <div class="tank" title="the lowest tanks under it"><i style="width:{Math.max(0, Math.min(1, low.propellant_share)) * 100}%"></i></div>
+          <div class="tank" title="the lowest tanks under it"><i style="transform:scaleX({Math.max(0, Math.min(1, low.propellant_share))})"></i></div>
         {/if}
         <p class="dim">Sensors: {pinging ? `${pinging} of ${fuelled.length} pinging` : 'passive'}{sensed.length && allShown ? ' · drawn' : ''}</p>
         <button class="act" on:click={() => onping(pinging < fuelled.length)}
@@ -329,7 +329,7 @@
       </section>
     {:else if ship}
       <section class="ship">
-        <div class="tank" title="propellant"><i style="width:{Math.max(0, Math.min(1, ship.propellant_share)) * 100}%"></i></div>
+        <div class="tank" title="propellant"><i style="transform:scaleX({Math.max(0, Math.min(1, ship.propellant_share))})"></i></div>
         {#if ship.goal}
           <div class="order">
             <p><b>{ship.goal.target?.halt ? `Decelerate, ${ship.goal.label}` : goes(ship.goal.label)}</b> <span>at {ship.goal.g.toFixed(2)} g</span></p>
@@ -369,7 +369,7 @@
         {/if}
         <h3><button class="fold" class:shut={shut.heat} on:click={() => flip('heat')}><i></i>Heat</button>{#if shut.heat} <span class="dim">{ship.cold ? `cold · ${n(ship.cold_left_h, 1)} h left` : `radiating ${watts(ship.glow_mw * 1e6)}`}</span>{/if}</h3>
         {#if !shut.heat}
-          {#if ship.cold != null}<div class="tank heat" title="her thermal store"><i style="width:{Math.max(0, Math.min(1, ship.heat_share ?? 0)) * 100}%"></i></div>{/if}
+          {#if ship.cold != null}<div class="tank heat" title="her thermal store"><i style="transform:scaleX({Math.max(0, Math.min(1, ship.heat_share ?? 0))})"></i></div>{/if}
           <dl class="tight">
             {#if ship.cold != null}<dt>Wings</dt><dd class:cool={ship.cold}>{ship.cold ? 'folded: running cold' : 'spread'}</dd>
             {:else}<dt>Rads</dt><dd>always radiating</dd>{/if}
@@ -515,7 +515,7 @@
   .unit:hover span:first-child { color: var(--fuchsia); }
   .makeup { margin-top: 6px; font-size: 11px; }
   .tank { height: 3px; background: var(--line-strong); margin: 2px 0 8px; }
-  .tank i { display: block; height: 100%; background: var(--cyan); }
+  .tank i { display: block; height: 100%; background: var(--cyan); transform-origin: left; transition: transform 0.6s var(--ease); }
   .tank.heat i { background: var(--heat); }            /* her store filling: the heat she holds */
   .cool { color: var(--cyan); }
   dl.tight { margin: 0; padding-top: 0; border-top: 0; }

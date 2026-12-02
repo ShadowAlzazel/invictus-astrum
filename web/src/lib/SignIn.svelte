@@ -15,7 +15,7 @@
   }
 </script>
 
-<aside class="glass framed" data-ui>
+<aside class="glass framed rise" data-ui>
   <p class="strip"><b>//</b>Invictus Astrum<span>sign in</span></p>
   <form on:submit|preventDefault={submit} title="The users are data/users.toml on the server; add one with python -m astrum.accounts NAME PASSWORD">
     <label for="signin-name">Name</label>

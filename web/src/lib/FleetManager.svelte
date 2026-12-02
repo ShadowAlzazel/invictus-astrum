@@ -92,7 +92,7 @@
     <button class="close" on:click={onback} title="Back to the menu (Esc)"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg></button>
   </header>
 
-  <aside class="roster">
+  <aside class="roster rise">
     <h3>Fleets</h3>
     {#each fleets as f (f.id)}
       <button class="item" class:on={f.id === current} on:click={() => open(f.id)}>
@@ -103,7 +103,7 @@
     <p class="note">data/fleets: each a file. A scenario brings fleets in with [[fleet]] id.</p>
   </aside>
 
-  <main>
+  <main class="rise" style="--delay:80ms">
     {#if error}<p class="err">{error}</p>{/if}
     {#if fleet}
       <section class="head">

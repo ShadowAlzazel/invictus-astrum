@@ -939,7 +939,7 @@
   .clock .small.sure { color: var(--warn); }
   .clock .restart { color: var(--ink); }
   .clock .drop { position: absolute; top: calc(100% + 4px); right: 0; display: none; gap: 12px; align-items: center; padding: 5px 12px; white-space: nowrap; }
-  .clock:hover .drop, .clock:focus-within .drop { display: flex; }
+  .clock:hover .drop, .clock:focus-within .drop { display: flex; animation: rise 0.3s var(--ease) both; --rise: -4px; }
   .clock.locked button { opacity: 0.35; pointer-events: none; }
   .whoami { position: fixed; top: 20px; right: 24px; z-index: 30; margin: 0; color: var(--ink); font-size: 12px; }
   .whoami button { background: none; border: 0; padding: 0; color: var(--dim); font: inherit; }

@@ -91,4 +91,11 @@ button, input { font: inherit; color: inherit; cursor: none; }
 .toggle.on i { background: var(--violet); }
 .toggle:hover:not(:disabled) { color: var(--ink); }
 .toggle:disabled { opacity: 0.7; }
-@media (prefers-reduced-motion: reduce) { .framed::after { transition: none; } }
+/* motion (docs/UI.md, stage 5): a panel eases up into place as it opens; --delay staggers a list */
+@keyframes rise { from { opacity: 0; translate: 0 var(--rise, 12px); } }
+.rise { animation: rise 0.7s var(--ease) both; animation-delay: var(--delay, 0ms); }
+/* reduced motion: everything shows at once, nothing eases or loops */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-delay: 0ms !important;
+                           animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}

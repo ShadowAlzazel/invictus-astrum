@@ -262,7 +262,7 @@
     <button class="close" on:click={onback} title="Back to the menu (Esc)"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg></button>
   </header>
 
-  <aside class="roster">
+  <aside class="roster rise">
     {#if error}<p class="err">{error}</p>{/if}
     {#each groups as g}
       {#if g.first}<h3>{g.title}</h3>{/if}
@@ -279,7 +279,7 @@
     <p class="keys"><kbd>Q</kbd><kbd>E</kbd> class · <kbd>1</kbd>–<kbd>7</kbd> tab · <kbd>Esc</kbd> back</p>
   </aside>
 
-  <nav class="rail">
+  <nav class="rail rise" style="--delay:160ms">
     {#each TABS as t, i}
       <button class:on={tab === t.id} on:click={() => (tab = t.id)} title="{t.label} ({i + 1})">
         <i class="no">0{i + 1}</i>
@@ -290,7 +290,7 @@
     {/each}
   </nav>
 
-  <main bind:this={mainEl}>
+  <main class="rise" style="--delay:80ms" bind:this={mainEl}>
     {#if cls}
       <!-- ============================== OVERVIEW ============================== -->
       {#if tab === 'overview'}

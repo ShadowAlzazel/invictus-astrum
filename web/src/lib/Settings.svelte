@@ -58,7 +58,7 @@
 
 <svelte:window on:keydown|capture={rebind} />
 
-<aside class="glass strong" data-ui>
+<aside class="glass strong rise" data-ui>
   <header>
     <h1>Settings</h1>
     <button class="x" on:click={onclose} title="Esc">✕</button>

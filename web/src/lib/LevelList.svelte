@@ -32,7 +32,7 @@
 
 <svelte:window on:keydown={key} />
 
-<aside class="glass framed menu-rail" data-ui>
+<aside class="glass framed menu-rail rise" data-ui>
 <div class="scroll">
   <p class="strip"><button on:click={onback} title="Esc">◂ Menu</button><b>//</b>Play<span>data/levels/</span></p>
   {#if note}<p class="note">{note}</p>{/if}

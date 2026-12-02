@@ -68,8 +68,16 @@ and is committed on its own.
      the particulars (Movement gives the dry mass); her citadel once, in the particulars (the
      Combat list drops Protection; the Systems tab has it whole).
    - *Warnings* (2 December): pink, the palette's `pink` (`--warn` in `app.css`), not amber.
-5. **Motion.** Reveals on the menus, needles that settle, nothing that moves for its own sake on
-   the map; `prefers-reduced-motion` honoured everywhere.
+5. **Motion** (done 2 December). A panel eases up into place as it opens (`.rise` in `app.css`:
+   opacity and a 12 px rise on the `translate` property, so a panel's own `transform` stays;
+   0.7 s on `--ease`): the menu, sign-in, the lobby and level lists, the registry's, fleets' and
+   profiles' panes, settings; the info panel only fades. The menu's items follow each other 60 ms
+   apart; its title decrypts once (`lib/scramble.js`, the portfolio's). The tank bars and the
+   telegraph's fill settle in 0.5–0.6 s as `transform: scale`, never a width; the fill does not
+   ease while it is dragged. On the map nothing moves on its own. Reduced motion: every animation
+   and transition is cut to nothing (`app.css`), and the decrypt does not run. Frame time on the
+   map, info panel open, 10 s: 200 and 208 frames before, 189 to 220 after (four runs), the
+   median 50 ms both: noise.
 
 ## Clutter: what is said twice, and what folds
 
@@ -94,5 +102,5 @@ folding sections.
 | `lib/Backdrop.svelte` | behind the menus (stage 3) |
 | `lib/NatoSymbol.svelte` | the map's own `lib/symbols.js` stays: it draws from the scenario's data |
 | `lib/HudCursor.svelte` | the map's own `lib/HudCursor.svelte` stays: it reads range and bearing |
-| `lib/motion.js` `reveal`, `scramble` | menus only (stage 5) |
+| `lib/motion.js` `reveal`, `scramble` | `scramble` as `lib/scramble.js` (the menu title); `reveal` as `.rise` in `app.css`, CSS only (a panel opens, it does not scroll in) |
 | Codes (`OP-03`, `GRID ...`) | real ones only: a level's id, a hull code, a DTG from the game clock |

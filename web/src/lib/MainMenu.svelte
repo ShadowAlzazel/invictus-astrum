@@ -1,5 +1,6 @@
 <script>
   // The landing page: one place to choose what to do, so no screen carries another's controls.
+  import { scramble } from './scramble.js';
   export let onchoose = () => {};
   export let counts = { levels: 0, systems: 0, ships: 0 };
   export let group = null;              // the menu open within this one (its id), else the top
@@ -37,13 +38,13 @@
 
 <svelte:window on:keydown={key} />
 
-<main class="glass framed" data-ui>
+<main class="glass framed rise" data-ui>
   <p class="strip"><b>//</b>ARCVS Void Command<span>{counts.levels} levels · {counts.systems} systems · {counts.ships} classes</span></p>
-  <h1>INVICTUS <b>ASTRUM</b></h1>
+  <h1><span use:scramble>INVICTUS</span> <b use:scramble={{ delay: 120 }}>ASTRUM</b></h1>
   {#if open}<p class="crumb"><button on:click={() => (group = null)} title="Back (Esc)">◂</button> {open.title}</p>{/if}
   <nav>
     {#each shown as it, i (it.id)}
-      <button class:soon={it.soon} disabled={it.soon} on:click={() => pick(it)}>
+      <button class="rise" style="--delay:{120 + i * 60}ms" class:soon={it.soon} disabled={it.soon} on:click={() => pick(it)}>
         <span class="k">{i + 1}</span>
         <span class="t">{it.title}{#if it.items}<i class="more">▸</i>{/if}{#if it.soon}<i>next</i>{/if}</span>
         <span class="d">{line(it)}</span>

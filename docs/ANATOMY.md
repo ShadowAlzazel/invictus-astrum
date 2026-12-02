@@ -216,6 +216,8 @@ web/src/              the browser
   lib/*.svelte        one panel each: InfoPanel, Orders, Telegraph, Paths, Ruler, Bullseyes, Adjutant,
                       Settings, ShipRegistry, FleetManager, CombatProfiles, Lobby, LevelList, Workshop...
   lib/*.js            the map's own arithmetic: kepler (free paths), orders, motion, clock, format, keys
+  app.css             the palette's tokens and the shared look: .glass, .framed, .strip, .toggle,
+                      .menu-rail, .rise (docs/UI.md); lib/Backdrop.svelte and lib/scramble.js the menus'
 data/
   systems/            stellar systems (README)
   ships/              rules, parts, assemblies, drives, prototype.toml, classes/ (README)

@@ -52,7 +52,7 @@
 
 <svelte:window on:keydown={key} />
 
-<aside class="glass framed menu-rail" data-ui>
+<aside class="glass framed menu-rail rise" data-ui>
 <div class="scroll">
   <p class="strip"><button on:click={onback} title="Esc">◂ Menu</button><b>//</b>{mine ? 'Lobby' : 'Play'}
     <span>{you} · <button on:click={onsignout}>sign out</button></span></p>

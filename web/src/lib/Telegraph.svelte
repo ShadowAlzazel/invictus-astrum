@@ -36,7 +36,7 @@
        on:pointerdown={(e) => { dragging = true; e.currentTarget.setPointerCapture(e.pointerId); setFrom(e, e.currentTarget); }}
        on:pointermove={(e) => dragging && setFrom(e, e.currentTarget)}
        on:pointerup={() => { if (dragging) { dragging = false; oncommit(); } }}>
-    <i class="fill" style="height:{pct(shown)}%"></i>
+    <i class="fill" class:held={dragging} style="transform:scaleY({pct(shown) / 100})"></i>
     {#if cruise}
       <i class="band" style="bottom:{pct(cruise[0])}%; height:{pct(cruise[1]) - pct(cruise[0])}%"></i>
     {/if}
@@ -59,7 +59,8 @@
 <style>
   .tg { display: grid; grid-template-columns: 150px 1fr; gap: 14px; padding: 9px 0 12px; }
   .scale { position: relative; margin-left: 4px; border-left: 2px solid var(--line-strong); cursor: ns-resize; touch-action: none; }
-  .fill { position: absolute; left: -2px; bottom: 0; width: 6px; background: var(--tg); }
+  .fill { position: absolute; left: -2px; bottom: 0; width: 6px; height: 100%; background: var(--tg); transform-origin: bottom; transition: transform 0.5s var(--ease); }
+  .fill.held { transition: none; }
   .band { position: absolute; left: -2px; width: 6px; background: color-mix(in srgb, var(--cyan) 35%, transparent); }
   .mark { position: absolute; left: 10px; transform: translateY(50%); display: flex; gap: 8px; align-items: baseline;
           background: none; border: 0; padding: 0; color: var(--dim); font: inherit; white-space: nowrap; }
