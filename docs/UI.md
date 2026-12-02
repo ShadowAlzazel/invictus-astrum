@@ -58,6 +58,11 @@ and is committed on its own.
      (the list, and a new one at what is selected), the side played (its choice only where it may
      change, the scenario's switch, the frame). Clicking the open tab folds the rail to its tabs;
      the tab and the fold are kept in the browser.
+   - *The info panel* (done): a point's region and dominant body once (under its name), its
+     distance and altitude one row (the altitude only where it differs by more than 0.5%); her
+     own ship's state once (the line under the bearing: "Stationed", "Flying"), not again as a
+     heading; the headings the small label of the rest; the folds as they were, each with its
+     summary when shut.
 5. **Motion.** Reveals on the menus, needles that settle, nothing that moves for its own sake on
    the map; `prefers-reduced-motion` honoured everywhere.
 
@@ -68,10 +73,10 @@ folding sections.
 
 | Screen | Said twice, or more than it needs | To try |
 |---|---|---|
-| The map's bar | The level's name; Menu, Levels and Settings side by side; tick and restart always shown | The level once, in the bar; the clock's controls on hover |
-| The map's left column | The scenario's name again (the box at the bottom), the frame's note in full, the Player choice when the lobby fixed the side; the findings banner always open; the adjutant's log at full height | One rail with three tabs (adjutant, bullseyes, scenario); the Player choice only for MASTER; the frame note as the bullseye's tooltip; findings as a count in the bar |
-| The info panel | A point's distance three times (the bullseye line, Distance, Altitude); a ship's "Ship" header twice (seen, and her own); 8 folds, each with a summary when shut | Each figure once; a fixed order of sections, each one line shut, its rows open; the folds remembered as now |
-| The lobby | Rules and picture as eight long checkbox sentences; the level's name, system and scenario on three lines | Toggles with short labels, the sentence as a tooltip; one line for the level |
+| The map's bar (done) | The level's name; Menu, Levels and Settings side by side; tick and restart always shown | The level once, in the bar; the clock's controls on hover |
+| The map's left column (done) | The scenario's name again (the box at the bottom), the frame's note in full, the Player choice when the lobby fixed the side; the findings banner always open; the adjutant's log at full height | One rail with three tabs (adjutant, bullseyes, scenario); the Player choice only for MASTER; the frame note as the bullseye's tooltip; findings as a count in the bar |
+| The info panel (done) | A point's distance three times (the bullseye line, Distance, Altitude); a ship's "Ship" header twice (seen, and her own); 8 folds, each with a summary when shut | Each figure once; a fixed order of sections, each one line shut, its rows open; the folds remembered as now |
+| The lobby (done) | Rules and picture as eight long checkbox sentences; the level's name, system and scenario on three lines | Toggles with short labels, the sentence as a tooltip; one line for the level |
 | Ship registry | Thrust, Δv and acceleration in the Simulation cards and again under Movement; the class's line, rate and role in the header, the tags and the list | The cards are the summary, Movement the rest without them; the tags once |
 | Combat profiles | The ReadyStance as tabs and again in the diagram's first box; conditions and actions explained under every profile | The stance once (the diagram); the glossary as a fold of its own, shut |
 | Fleets | Counts by class in the tiles and again in the order of battle | The tiles are the counts; the tree shows names |

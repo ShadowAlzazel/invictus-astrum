@@ -140,8 +140,7 @@
       : `profile ${profiles.find((p) => p.id === v)?.name ?? v}`) : SAID[o.kind] ?? o.label ?? o.kind;
   $: pointing = bullseyeName !== undefined && ship?.dir && Math.hypot(...ship.dir) > 0.5 && map ? heading(map, { from: [0, 0, 0], to: ship.dir }) : null;
   $: affColor = contact && style ? (style.affiliation[contact.affiliation] ?? style.affiliation.unknown).color : null;
-  $: doing = !ship ? '' : seenOnly ? (ship.burning ? 'seen burning' : 'as seen') : ship.goal ? (ship.burning ? `on her order, ${ship.accel_g.toFixed(2)} g` : 'on her order, coasting') : ship.burning ? `burning ${ship.burn?.g != null ? `${ship.burn.g} g` : `${Math.round((ship.burn?.throttle ?? 1) * 100)}%`}`
-    : ship.mode === 'station' ? 'holding station' : 'coasting';
+  $: doing = seenOnly ? (ship.burning ? 'seen burning' : 'as seen') : '';
   $: makeup = contact && members.length ? tally(contact.id) : [];
   function tally(id) {
     const counts = {}, walk = (x) => { const c = byId[x]; if (!c) return; if (c.children?.length) c.children.forEach(walk); else { const k = c.class_name || c.unit_type || (c.echelon === 'ship' ? 'ship' : `${c.echelon}, no ships listed`); counts[k] = (counts[k] ?? 0) + 1; } };
@@ -151,6 +150,7 @@
   $: surfaceG = body && body.radius_km ? (body.gm_km3s2 / body.radius_km ** 2) * 1000 : null;
   const KIND = { star: 'Star', planet: 'Planet', dwarf: 'Dwarf planet', moon: 'Moon', barycenter: 'Barycentre', station: 'Station' };
   const REGION = { interior: 'Interior', orbis: 'Orbis', well: 'Well', astrum: 'Astrum' };
+  const up = (z) => z.altitude_km != null && z.distance_km - z.altitude_km > 0.005 * z.distance_km;
   const mass = (kg) => (kg > 1e29 ? `${n(kg / 1.98892e30, 4)} M☉` : kg > 1e24 ? `${n(kg / 5.9722e24, 3)} M⊕` : `${(kg).toExponential(3)} kg`);
 </script>
 
@@ -192,7 +192,7 @@
         {#if mine.length}
           <p class="hold">
             {#if ship}
-              {#if ship.mode === 'station'}<b>Stationed</b> <span class="dim">holds her place, paying to</span>
+              {#if ship.mode === 'station'}<b>Stationed</b> <span class="dim">holds her place, paying Δv for it</span>
               {:else if ship.mode === 'orbit'}<b class="free">Free</b> <span class="dim">{orbit ? `orbit of ${orbit.body}, ${km(orbit.alt_km)} up, ${hms(orbit.period_s)} a turn` : ship.station_at}</span>
               {:else if ship.goal}<b>Flying</b> <span class="dim">her order</span>
               {:else if ship.burning}<b>Burning</b> <span class="dim">{ship.burn?.duration_s ? 'ballistic: then coasting' : 'her drive lit'}</span>
@@ -312,7 +312,7 @@
     {/if}
     {#if ship && seenOnly}
       <section class="ship">
-        <h2>Ship <span class="dim">{doing}</span></h2>
+        <h2>{doing}</h2>
         <dl class="tight">
           {#if contact.old}<dt title="Not seen for longer than a track is held: where she was last seen, and nothing of her since">Track</dt><dd class="hot">old</dd>{/if}
           {#if contact.brevity === 'bogey'}<dt title="Not yet seen bright enough to be known for who she is">Called</dt><dd>BOGEY</dd>{/if}
@@ -329,7 +329,6 @@
       </section>
     {:else if ship}
       <section class="ship">
-        <h2>Ship <span class="dim">{doing}</span></h2>
         <div class="tank" title="propellant"><i style="width:{Math.max(0, Math.min(1, ship.propellant_share)) * 100}%"></i></div>
         {#if ship.goal}
           <div class="order">
@@ -389,7 +388,7 @@
         {#if spec?.has_drive}<p class="dim hint"><kbd>{cap($keymap.order)}</kbd> move <kbd>{cap($keymap.attack)}</kbd> attack <kbd>{cap($keymap.patrol)}</kbd> patrol <kbd>{cap($keymap.turn)}</kbd> turn{#if ship.goal} · <kbd>{cap($keymap.up)}</kbd><kbd>{cap($keymap.down)}</kbd> telegraph{/if}{#if spec.ranges?.length} · hold <kbd>{cap($keymap.ranges)}</kbd> weapon ranges{/if}{#if spec.sensors?.length} · <kbd>{cap($keymap.sensing)}</kbd> detection{/if}</p>{/if}
       </section>
     {:else if spec && !spec.has_drive}
-      <section><h2>Ship</h2><p class="dim">No drive stated for her class; she holds station.</p></section>
+      <section><p class="dim">No drive stated for her class; she holds station.</p></section>
     {/if}
     {#if ownUnit}
       <section class="engage">
@@ -458,10 +457,7 @@
     {#if contact.notes}<p class="note">{contact.notes}</p>{/if}
   {:else if probe}
     <dl>
-      <dt>Region</dt><dd>{REGION[probe.zone.region]}</dd>
-      <dt>Dominant body</dt><dd>{map.bodies[probe.zone.dominant]?.name}</dd>
-      <dt>Distance</dt><dd>{km(probe.zone.distance_km)}</dd>
-      {#if probe.zone.altitude_km != null}<dt>Altitude</dt><dd>{km(probe.zone.altitude_km)}</dd>{/if}
+      <dt>From {map.bodies[probe.zone.dominant]?.name}</dt><dd>{km(probe.zone.distance_km)}{#if up(probe.zone)}<span class="dim"> · {km(probe.zone.altitude_km)} up</span>{/if}</dd>
       <dt>Gravity</dt><dd>{probe.gravity_ms2 < 1e-3 ? probe.gravity_ms2.toExponential(2) : n(probe.gravity_ms2, 4)} m/s²</dd>
       <dt>Escape here</dt><dd>{n(probe.zone.escape_kms, 2)} km/s</dd>
       <dt>Circular orbit</dt><dd>{n(probe.zone.orbital_kms, 2)} km/s</dd>
@@ -507,11 +503,11 @@
   .unit.inline { display: inline; padding: 0; width: auto; }
   .unit.left { opacity: 0.3; }
   .act.on { color: var(--ink); filter: none; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line-strong); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
   dt { color: var(--dim); }
   dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-  section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-strong); }
-  h2 { font-family: var(--display); font-weight: 400; font-size: 13px; color: var(--dim); margin: 0 0 6px; }
+  section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  h2 { font: 10px var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin: 0 0 7px; }
   section p { margin: 3px 0; }
   .big { font-family: var(--display); font-size: 16px; color: var(--ink); }
   .dim { color: var(--dim); }
@@ -571,14 +567,14 @@
   .ladder .ldr { margin-right: 8px; font-family: var(--display); font-size: 11px; letter-spacing: 0; text-transform: none; }
   .hint { margin-top: 8px; font-size: 10px; }
   /* a section's heading folds it: a small diamond, open below, shut to the side */
-  .fold { display: inline-flex; align-items: center; gap: 7px; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+  .fold { display: inline-flex; align-items: center; gap: 7px; padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
   .fold i { width: 5px; height: 5px; border-right: 1px solid var(--violet); border-bottom: 1px solid var(--violet);
             transform: rotate(45deg) translate(-1px, -1px); transition: transform 0.12s; filter: brightness(1.6); }
   .fold.shut i { transform: rotate(-45deg); }
   .fold:hover { color: var(--ink); }
   .fold:hover i { border-color: var(--fuchsia); }
-  h2 .dim, h3 .dim { font-size: 11px; margin-left: 6px; }
-  h3 { font-family: var(--display); font-weight: 400; font-size: 12px; color: var(--dim); margin: 10px 0 5px; }
+  h2 .dim, h3 .dim { font-size: 11px; margin-left: 6px; letter-spacing: 0; text-transform: none; }
+  h3 { font: 10px var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin: 12px 0 5px; }
   kbd { border: 1px solid var(--line-strong); padding: 0 3px; font-family: var(--mono); font-size: 9px; }
   .finding { margin: 8px 0 0; color: var(--warn); font-size: 11px; }
   .note { margin: 8px 0 0; color: var(--dim); font-size: 11px; }
