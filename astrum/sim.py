@@ -74,7 +74,7 @@ from .entity import G0, Ship, ShipSpec, SpecError
 from .frames import from_aer
 from .orbits import drift_many
 from .placement import plan
-from .orders import (ACTIVE, BURN, COAST, COLD, FACE, FIRE, FREE as GO_FREE, GOTO, KIND, PASSIVE, QUARTERS, REFUEL, SETG,
+from .orders import (ACTIVE, BURN, COAST, COLD, FACE, FIRE, FREE as GO_FREE, GOTO, KIND, QUARTERS, REFUEL, SETG,
                      WARM, Given, OrderBook)
 from .zones import classify
 from .detect import Sensors, Sweeper

@@ -539,8 +539,6 @@ class SimHost:
         if kind == "order":
             try:
                 out = {"ok": True, "reply": give_order(self.world, payload, self._side, self.ai.overrule)}
-                if payload.get("scenario"):
-                    self.pictures.poke(payload["scenario"])
                 return out
             except OrderRefused as e:
                 return {"ok": False, "status": e.status, "detail": e.detail}
@@ -549,7 +547,6 @@ class SimHost:
             fleet = self.world.fleet(sc) if sc else None
             if fleet is None:
                 return {"ok": False}
-            B = fleet.book
             side = self._side(sc, fleet, self.world.side(sc, payload.get("view"), payload.get("player")))
             if side.view != picture.MASTER:              # a side cannot unmake what it ordered: it stops, or decelerates
                 return {"ok": False, "status": 403, "detail": "only MASTER takes an order back; stop (Z) or decelerate (X) instead"}
@@ -656,7 +653,6 @@ class SimHost:
         elif do in ("restart", "stop"):
             for sc in lv.scenarios:                      # its fleets go; the next ask builds them afresh
                 self.world.fleets.pop(sc, None)
-                self.pictures.forget(sc)
                 for key in [k for k in self._dismissed if k[0] == sc]:
                     del self._dismissed[key]
             self.world.played(lv.id, do)               # let go of its copy (restart: copied afresh)
@@ -666,7 +662,7 @@ class SimHost:
             clock.set(t=self.world.level_start(lv))
         else:
             return {"ok": False, "status": 400, "detail": "do is start, run, pause, warp (with warp), tick (with tick_s, one of the "
-                    f"level's ticks), combat (with combat, true or false), restart or stop"}
+                    "level's ticks), combat (with combat, true or false), restart or stop"}
         return {"ok": True, "clock": clock.as_dict()}
 
     def clock_of(self, scenario: str | None) -> Clock | None:
@@ -681,7 +677,6 @@ class SimHost:
 
     def stop(self) -> None:
         self.arrivals.stop()
-        self.pictures.stop()
         if self.ahead is not None:
             self.ahead.stop()
 
@@ -747,7 +742,6 @@ class SimHost:
         world = self.world
         asked, cols, names, tracks, flown = t, None, {}, {}, {}
         if fleet is not None:
-            self.pictures.clock(sc, fleet, t)
             t, ids, cols, flown, seen = self._ships_at(fleet, t, side.own, side.view, side.friendly, switches, side.knows)
             names, tracks = side.picture(seen)
         table = world.table(sid)
@@ -846,7 +840,6 @@ class RunAhead:
                         busy = True
                     with f.lock:                         # what every side saw of what was just flown
                         f.sweeper.catch_up()
-                    self.host.pictures.clock(sc, f, now)
             if busy:
                 time.sleep(0.001)                         # let a picture or an order waiting on the fleet in first
             else:

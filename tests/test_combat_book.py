@@ -224,7 +224,7 @@ def test_her_systems_go_out_by_what_lands_on_them_and_a_re_fly_brings_them_back(
     to before it (forget), all of it is operational again."""
     from astrum.systems import DAMAGED, DESTROYED, DISABLED
     _, f = _fleet()
-    i, j = f.c.row["tf3-lf4-bs-1"], f.c.row["tf3-lf4-ls-1"]
+    j = f.c.row["tf3-lf4-ls-1"]
     H, S, t = f.combat.harm, f.combat.systems, f.t0 + 3600
     assert H.tier("weapon", 100.0) == DESTROYED and H.tier("weapon", 30.0) == DISABLED and H.tier("weapon", 0.1) == DAMAGED
     assert H.tier("sensor", 3.0) == DESTROYED and H.tier("sensor", 0.1) == DAMAGED and H.tier("weapon", 0.05) is None

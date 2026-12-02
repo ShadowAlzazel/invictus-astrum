@@ -6,7 +6,6 @@ every browser is config.toml [dev] user, in a lobby of its level (or LEVEL: a le
 scenario's or a system's) already started, and goes straight onto the map; pictures as [dev] says."""
 import argparse
 import logging
-from pathlib import Path
 
 import uvicorn
 

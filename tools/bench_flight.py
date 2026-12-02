@@ -288,7 +288,6 @@ def live(seconds, warp=WARP):
     samples the process twice at once, nonblocking: every thread on the CPU, and the one holding the
     interpreter (--gil). Returns (round trips, behind_s, the two sample files, or None)."""
     import asyncio
-    import json
     from astrum.config import load_config
     from astrum.simhost import ProcessSim
     sim = ProcessSim(load_config(), run_ahead=True)

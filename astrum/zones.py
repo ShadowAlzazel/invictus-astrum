@@ -44,10 +44,6 @@ class BodyZones:
         return {k_: v for k_, v in self.__dict__.items()}
 
 
-def _host_mass(system: StellarSystem, b: Body) -> float:
-    return system[b.parent].gm if b.parent else 0.0
-
-
 def body_zones(system: StellarSystem, b: Body) -> BodyZones:
     hill = soi = roche = orbis = esc = hz = snow = None
     if b.orbit is not None and b.parent is not None:

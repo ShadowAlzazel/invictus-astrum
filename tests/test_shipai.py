@@ -156,7 +156,7 @@ def test_a_quiet_scenario_is_not_pictured_for_the_ship_ai(tmp_path, monkeypatch)
     nobody is decided for. Task Force 2 is written on return fire."""
     from astrum import pictures as P
     c, world = _app(tmp_path)
-    host, sc = c.app.state.sim.host, world.scenarios["sol-demo"]
+    sc = world.scenarios["sol-demo"]
     fleet = world.fleet(sc)
     seen = []
     real = P.Pictures.side_picture

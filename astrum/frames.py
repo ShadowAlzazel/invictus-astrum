@@ -115,10 +115,6 @@ def to_spherical(v) -> tuple[float, float, float]:
     return r, math.atan2(y, x) % (2 * math.pi), math.asin(z / r)
 
 
-def from_spherical(r: float, lon: float, lat: float) -> np.ndarray:
-    return r * np.array([math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon), math.sin(lat)])
-
-
 def to_aer(v) -> tuple[float, float, float]:
     """Local vector (x = 000, z = Eve) -> (bearing clockwise from 000 seen from Eve, elevation, range)."""
     x, y, z = np.asarray(v, dtype=float)

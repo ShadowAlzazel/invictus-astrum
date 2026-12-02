@@ -772,7 +772,7 @@ def test_the_timeline_is_what_the_fleet_flew():
     order = lambda: Order("kiki-1", t0 + 600, "goto", target={"bullseye": "burn", "player": "arcvs", "aer": [90, 0, 3e7], "label": "pt"}, g=0.4)
     fa.command(order())
     fa.at(t0 + 3 * 3600)
-    tl, i = fa.timeline, fa.c.row["kiki-1"]
+    i = fa.c.row["kiki-1"]
     worst = 0.0
     for t in t0 + np.array([1234.5, 3333.3, 4050.0, 5555.5]):
         fb = _demo(create_app().state.world)               # the same flight, flown straight to t itself
@@ -1513,7 +1513,6 @@ def test_a_ping_shows_the_pinger_and_an_active_scan_sees_any_hull():
     active scan sees a cold hull in its reach, and makes out her class."""
     from fastapi.testclient import TestClient
     from astrum.app import create_app
-    from astrum import picture
     app = create_app()
     c, w = TestClient(app), app.state.world
     f = _demo(w)
@@ -1543,7 +1542,6 @@ def test_a_track_is_detected_tracked_classified_identified_by_its_journal():
     """Seen once, detected; again, tracked; her plume seen bright enough (her drive gives her away),
     classified, if her class is in the side's journal; her hull seen bright enough (or a friend's),
     identified. A side whose journal does not hold her class does not make it out."""
-    from fastapi.testclient import TestClient
     from astrum.app import create_app
     for knows, want in ((None, "classified"), (["bacillus"], "tracked")):
         app = create_app()

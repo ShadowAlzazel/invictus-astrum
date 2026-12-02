@@ -218,7 +218,6 @@ class Systems:
         """How each of the first n rows stands at t: 0 whole, 1 damaged (a system out, or degraded,
         and not yet back), 2 disabled, 3 destroyed (HARM)."""
         out = np.zeros(n, dtype=np.int8)
-        back = {id(o.of): o.t for o in self.log if o.of is not None}
         for s in OUT:
             for o in self.lists[s]:
                 if o.row < n and o.t <= t + 1e-6:

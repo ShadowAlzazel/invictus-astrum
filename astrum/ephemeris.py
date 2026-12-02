@@ -136,10 +136,6 @@ class Ephemeris:
         """Body-fixed frame at t: equatorial frame turned by the prime-meridian angle W(t)."""
         return self._equator[body.id] @ rot_z(body.w0 + body.w_rate * t)
 
-    def light_time(self, a: np.ndarray, b: np.ndarray) -> float:
-        from .constants import C
-        return float(np.linalg.norm(np.asarray(b) - np.asarray(a))) / C
-
 
 def separation_angle(u, v) -> float:
     u, v = np.asarray(u, float), np.asarray(v, float)

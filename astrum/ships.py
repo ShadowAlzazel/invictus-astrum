@@ -418,7 +418,6 @@ def _battery(sc: ShipClass, b: dict, arm: Armoury, rules: ShipRules, doc: dict, 
         if isinstance(sides, dict) and sum(v for v in sides.values() if isinstance(v, int)) != n:
             f.append(Finding("error", where, "sides must add up to the count"))
         out["layout"] = {"kind": kind, "sides": sides, "count": n}
-        unit = {"strip": "strips", "dome": "domes", "panel": "panels"}[kind]
         rows += [_row("Fitted", f"{n} × {o['name']}" + (f", {b.get('pairs', 1)} pair{'s' if b.get('pairs', 1) > 1 else ''}" if kind == "strip" else "")
                       + (f": {', '.join(f'{v} {k}' for k, v in sides.items())}" if isinstance(sides, dict) else "")),
                  _row("Panels" if kind != "dome" else "Facets", f"{o['panels']} × {o['panel']['name']}, {o['panel']['aperture_m']:g} m"),

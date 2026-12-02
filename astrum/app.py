@@ -609,10 +609,6 @@ def _km(v) -> list[float]:
     return [round(x, 3) for x in (np.asarray(v) * KM).tolist()]
 
 
-def _deg(x):
-    return None if x is None else math.degrees(x)
-
-
 def body_dict(s, b, zones) -> dict:
     o = b.orbit
     z = zones[b.id]

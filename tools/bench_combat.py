@@ -29,7 +29,6 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bench_flight as BF  # noqa: E402
 from bench_flight import Probed, fresh, req  # noqa: E402
 from astrum import combat, damage, detect, kernels, optics, pictures, salvo, sim  # noqa: E402
 from astrum.ai import NAMES  # noqa: E402

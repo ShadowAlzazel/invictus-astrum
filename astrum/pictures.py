@@ -14,9 +14,6 @@ in a thread of its own beside the run-ahead (threaded), or stepped by hand (publ
 """
 from __future__ import annotations
 
-import threading
-import time
-import traceback
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -24,11 +21,6 @@ from functools import cached_property
 import numpy as np
 
 from . import picture
-
-PICTURE_STEP_S = 60.0         # game: a side is pictured again once its clock has moved this far
-PICTURE_WALL_S = 0.25         # wall: and no more often than this, per scenario ...
-PICTURE_SHARE = 0.15          # ... nor than keeps its pictures (and what its subscribers do) to this share of the time
-FRAME_BUDGET_S = 0.05         # how long a picture may wait on the fleet to be flown to its moment
 
 
 @dataclass
@@ -97,89 +89,8 @@ class Said(Mapping):
 
 
 class Pictures:
-    def __init__(self, world, host, threaded: bool = False):
+    def __init__(self, world, host):
         self.world, self.host = world, host
-        self.subscribers: list = []
-        self._clock: dict[str, tuple] = {}       # scenario -> (scenario, fleet, the map's moment)
-        self._done: dict[str, tuple] = {}        # scenario -> (the moment last pictured, wall time it may be again)
-        self._poked: set[str] = set()
-        self._lock = threading.Lock()
-        self._wake = threading.Event()
-        self._stop = False
-        self._thread = threading.Thread(target=self._loop, name="pictures", daemon=True) if threaded else None
-        if self._thread is not None:
-            self._thread.start()
-
-    def subscribe(self, sub) -> None:
-        """sub.wants(sc, fleet, t) -> {view: whether it needs the side's tracks}; sub(SidePicture);
-        sub.step(sc, fleet), if it has one: a finer step it wants the scenario pictured at, or None."""
-        self.subscribers.append(sub)
-
-    def step(self, sc, fleet) -> float:
-        """How far the clock moves before the scenario is pictured again: PICTURE_STEP_S, or finer
-        while a subscriber wants it (the ship AI, while a ship is engaged)."""
-        steps = [s for s in (getattr(sub, "step", lambda *a: None)(sc, fleet) for sub in self.subscribers) if s]
-        return min([PICTURE_STEP_S, *steps])
-
-    def clock(self, sc, fleet, t: float) -> None:
-        """The map asked for a picture of the scenario at t."""
-        with self._lock:
-            self._clock[sc.id] = (sc, fleet, t)
-        self._wake.set()
-
-    def forget(self, sid: str) -> None:
-        """The scenario's level stopped or started again: nothing more of it, until asked again."""
-        with self._lock:
-            self._clock.pop(sid, None)
-            self._done.pop(sid, None)
-            self._poked.discard(sid)
-
-    def poke(self, sid: str) -> None:
-        """Orders were given: picture it again at once (the subscribers see what changed)."""
-        with self._lock:
-            self._poked.add(sid)
-        self._wake.set()
-
-    def stop(self) -> None:
-        self._stop = True
-        self._wake.set()
-
-    def _loop(self) -> None:
-        while not self._stop:
-            self._wake.wait(PICTURE_WALL_S)
-            self._wake.clear()
-            with self._lock:
-                due = []
-                for sid, (sc, fleet, t) in self._clock.items():
-                    t0, ready = self._done.get(sid, (None, 0.0))
-                    if time.monotonic() >= ready and (t0 is None or abs(t - t0) >= self.step(sc, fleet) or sid in self._poked):
-                        due.append((sc, fleet, t))
-                        self._poked.discard(sid)
-            for sc, fleet, t in due:
-                start = time.monotonic()
-                try:
-                    self.publish(sc, fleet, t)
-                except Exception:                    # one bad picture: told, and the rest still made
-                    traceback.print_exc()
-                spent = time.monotonic() - start
-                self._done[sc.id] = (self._done.get(sc.id, (t,))[0], start + max(PICTURE_WALL_S, spent / PICTURE_SHARE))
-
-    def publish(self, sc, fleet, t: float) -> list:
-        """Every subscribed side of the scenario pictured at t (or as near as the fleet has been
-        flown), from one picture of the fleet, and handed to its subscribers. Returns what they gave."""
-        self._done[sc.id] = (t, time.monotonic() + PICTURE_WALL_S)
-        wanted = [(sub, sub.wants(sc, fleet, t)) for sub in self.subscribers]
-        if not any(views for _, views in wanted):
-            return []
-        with fleet.lock:
-            t = fleet.reach(t, FRAME_BUDGET_S)
-            pic = fleet.picture(t)
-        out = []
-        for sub, views in wanted:
-            for view, tracks in views.items():
-                got = sub(self.side_picture(sc, fleet, view, t, pic, tracks))
-                out += got or []
-        return out
 
     def side_picture(self, sc, fleet, view: str, t: float, pic: dict, tracks: bool = True) -> SidePicture:
         """The side's picture at t, from the fleet's (pic: Fleet.picture at t, not changed). Without
