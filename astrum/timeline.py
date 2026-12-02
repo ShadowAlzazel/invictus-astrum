@@ -27,7 +27,7 @@ class Versions:
     all, a lead not made yet or gone)."""
 
     COLS = {
-        "since": ((), float, math.inf), "nxt": ((), np.int64, 0),
+        "since": ((), float, math.inf), "nxt": ((), np.int64, 0), "prev": ((), np.int64, 0),
         "ts": ((), float, -math.inf), "r": ((3,), float, math.nan), "v": ((3,), float, 0.0),
         "prop": ((), float, 0.0), "dvs": ((), float, 0.0),
         "gg": ((), float, 0.0), "goal": ((), np.bool_, False), "lead": ((), np.int64, -1),
@@ -39,8 +39,7 @@ class Versions:
         for name, (shape, dtype, empty) in self.COLS.items():
             setattr(self, name, np.full((self.cap, *shape), empty, dtype=dtype))
         self.said: list[dict | None] = [None]
-        self._rows: dict[int, tuple[list, list]] = {}      # row -> (when each of its versions began, which)
-        self._flat: tuple | None = None                   # the same, every row's run end to end, for at(): made when asked
+        self.last = np.zeros(256, dtype=np.int64)         # each row's newest version; each version's prev, the one before
 
     def new(self, i: int, since: float, said: dict, **cols) -> int:
         if self.n == self.cap:
@@ -55,43 +54,39 @@ class Versions:
         for name, x in cols.items():
             getattr(self, name)[v] = x
         self.said.append(said)
-        ts, vs = self._rows.setdefault(i, ([], []))
-        if vs:
-            self.nxt[vs[-1]] = v
-        ts.append(since)
-        vs.append(v)
-        self._flat = None
+        if i >= len(self.last):
+            self.last = np.concatenate([self.last, np.zeros(max(i + 1, 2 * len(self.last)) - len(self.last), dtype=np.int64)])
+        self.prev[v] = p = self.last[i]
+        if p:
+            self.nxt[p] = v
+        self.last[i] = v
         return v
 
     def cut(self, i: int, last: int) -> None:
         """Row i was set back: its versions after `last` are gone (0: all of them)."""
-        ts, vs = self._rows.get(i, ([], []))
-        while vs and vs[-1] > last:
-            ts.pop()
-            vs.pop()
-            self._flat = None
-        if vs:
-            self.nxt[vs[-1]] = 0
+        if i >= len(self.last):
+            return
+        v = self.last[i]
+        while v > last:
+            v = self.prev[v]
+        self.last[i] = v
+        self.nxt[v] = 0
 
     def cut_all(self, last: np.ndarray) -> None:
         """Every row was set back to the version given for it (rows past the end: to none)."""
-        for i in list(self._rows):
-            self.cut(i, int(last[i]) if i < len(last) else 0)
+        for i in np.flatnonzero(self.last):
+            self.cut(int(i), int(last[i]) if i < len(last) else 0)
 
     def at(self, t: float, n: int) -> np.ndarray:
-        """The version each of rows 0..n is on at t."""
-        if self._flat is None:
-            rows = [i for i in self._rows if self._rows[i][1]]
-            self._flat = (np.repeat(np.array(rows, dtype=np.int64), [len(self._rows[i][1]) for i in rows]),
-                          np.array([x for i in rows for x in self._rows[i][0]], dtype=float),
-                          np.array([x for i in rows for x in self._rows[i][1]], dtype=np.int64))
-        row, ts, vs = self._flat
+        """The version each of rows 0..n is on at t: her newest, stepped back past those begun after t."""
         out = np.zeros(n, dtype=np.int64)
-        begun = ts <= t + 1e-6
-        last = begun & ~np.append((row[1:] == row[:-1]) & begun[1:], False)
-        last &= row < n
-        out[row[last]] = vs[last]
-        return out
+        m = min(n, len(self.last))
+        out[:m] = self.last[:m]
+        while True:
+            later = np.flatnonzero((self.since[out] > t + 1e-6) & (out > 0))
+            if not len(later):
+                return out
+            out[later] = self.prev[out[later]]
 
 
 class Timeline:

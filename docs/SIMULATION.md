@@ -375,7 +375,8 @@ one for each order to a formation (TF-2's CAPTAIN makes some 130 a day in a batt
 up (her flight over, or lost) gives her row to the next once she is older than anything looks or
 flies back (the timeline's span, the checkpoints'), so the room is not outgrown. Each change to what
 a row was given is a **version** (`Versions`), kept with its moment,
-where she was then, and what it says. A picture at any moment is read off the two, not flown
+where she was then, what it says, and the version before it on her row (so the one she was on at a
+moment is her newest, stepped back past those begun after it). A picture at any moment is read off the two, not flown
 (`Fleet.picture`): the version she was on then, her position and velocity by cubic Hermite between
 the nearest known states (the samples, or where she was as a version began).
 

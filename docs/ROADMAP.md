@@ -10,13 +10,11 @@ flowchart LR
   subgraph Flight["Flight and speed"]
     F1[AI in its own process]
     F2[Run-ahead in its own process]
-    F3[Fleet picture at the AI's moments]
     F4[Readings for the map's pictures]
     F5[Time to target, the kernel]
     F6[Station keeping off the rates]
     F7[Sweep targets by formation]
     F8[A grid under the groups]
-    F9[Versions as arrays]
   end
   subgraph Pictures["Pictures and the map"]
     P1[Encoder, the rest]
@@ -59,7 +57,6 @@ flowchart LR
   Q8{{8}} --> C2
   Q14{{14}} --> G1
   F1 -. same hand-off .- F2
-  F3 --> F1
   P1 --> P2
   F7 --> F8
   C1 --> C2
@@ -82,15 +79,15 @@ the run spends. Each keeps the same answers unless it says.
 
 | | Item | Needs | Size | What it buys |
 |---|---|---|---|---|
-| F3 | **The fleet's picture at the AI's moments** (REFACTORS 30): read only the rows a side picture needs. | | S | ~5% of a battle at 10 s. |
+| F3 | **The fleet's picture at the AI's moments** (done 2 December, with F9): 13.5% of LF-1's battle to 6%. | | S | |
 | F4 | **Readings for the map's pictures** (31): a second `picture.Readings` for the map's side pictures. | | S | The map's share at 60 pictures a second, with missiles. |
-| F1 | **The ship AI in its own process** (18, plan D): the view handed across each tick, orders back at the same moment, lockstepped at the front edge. | F3 first (smaller view) | L | The run-ahead no longer waits on the AI: ~60% of LF-1's battle at 10 s. |
+| F1 | **The ship AI in its own process** (18, plan D): the view handed across each tick, orders back at the same moment, lockstepped at the front edge. | | L | The run-ahead no longer waits on the AI: ~60% of LF-1's battle at 10 s. |
 | F2 | **The run-ahead in its own process** (2): pictures read snapshots, never fly the fleet. | the hand-off F1 builds | L | Steadier fast warps (≥ 12 h/s). |
 | F5 | **Time to target, the kernel** (16): ~7 ms an answer for 20 days at 2-min steps. | owner, if steps change (answers move) | M | What is left of it. |
 | F6 | **Station keeping off the rates** (17): velocities from the Hermite derivative and the frames' rates, one moment a grid point. | | M | ~a third of station keeping; the last bits change. |
 | F7 | **Sweep targets by formation** (29): branch against branch first. | | M | The far sides' sweep (JADF at 4–5 AU). |
 | F8 | **A grid under the groups** (6). | F7 | M | Thousands of ships. |
-| F9 | **`Versions` as arrays** (12): append-only, a per-row cut. | | M | No rebuild of the lists. |
+| F9 | **`Versions` as arrays** (done 2 December): the version before each, no lists to rebuild. | | M | |
 
 ## Pictures and the map
 
