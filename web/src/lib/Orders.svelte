@@ -9,6 +9,7 @@
   import Telegraph from './Telegraph.svelte';
   import { cap, is, keymap } from './keys.js';
   import { km, bearing, elev } from './format.js';
+  import { rgba } from './symbols.js';
 
   export let map = null;
   export let style = null;
@@ -53,7 +54,6 @@
     return false;
   }
 
-  const col = (hex, a) => { const v = parseInt(hex.slice(1), 16); return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${a})`; };
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth; H = window.innerHeight;
@@ -66,9 +66,9 @@
     ctx.font = '11px "Share Tech Mono", monospace';
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 14, h = lines.length * 14 + 8;
     const bx = Math.min(x + 14, W - w - 8), by = Math.max(8, Math.min(y - h - 10, H - h - 8));
-    ctx.fillStyle = 'rgba(7,5,15,0.82)'; ctx.fillRect(bx, by, w, h);
+    ctx.fillStyle = rgba(style.palette.void, 0.82); ctx.fillRect(bx, by, w, h);
     ctx.fillStyle = color; ctx.fillRect(bx, by, 2, h);
-    lines.forEach((l, i) => { ctx.fillStyle = i ? 'rgba(228,222,247,0.85)' : color; ctx.fillText(l, bx + 8, by + 16 + i * 14); });
+    lines.forEach((l, i) => { ctx.fillStyle = i ? rgba(style.palette.ink, 0.85) : color; ctx.fillText(l, bx + 8, by + 16 + i * 14); });
   }
 
   function line(a, b, color, width, dash = []) {
@@ -84,14 +84,14 @@
   function draw() {
     ctx.clearRect(0, 0, W, H);
     if (!map?.state || !style) return;
-    const F = style.palette.fuchsia, C = style.palette.cyan ?? '#9ff0ff', E = style.palette.engage ?? '#ff3046';
+    const F = style.palette.fuchsia, C = style.palette.cyan, E = style.palette.engage;
     for (const [id, s] of Object.entries(state?.ships ?? {})) {
       if (!s.goal?.aim_km) continue;
       const a = map.project(map.position({ kind: 'contact', id })), b = map.project(s.goal.aim_km);
       if (!a || !b) continue;
       const on = selShips.has(id), hue = s.goal.target?.engage ? E : C;
-      line(a, b, col(hue, on ? 0.85 : 0.3), on ? 1.4 : 1, [6, 4]);
-      diamond(b, on ? 5 : 3.5, col(hue, on ? 0.9 : 0.35));
+      line(a, b, rgba(hue, on ? 0.85 : 0.3), on ? 1.4 : 1, [6, 4]);
+      diamond(b, on ? 5 : 3.5, rgba(hue, on ? 0.9 : 0.35));
       if (on && !ordering && sel?.id === id) label([`${s.goal.label}`, `ETA ${hms(s.goal.eta_s)} · ${s.goal.g} g`, `${km(s.goal.range_km)} to go`], b.x, b.y, hue);
     }
     const aimed = aim();
@@ -100,18 +100,18 @@
       if (a && b) {
         const pass = ordering.mode === 'attack' && ordering.then === 'pass';
         const ballistic = (ordering.mode === 'move' && ordering.then === 'ballistic') || pass, est = estimate(aimed, shown, ballistic), hd = heading(map, aimed);
-        line(a, b, col(F, 0.95), 1.6);
+        line(a, b, rgba(F, 0.95), 1.6);
         if (ordering.ships.length > 1 || ordering.ships[0] !== ordering.unit) {
           for (const id of ordering.ships) {
             const p = map.position({ kind: 'contact', id });
             if (!p) continue;
             const to = [aimed.to[0] + p[0] - aimed.from[0], aimed.to[1] + p[1] - aimed.from[1], aimed.to[2] + p[2] - aimed.from[2]];
             const sa = map.project(p), sb = map.project(to);
-            if (sa && sb) line(sa, sb, col(F, 0.3), 1, [3, 4]);
+            if (sa && sb) line(sa, sb, rgba(F, 0.3), 1, [3, 4]);
           }
         }
-        if (aimed.kind === 'point') diamond(b, 6, col(F, 0.95));
-        else { ctx.strokeStyle = col(F, 0.95); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(b.x, b.y, 12, 0, Math.PI * 2); ctx.stroke(); }
+        if (aimed.kind === 'point') diamond(b, 6, rgba(F, 0.95));
+        else { ctx.strokeStyle = rgba(F, 0.95); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(b.x, b.y, 12, 0, Math.PI * 2); ctx.stroke(); }
         label(ordering.mode === 'turn'
           ? [`turn to ${aimed.kind === 'point' ? `${bearing(hd.bearing)} ${elev(hd.elevation)}` : aimed.label}`, 'her hull pointed there, nothing flown']
           : [aimed.kind === 'point' ? `to ${bearing(hd.bearing)} ${elev(hd.elevation)}` : `to ${aimed.label}`,
@@ -189,14 +189,14 @@
   .body { margin-top: 10px; }
   header i { margin-left: auto; font-style: normal; font-size: 11px; color: var(--dim); }
   .keys { margin: 10px 0 0; font-size: 10px; color: var(--dim); }
-  .plane { display: flex; align-items: center; gap: 8px; margin-top: 8px; background: none; border: 1px solid var(--rule);
+  .plane { display: flex; align-items: center; gap: 8px; margin-top: 8px; background: none; border: 1px solid var(--line-strong);
            color: var(--dim); font: inherit; font-size: 11px; padding: 3px 8px; cursor: pointer; }
   .plane i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid var(--violet); }
   .plane.on { color: var(--ink); border-color: var(--violet); }
   .plane.on i { background: var(--violet); }
   .plane kbd { margin-left: auto; }
-  kbd { border: 1px solid var(--rule); padding: 0 3px; font-family: var(--mono); font-size: 9px; }
-  .msg { margin: 6px 0 0; color: #ffd27a; font-size: 11px; }
+  kbd { border: 1px solid var(--line-strong); padding: 0 3px; font-family: var(--mono); font-size: 9px; }
+  .msg { margin: 6px 0 0; color: var(--warn); font-size: 11px; }
   .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 40; margin: 0; padding: 6px 12px;
-           background: var(--panel); border-left: 2px solid var(--cyan, #9ff0ff); font-size: 12px; }
+           background: var(--panel); border-left: 2px solid var(--cyan, var(--cyan)); font-size: 12px; }
 </style>

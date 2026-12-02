@@ -1,11 +1,36 @@
+/* style.toml [palette] is the one source of colour: the app writes each key as --<key> once the
+   style arrives. These are its values for the first paint (the sign-in page), pinned to it by
+   tests/test_style.py. */
 :root {
-  --void: #07050f;
-  --violet: #7433fa;
-  --fuchsia: #fa1f99;
-  --ink: #e4def7;
-  --dim: #8a82a6;
-  --rule: rgba(116, 51, 250, 0.32);
-  --panel: rgba(10, 7, 22, 0.82);
+  --void: #0a0812;
+  --surface: #160c26;
+  --violet: #b87cff;
+  --fuchsia: #ee68da;
+  --pink: #f65c96;
+  --ink: #ece4f7;
+  --ink-2: #b9abcf;
+  --dim: #847799;
+  --orbit: #5b4a8f;
+  --cyan: #9ff0ff;
+  --engage: #ff3046;
+  --relay: #3ddc84;
+  --ok: #5fd38d;
+  --warn: #ffd27a;
+  --heat: #ff8a5c;
+  --silver: #c9cfd8;
+  --gold: #e3c45a;
+}
+/* Derived from the palette, never written as colours of their own. */
+:root {
+  --line: color-mix(in srgb, var(--violet) 16%, transparent);
+  --line-strong: color-mix(in srgb, var(--violet) 36%, transparent);
+  --panel: color-mix(in srgb, var(--void) 82%, transparent);
+  --raised: color-mix(in srgb, var(--surface) 94%, transparent);
+  --raised-2: color-mix(in srgb, var(--surface) 93%, var(--ink));
+  --band: color-mix(in srgb, var(--ink) 3.5%, transparent);
+  --warn-text: color-mix(in srgb, var(--warn) 55%, var(--ink));
+  --sheet: linear-gradient(115deg, color-mix(in srgb, var(--surface) 97%, transparent) 0%,
+    color-mix(in srgb, var(--void) 92%, transparent) 60%, color-mix(in srgb, var(--fuchsia) 8%, var(--void)) 100%);
   --mono: 'Share Tech Mono', ui-monospace, monospace;
   --display: 'Chakra Petch', 'Share Tech Mono', sans-serif;
 }

@@ -115,12 +115,12 @@
   .bulls { padding: 10px 14px 6px; max-height: 50vh; overflow: auto; }
   h3 { margin: 0 0 6px; font-family: var(--display); font-weight: 400; font-size: 11px; letter-spacing: 0.14em;
        text-transform: uppercase; color: var(--dim); display: flex; gap: 8px; align-items: baseline; }
-  .add { margin-left: auto; background: none; border: 1px solid var(--rule); color: var(--dim); font: inherit; font-size: 10px;
+  .add { margin-left: auto; background: none; border: 1px solid var(--line-strong); color: var(--dim); font: inherit; font-size: 10px;
          letter-spacing: 0.08em; padding: 1px 6px; cursor: pointer; }
   .add:hover { color: var(--ink); border-color: var(--violet); }
   ol { list-style: none; margin: 0; padding: 0; }
   li { display: flex; align-items: center; }
-  li + li { border-top: 1px solid var(--rule); }
+  li + li { border-top: 1px solid var(--line-strong); }
   .pick { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; background: none; border: 0; padding: 6px 0;
           color: var(--dim); font-family: var(--display); font-size: 14px; text-align: left; }
   .pick i { flex: none; width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid var(--violet); }
@@ -129,21 +129,21 @@
   .drop { background: none; border: 0; color: var(--dim); font: inherit; font-size: 11px; padding: 2px 4px; cursor: pointer; opacity: 0; }
   li:hover .drop, .drop:focus-visible, .drop.sure { opacity: 1; }
   .drop:hover, .drop.sure { color: var(--fuchsia); }
-  .plane { display: flex; align-items: center; gap: 8px; width: 100%; margin: 6px 0 2px; background: none; border: 1px solid var(--rule);
+  .plane { display: flex; align-items: center; gap: 8px; width: 100%; margin: 6px 0 2px; background: none; border: 1px solid var(--line-strong);
            color: var(--dim); font: inherit; font-size: 11px; padding: 4px 8px; cursor: pointer; text-align: left; }
   .plane i { flex: none; width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid var(--violet); }
   .plane span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .plane.on { color: var(--ink); border-color: var(--violet); }
   .plane.on i { background: var(--violet); }
-  .plane kbd { border: 1px solid var(--rule); padding: 0 3px; font-size: 9px; }
+  .plane kbd { border: 1px solid var(--line-strong); padding: 0 3px; font-size: 9px; }
   .maker { display: grid; gap: 5px; margin: 8px 0 4px; padding-top: 8px; border-top: 1px solid var(--violet); }
   label { display: flex; gap: 8px; align-items: center; color: var(--dim); font-size: 11px; }
-  input, select { flex: 1; min-width: 0; background: var(--void); color: var(--ink); border: 1px solid var(--rule); font: inherit; padding: 2px 4px; }
+  input, select { flex: 1; min-width: 0; background: var(--void); color: var(--ink); border: 1px solid var(--line-strong); font: inherit; padding: 2px 4px; }
   input[type='number'] { flex: 0 0 70px; }
   .u { color: var(--dim); }
   .at { margin: 0; font-size: 11px; color: var(--ink); }
   .go { display: flex; gap: 6px; margin-top: 4px; }
-  .go button { background: none; border: 1px solid var(--rule); color: var(--ink); font: inherit; padding: 2px 10px; cursor: pointer; }
+  .go button { background: none; border: 1px solid var(--line-strong); color: var(--ink); font: inherit; padding: 2px 10px; cursor: pointer; }
   .go button[type='submit'] { border-color: var(--fuchsia); }
-  .err { margin: 6px 0 0; color: #ffd27a; font-size: 11px; }
+  .err { margin: 6px 0 0; color: var(--warn); font-size: 11px; }
 </style>

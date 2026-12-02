@@ -78,7 +78,7 @@
   h1 { font-family: var(--display); font-weight: 600; font-size: 26px; margin: 10px 0 16px; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
   li { border-left: 1px solid transparent; padding: 6px 0 6px 10px; }
-  li.on { border-left-color: var(--fuchsia); background: rgba(116, 51, 250, 0.07); }
+  li.on { border-left-color: var(--fuchsia); background: color-mix(in srgb, var(--violet) 7%, transparent); }
   button { background: none; border: 0; color: var(--dim); font: inherit; padding: 0; text-align: left; }
   button:hover { color: var(--ink); }
   .lvl { display: grid; gap: 3px; width: 100%; }
@@ -86,9 +86,9 @@
   .sub { color: var(--dim); }
   .tags { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 10px; }
   .tags i { font-style: normal; color: var(--dim); }
-  .tags .jpl { color: var(--cyan, #9ff0ff); }
+  .tags .jpl { color: var(--cyan, var(--cyan)); }
   .tags .ws { color: var(--fuchsia); }
-  .tags .warn { color: #ffd27a; }
+  .tags .warn { color: var(--warn); }
   .acts { display: flex; gap: 16px; align-items: baseline; margin-top: 8px; }
   .enter { color: var(--ink); font-family: var(--display); font-size: 14px; box-shadow: inset 0 -1px 0 var(--fuchsia); }
   .file { margin-left: auto; color: var(--dim); font-size: 10px; }

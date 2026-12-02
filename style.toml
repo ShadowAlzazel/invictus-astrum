@@ -2,15 +2,22 @@
 # Colours are #rrggbb. Nothing here changes the simulation.
 
 [palette]
-void    = "#07050f"   # background
-violet  = "#7433fa"   # the interface: rings, hairlines, cursor
-fuchsia = "#fa1f99"   # lock and selection only
-ink     = "#e4def7"   # text
-dim     = "#8a82a6"   # secondary text
+# The brand hues and inks are the portfolio's dark ones (Tactical Glass, docs/UI.md); the rest are the map's.
+void    = "#0a0812"   # background
+surface = "#160c26"   # raised panels and screens
+violet  = "#b87cff"   # the interface: rings, hairlines, cursor
+fuchsia = "#ee68da"   # lock and selection
+pink    = "#f65c96"   # alerts and errors
+ink     = "#ece4f7"   # text
+ink-2   = "#b9abcf"   # secondary text
+dim     = "#847799"   # labels, meta
 orbit   = "#5b4a8f"   # orbit lines
 cyan    = "#9ff0ff"   # bullseye plane and fields
 engage  = "#ff3046"   # an engage order's vector: red
 relay   = "#3ddc84"   # the relay: a ship's reports up the chain, green dotted
+ok      = "#5fd38d"   # fine: a habitable zone, a check passed
+warn    = "#ffd27a"   # a warning: findings, a lag
+heat    = "#ff8a5c"   # heat held in her store
 silver  = "#c9cfd8"   # a crew's stars
 gold    = "#e3c45a"   # an exceptional crew's stars
 

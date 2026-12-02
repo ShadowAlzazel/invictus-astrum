@@ -205,76 +205,75 @@
 
 <style>
   .fm {
-    --y: #fa1f99; --c: #9ff0ff; --t: #ececf0; --t2: #9a9aa6; --t3: #5d5d68; --line: rgba(255, 255, 255, 0.1); --band: rgba(255, 255, 255, 0.035);
-    position: fixed; inset: 0; z-index: 25; color: var(--t); font-family: 'Barlow', 'Chakra Petch', sans-serif; font-size: 13px;
+    position: fixed; inset: 0; z-index: 25; color: var(--ink); font-family: 'Barlow', 'Chakra Petch', sans-serif; font-size: 13px;
     display: grid; grid-template-columns: 280px 1fr; grid-template-rows: 56px 1fr;
-    background: linear-gradient(115deg, rgba(14, 13, 20, 0.97) 0%, rgba(10, 9, 16, 0.92) 60%, rgba(26, 8, 22, 0.92) 100%);
+    background: var(--sheet);
     backdrop-filter: blur(4px);
   }
   button { background: none; border: 0; color: inherit; font: inherit; padding: 0; text-align: left; }
-  .dim { color: var(--t2); }
+  .dim { color: var(--ink-2); }
   .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 10px 22px; border-bottom: 1px solid var(--line); }
   .top p { margin: 0; font-size: 18px; flex: 1; }
-  .sl { color: var(--t2); margin: 0 2px; }
-  .who { color: var(--t2); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
-  .close { width: 36px; height: 36px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); }
+  .sl { color: var(--ink-2); margin: 0 2px; }
+  .who { color: var(--ink-2); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
+  .close { width: 36px; height: 36px; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 8%, transparent); }
   .close svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; }
-  .close:hover { background: var(--y); }
+  .close:hover { background: var(--fuchsia); }
 
   .roster { overflow: auto; padding: 6px 12px 16px 22px; border-right: 1px solid var(--line); }
-  .roster h3, .oob h3 { margin: 14px 0 6px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--t2); }
+  .roster h3, .oob h3 { margin: 14px 0 6px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
   .item { display: grid; width: 100%; padding: 8px 10px; border-left: 2px solid transparent; }
   .item:hover { background: var(--band); }
-  .item.on { background: rgba(250, 31, 153, 0.1); border-left-color: var(--y); }
+  .item.on { background: color-mix(in srgb, var(--fuchsia) 10%, transparent); border-left-color: var(--fuchsia); }
   .nm { font-weight: 600; letter-spacing: 0.04em; }
-  .sub { color: var(--t2); font-size: 11px; }
-  .note { color: var(--t3); font-size: 11px; margin-top: 18px; line-height: 1.4; }
+  .sub { color: var(--ink-2); font-size: 11px; }
+  .note { color: var(--dim); font-size: 11px; margin-top: 18px; line-height: 1.4; }
 
   main { overflow: auto; padding: 14px 26px 30px; }
-  .err { color: #ffd27a; }
-  .ok { color: var(--c); font-size: 12px; margin-right: 10px; }
+  .err { color: var(--warn); }
+  .ok { color: var(--cyan); font-size: 12px; margin-right: 10px; }
   .head h2 { margin: 0 0 4px; font-size: 26px; font-weight: 600; }
   .head p { margin: 2px 0; }
   .deck { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
-  .card { display: grid; place-items: center; min-width: 120px; padding: 10px 12px; background: rgba(255, 255, 255, 0.05); border-top: 2px solid var(--y); }
+  .card { display: grid; place-items: center; min-width: 120px; padding: 10px 12px; background: color-mix(in srgb, var(--ink) 5%, transparent); border-top: 2px solid var(--fuchsia); }
   .card b { font-size: 24px; font-weight: 600; }
-  .card span { color: var(--t2); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; }
+  .card span { color: var(--ink-2); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; }
   .bar { display: flex; align-items: center; gap: 8px; }
   .bar h3 { flex: 1; }
   .tabs { display: flex; margin-right: 12px; }
-  .tabs button { padding: 5px 12px; color: var(--t2); border-bottom: 2px solid transparent; }
-  .tabs button.on { color: var(--t); border-bottom-color: var(--y); }
-  .act.on { background: rgba(250, 31, 153, 0.25); }
+  .tabs button { padding: 5px 12px; color: var(--ink-2); border-bottom: 2px solid transparent; }
+  .tabs button.on { color: var(--ink); border-bottom-color: var(--fuchsia); }
+  .act.on { background: color-mix(in srgb, var(--fuchsia) 25%, transparent); }
   .trail { margin: 10px 0 0; font-size: 13px; }
-  .trail button { color: var(--c); }
-  .hint { color: var(--t3); font-size: 11px; margin: 6px 0 0; }
+  .trail button { color: var(--cyan); }
+  .hint { color: var(--dim); font-size: 11px; margin: 6px 0 0; }
 
   /* the chart: the top in the middle, the units under it in columns, joined by a bar */
   .chart { margin: 18px 0 30px; }
   .root { display: flex; justify-content: center; padding-bottom: 14px; position: relative; }
-  .root::after { content: ''; position: absolute; left: 50%; bottom: 0; height: 14px; border-left: 1px solid var(--t3); }
+  .root::after { content: ''; position: absolute; left: 50%; bottom: 0; height: 14px; border-left: 1px solid var(--dim); }
   .cols { display: flex; gap: 28px; padding-top: 14px; overflow-x: auto; }
   .col { position: relative; flex: 0 0 auto; }
-  .col::before { content: ''; position: absolute; top: -14px; left: 26px; height: 14px; border-left: 1px solid var(--t3); }
-  .col::after { content: ''; position: absolute; top: -14px; left: 0; right: -28px; border-top: 1px solid var(--t3); }
+  .col::before { content: ''; position: absolute; top: -14px; left: 26px; height: 14px; border-left: 1px solid var(--dim); }
+  .col::after { content: ''; position: absolute; top: -14px; left: 0; right: -28px; border-top: 1px solid var(--dim); }
   .col:first-child::after { left: 26px; }
   .col:last-child::after { right: auto; width: 27px; }
   .col:only-child::after { display: none; }
-  .act { padding: 5px 12px; background: rgba(255, 255, 255, 0.08); }
-  .act:hover:not(:disabled) { background: var(--y); }
+  .act { padding: 5px 12px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .act:hover:not(:disabled) { background: var(--fuchsia); }
   .act:disabled { opacity: 0.35; }
   table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font-weight: 500; color: var(--t2); font-size: 11px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
-  td { padding: 3px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
+  th { text-align: left; font-weight: 500; color: var(--ink-2); font-size: 11px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 3px 8px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 4%, transparent); }
   tr:not(.ship) td { padding-top: 9px; }
-  tr.changed td:first-child { box-shadow: inset 2px 0 0 var(--c); }
-  .ech { display: inline-block; min-width: 70px; color: var(--t3); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+  tr.changed td:first-child { box-shadow: inset 2px 0 0 var(--cyan); }
+  .ech { display: inline-block; min-width: 70px; color: var(--dim); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
   .fm-name { font-weight: 600; }
   .id { font-family: monospace; font-size: 11px; }
-  input, select { background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); color: var(--t); font: inherit; padding: 3px 6px; }
-  input:focus, select:focus { outline: none; border-color: var(--y); }
+  input, select { background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); color: var(--ink); font: inherit; padding: 3px 6px; }
+  input:focus, select:focus { outline: none; border-color: var(--fuchsia); }
   input { width: 220px; }
   input.hull { width: 110px; }
-  .flag { margin-left: 8px; padding: 1px 6px; color: var(--t2); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid var(--line); }
-  .flag.fs { color: #e8c35a; border-color: rgba(232, 195, 90, 0.5); }
+  .flag { margin-left: 8px; padding: 1px 6px; color: var(--ink-2); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid var(--line); }
+  .flag.fs { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 50%, transparent); }
 </style>

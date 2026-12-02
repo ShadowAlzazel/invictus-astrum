@@ -140,7 +140,7 @@
         <rect class="region" x={X0 - NW / 2 - 22} y={TOP - 34} width={layout.exitX - (X0 - NW / 2 - 22) + 22} height={layout.busY - TOP + 50} />
         <text class="cap" x={X0 - NW / 2 - 10} y={TOP - 16}>engagement · {profile.name}</text>
 
-        <g class="ready" style="--tone: {rs.readiness === 1 ? 'var(--engage, #ff3046)' : rs.readiness === 2 ? 'var(--fuchsia, #fa1f99)' : 'var(--violet, #7433fa)'}">
+        <g class="ready" style="--tone: {rs.readiness === 1 ? 'var(--engage)' : rs.readiness === 2 ? 'var(--fuchsia)' : 'var(--violet)'}">
           <rect x={layout.ready.x - 98} y={layout.ready.y - 70} width="196" height="140" />
           <text class="cap2" x={layout.ready.x - 86} y={layout.ready.y - 50}>readystance</text>
           <text class="lbl" x={layout.ready.x - 86} y={layout.ready.y - 29}>{rs.label}</text>
@@ -194,62 +194,61 @@
 
 <style>
   .cp {
-    --t: #ececf0; --t2: #9a9aa6; --t3: #5d5d68; --line: rgba(255, 255, 255, 0.1); --band: rgba(255, 255, 255, 0.035);
-    position: fixed; inset: 0; z-index: 25; color: var(--t); font-family: 'Barlow', 'Chakra Petch', sans-serif; font-size: 13px;
+    position: fixed; inset: 0; z-index: 25; color: var(--ink); font-family: 'Barlow', 'Chakra Petch', sans-serif; font-size: 13px;
     display: grid; grid-template-columns: 300px 1fr; grid-template-rows: 56px 1fr;
-    background: linear-gradient(115deg, rgba(14, 13, 20, 0.97) 0%, rgba(10, 9, 16, 0.92) 60%, rgba(26, 8, 22, 0.92) 100%);
+    background: var(--sheet);
     backdrop-filter: blur(4px);
   }
   button { background: none; border: 0; color: inherit; font: inherit; padding: 0; text-align: left; }
-  .dim { color: var(--t2); }
+  .dim { color: var(--ink-2); }
   .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 10px 22px; border-bottom: 1px solid var(--line); }
   .top p { margin: 0; font-size: 18px; flex: 1; }
-  .sl { color: var(--t2); margin: 0 2px; }
-  .who { color: var(--t2); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
-  .close { width: 36px; height: 36px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); }
+  .sl { color: var(--ink-2); margin: 0 2px; }
+  .who { color: var(--ink-2); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
+  .close { width: 36px; height: 36px; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 8%, transparent); }
   .close svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; }
-  .close:hover { background: var(--fuchsia, #fa1f99); }
+  .close:hover { background: var(--fuchsia, var(--fuchsia)); }
 
   .roster { overflow: auto; padding: 6px 12px 16px 22px; border-right: 1px solid var(--line); }
-  h3 { margin: 14px 0 6px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--t2); }
+  h3 { margin: 14px 0 6px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
   .item { display: grid; width: 100%; padding: 8px 10px; border-left: 2px solid transparent; }
   .item:hover { background: var(--band); }
-  .item.on { background: rgba(250, 31, 153, 0.1); border-left-color: var(--fuchsia, #fa1f99); }
+  .item.on { background: color-mix(in srgb, var(--fuchsia) 10%, transparent); border-left-color: var(--fuchsia, var(--fuchsia)); }
   .nm { font-weight: 600; letter-spacing: 0.04em; }
-  .sub { color: var(--t2); font-size: 11px; }
-  .note { color: var(--t2); font-size: 11px; margin-top: 14px; line-height: 1.45; }
-  .note b { color: var(--t); }
+  .sub { color: var(--ink-2); font-size: 11px; }
+  .note { color: var(--ink-2); font-size: 11px; margin-top: 14px; line-height: 1.45; }
+  .note b { color: var(--ink); }
 
   main { overflow: auto; padding: 14px 26px 30px; }
-  .err { color: #ffd27a; }
+  .err { color: var(--warn); }
   .head h2 { margin: 0 0 8px; font-size: 26px; font-weight: 600; }
   .stances { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
   .stances .dim { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; margin-right: 6px; }
   .stances button { padding: 3px 10px; border: 1px solid var(--line); font-size: 12px; }
-  .stances button.on { border-color: var(--fuchsia, #fa1f99); background: rgba(250, 31, 153, 0.12); }
-  .map { width: 100%; max-width: 1200px; display: block; color: var(--t2); }
-  text { fill: var(--t); font-size: 14px; }
-  .dimt { fill: var(--t2); font-size: 13px; }
+  .stances button.on { border-color: var(--fuchsia, var(--fuchsia)); background: color-mix(in srgb, var(--fuchsia) 12%, transparent); }
+  .map { width: 100%; max-width: 1200px; display: block; color: var(--ink-2); }
+  text { fill: var(--ink); font-size: 14px; }
+  .dimt { fill: var(--ink-2); font-size: 13px; }
   .lbl { font-size: 16px; font-weight: 600; }
-  .cap, .cap2 { fill: var(--t2); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
-  .region { fill: rgba(255, 48, 70, 0.035); stroke: var(--engage, #ff3046); stroke-dasharray: 4 4; stroke-opacity: 0.6; }
-  .ready rect { fill: rgba(10, 9, 16, 0.9); stroke: var(--tone); stroke-width: 1.4; }
+  .cap, .cap2 { fill: var(--ink-2); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
+  .region { fill: color-mix(in srgb, var(--engage) 3.5%, transparent); stroke: var(--engage, var(--engage)); stroke-dasharray: 4 4; stroke-opacity: 0.6; }
+  .ready rect { fill: color-mix(in srgb, var(--void) 90%, transparent); stroke: var(--tone); stroke-width: 1.4; }
   .ready .q { fill: var(--tone); font-size: 15px; }
   .ready .q tspan { font-size: 12px; }
-  .enter { fill: none; stroke: var(--engage, #ff3046); stroke-width: 1.3; color: var(--engage, #ff3046); }
-  .elbl { fill: var(--engage, #ff3046); font-size: 13px; }
-  .node rect { fill: rgba(10, 9, 16, 0.92); stroke: var(--t3); stroke-width: 1.2; }
-  .node.start rect { stroke: var(--engage, #ff3046); }
+  .enter { fill: none; stroke: var(--engage, var(--engage)); stroke-width: 1.3; color: var(--engage, var(--engage)); }
+  .elbl { fill: var(--engage, var(--engage)); font-size: 13px; }
+  .node rect { fill: color-mix(in srgb, var(--void) 92%, transparent); stroke: var(--dim); stroke-width: 1.2; }
+  .node.start rect { stroke: var(--engage, var(--engage)); }
   .edge path { fill: none; stroke: currentColor; stroke-width: 1.1; }
-  .edge.back { color: var(--violet, #7433fa); filter: brightness(1.6); }
-  .edge.exit { color: var(--t3); }
-  .edge text { fill: var(--t); font-size: 13px; paint-order: stroke; stroke: #0d0c13; stroke-width: 4px; }
-  .exit circle { fill: rgba(10, 9, 16, 0.9); stroke: var(--t2); }
-  .exit rect { fill: rgba(10, 9, 16, 0.9); stroke: var(--t2); }
-  .exit path { fill: none; stroke: var(--t2); stroke-width: 1.1; }
+  .edge.back { color: var(--violet, var(--violet)); filter: brightness(1.6); }
+  .edge.exit { color: var(--dim); }
+  .edge text { fill: var(--ink); font-size: 13px; paint-order: stroke; stroke: var(--void); stroke-width: 4px; }
+  .exit circle { fill: color-mix(in srgb, var(--void) 90%, transparent); stroke: var(--ink-2); }
+  .exit rect { fill: color-mix(in srgb, var(--void) 90%, transparent); stroke: var(--ink-2); }
+  .exit path { fill: none; stroke: var(--ink-2); stroke-width: 1.1; }
   .exit .home { stroke-dasharray: 3 4; }
   .legend { max-width: 1200px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 30px; }
   .legend dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; align-content: start; }
-  .legend dt { color: var(--t); }
-  .legend dd { margin: 0; color: var(--t2); }
+  .legend dt { color: var(--ink); }
+  .legend dd { margin: 0; color: var(--ink-2); }
 </style>

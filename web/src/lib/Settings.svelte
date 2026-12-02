@@ -218,12 +218,12 @@
   }
   header { display: flex; justify-content: space-between; align-items: baseline; }
   h1 { font-family: var(--display); font-weight: 600; font-size: 22px; margin: 0; }
-  nav { display: flex; gap: 16px; margin-top: 10px; border-bottom: 1px solid var(--rule); }
+  nav { display: flex; gap: 16px; margin-top: 10px; border-bottom: 1px solid var(--line-strong); }
   nav button { padding: 4px 0; font-family: var(--display); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase;
                border-bottom: 2px solid transparent; margin-bottom: -1px; }
   nav button.on { color: var(--ink); border-bottom-color: var(--fuchsia); }
   h2 { font-family: var(--display); font-weight: 400; font-size: 14px; color: var(--dim); margin: 0 0 6px; display: flex; justify-content: space-between; }
-  section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); display: grid; gap: 4px; }
+  section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-strong); display: grid; gap: 4px; }
   nav + section { border-top: 0; }
   button { background: none; border: 0; color: var(--dim); font: inherit; padding: 0; text-align: left; }
   button:hover { color: var(--ink); }
@@ -233,25 +233,25 @@
   .f span { color: var(--dim); }
   .f.mod span, .key.mod span, .toggle.mod { color: var(--ink); }
   output { text-align: right; font-variant-numeric: tabular-nums; }
-  select { background: var(--void); color: var(--ink); border: 1px solid var(--rule); font: inherit; grid-column: span 2; }
+  select { background: var(--void); color: var(--ink); border: 1px solid var(--line-strong); font: inherit; grid-column: span 2; }
   .toggle { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
   .toggle i { width: 8px; height: 8px; border: 1px solid var(--violet); flex: none; }
   .toggle.on { color: var(--ink); }
   .toggle.on i { background: var(--violet); }
   .key { display: grid; grid-template-columns: 1fr 7em; gap: 8px; align-items: center; padding: 2px 0; }
   .key span { color: var(--dim); }
-  .key button { border: 1px solid var(--rule); padding: 1px 6px; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--ink); }
+  .key button { border: 1px solid var(--line-strong); padding: 1px 6px; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--ink); }
   .key button.listening { border-color: var(--fuchsia); color: var(--fuchsia); }
-  footer { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule); display: flex; justify-content: space-between; }
+  footer { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line-strong); display: flex; justify-content: space-between; }
   .status { color: var(--dim); font-size: 11px; }
   .hint { color: var(--dim); font-size: 10px; margin: 8px 0 0; }
   .hint.bad { color: var(--fuchsia); }
   .pills { display: flex; flex-wrap: wrap; gap: 4px 12px; }
   .pills button.on { color: var(--ink); text-decoration: underline var(--fuchsia); text-underline-offset: 4px; }
   .checks { display: flex; gap: 14px; grid-column: span 2; }
-  input.name, input.km { background: var(--void); color: var(--ink); border: 1px solid var(--rule); font: inherit; padding: 1px 4px; min-width: 0; }
+  input.name, input.km { background: var(--void); color: var(--ink); border: 1px solid var(--line-strong); font: inherit; padding: 1px 4px; min-width: 0; }
   input.name { grid-column: span 2; }
-  textarea { background: var(--void); color: var(--ink); border: 1px solid var(--rule); font: 11px var(--mono); padding: 4px 6px; resize: vertical; }
+  textarea { background: var(--void); color: var(--ink); border: 1px solid var(--line-strong); font: 11px var(--mono); padding: 4px 6px; resize: vertical; }
   input.km { width: 100%; }
   .f.rng { grid-template-columns: 1fr 150px 6em; }
   .f.rng select { grid-column: auto; }
@@ -263,8 +263,8 @@
   dt.sub { padding-left: 10px; }
   dd { margin: 0; }
   input[type='range'] { appearance: none; background: transparent; width: 100%; height: 18px; margin: 0; }
-  input[type='range']::-webkit-slider-runnable-track { height: 1px; background: var(--rule); }
-  input[type='range']::-moz-range-track { height: 1px; background: var(--rule); }
+  input[type='range']::-webkit-slider-runnable-track { height: 1px; background: var(--line-strong); }
+  input[type='range']::-moz-range-track { height: 1px; background: var(--line-strong); }
   input[type='range']::-webkit-slider-thumb {
     appearance: none; width: 10px; height: 10px; margin-top: -5px; background: var(--void);
     border: 1.5px solid var(--fuchsia); transform: rotate(45deg);

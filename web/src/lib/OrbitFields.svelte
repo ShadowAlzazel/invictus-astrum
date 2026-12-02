@@ -51,11 +51,11 @@
 </div>
 
 <style>
-  .orbit { display: grid; gap: 4px; padding: 6px 0 2px 10px; border-left: 1px solid var(--rule); }
+  .orbit { display: grid; gap: 4px; padding: 6px 0 2px 10px; border-left: 1px solid var(--line-strong); }
   .f { display: grid; grid-template-columns: 7.5em 1fr; gap: 6px; align-items: center; }
   .raw { grid-template-columns: 7.5em 1fr 1.2em; }
   span { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  input, select { background: var(--void); color: var(--ink); border: 1px solid var(--rule); font: inherit; padding: 2px 4px; min-width: 0; }
+  input, select { background: var(--void); color: var(--ink); border: 1px solid var(--line-strong); font: inherit; padding: 2px 4px; min-width: 0; }
   button { background: none; border: 0; color: var(--dim); padding: 0; }
   button:hover { color: var(--fuchsia); }
   .addkey { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 2px; }

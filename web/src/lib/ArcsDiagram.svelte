@@ -87,27 +87,27 @@
 
 <style>
   .arcs { display: grid; gap: 6px; }
-  figure { margin: 0; background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(255, 255, 255, 0.08); }
-  figcaption { padding: 5px 10px 0; font-size: 11px; color: #9a9aa6; }
-  figcaption b { color: #ececf0; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-right: 6px; }
+  figure { margin: 0; background: color-mix(in srgb, var(--ink) 2.5%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); }
+  figcaption { padding: 5px 10px 0; font-size: 11px; color: var(--ink-2); }
+  figcaption b { color: var(--ink); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-right: 6px; }
   svg { display: block; width: 100%; height: auto; }
-  .axis { stroke: rgba(255, 255, 255, 0.12); stroke-width: 1; }
-  .truss { stroke: #9a9aa6; stroke-width: 1.5; stroke-dasharray: 4 3; }
-  .stern { stroke: #9a9aa6; stroke-width: 1.5; }
-  .cit { fill: rgba(236, 236, 240, 0.85); }
-  .tick { stroke: #5d5d68; }
-  .lbl { fill: #6f6f7a; font: 10px 'Barlow', sans-serif; }
-  .spine { fill: rgba(250, 31, 153, 0.22); stroke: rgba(250, 31, 153, 0.7); stroke-width: 0.8; }
-  .spine-line { stroke: #fa1f99; stroke-width: 1.4; }
-  .spine-t { fill: #fa1f99; }
-  .tur-arc { fill: rgba(159, 240, 255, 0.07); stroke: rgba(159, 240, 255, 0.45); stroke-width: 0.8; stroke-dasharray: 3 3; }
-  .tur { fill: #9ff0ff; }
-  .opt-arc { fill: rgba(236, 236, 240, 0.08); stroke: rgba(236, 236, 240, 0.45); stroke-width: 0.8; }
-  .opt { fill: #ececf0; }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 11px; color: #9a9aa6; }
+  .axis { stroke: color-mix(in srgb, var(--ink) 12%, transparent); stroke-width: 1; }
+  .truss { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .stern { stroke: var(--ink-2); stroke-width: 1.5; }
+  .cit { fill: color-mix(in srgb, var(--ink) 85%, transparent); }
+  .tick { stroke: var(--dim); }
+  .lbl { fill: var(--dim); font: 10px 'Barlow', sans-serif; }
+  .spine { fill: color-mix(in srgb, var(--fuchsia) 22%, transparent); stroke: color-mix(in srgb, var(--fuchsia) 70%, transparent); stroke-width: 0.8; }
+  .spine-line { stroke: var(--fuchsia); stroke-width: 1.4; }
+  .spine-t { fill: var(--fuchsia); }
+  .tur-arc { fill: color-mix(in srgb, var(--cyan) 7%, transparent); stroke: color-mix(in srgb, var(--cyan) 45%, transparent); stroke-width: 0.8; stroke-dasharray: 3 3; }
+  .tur { fill: var(--cyan); }
+  .opt-arc { fill: color-mix(in srgb, var(--ink) 8%, transparent); stroke: color-mix(in srgb, var(--ink) 45%, transparent); stroke-width: 0.8; }
+  .opt { fill: var(--ink); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 11px; color: var(--ink-2); }
   .sw { display: inline-block; width: 12px; height: 8px; margin-right: 6px; vertical-align: middle; }
-  .sw.spine { background: #fa1f99; }
-  .sw.tur { background: #9ff0ff; }
-  .sw.opt { background: #ececf0; }
-  .cap { margin: 0; font-size: 10px; color: #6f6f7a; }
+  .sw.spine { background: var(--fuchsia); }
+  .sw.tur { background: var(--cyan); }
+  .sw.opt { background: var(--ink); }
+  .cap { margin: 0; font-size: 10px; color: var(--dim); }
 </style>

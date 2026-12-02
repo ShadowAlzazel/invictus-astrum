@@ -10,6 +10,7 @@
   export let onpreview = () => {};      // the draft built: show it
   export let onsaved = () => {};
   export let onexit = () => {};
+  const token = (k) => getComputedStyle(document.documentElement).getPropertyValue(`--${k}`).trim();
 
   let findings = [], ok = false, timer, open = null, armed = null, preset = '', status = '', confirm = false;
 
@@ -172,7 +173,7 @@
     {#each bodies as b (b)}
       <div class="card" class:open={open === b.id} class:bad={errors.some((f) => where(f) === b.id)}>
         <button class="row" on:click={() => (open = open === b.id ? null : b.id)}>
-          <i style="background:{b.display?.color ?? '#8a82a6'}"></i>
+          <i style="background:{b.display?.color ?? 'var(--dim)'}"></i>
           <span class="nm">{b.name ?? b.id}</span>
           <span class="dim">{b.kind}{components[b.id] ? ` · in ${components[b.id]}` : b.parent ? ` · of ${b.parent}` : ' · root'}</span>
         </button>
@@ -208,7 +209,7 @@
                 <select value={b.display?.role ?? ROLE_FOR[b.kind]} on:change={(e) => { b.display = { ...(b.display ?? {}), role: e.target.value }; changed(); }}>
                   {#each schema.roles as r}<option value={r}>{r}</option>{/each}
                 </select>
-                <input type="color" value={b.display?.color ?? '#8a82a6'} on:change={(e) => { b.display = { ...(b.display ?? {}), color: e.target.value }; changed(); }} />
+                <input type="color" value={b.display?.color ?? token('dim')} on:change={(e) => { b.display = { ...(b.display ?? {}), color: e.target.value }; changed(); }} />
               </span>
             </label>
             {#if b.parent && !components[b.id]}
@@ -293,10 +294,10 @@
   h2 { font-family: var(--display); font-weight: 400; font-size: 14px; color: var(--dim); margin: 0 0 8px; }
   h3 { font-family: var(--display); font-weight: 400; font-size: 12px; color: var(--dim); margin: 8px 0 2px; }
   .n { color: var(--violet); filter: brightness(1.5); margin-left: 6px; }
-  section { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule); display: grid; gap: 5px; }
+  section { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line-strong); display: grid; gap: 5px; }
   .f { display: grid; grid-template-columns: 7.5em 1fr; gap: 6px; align-items: center; }
   .f > span { color: var(--dim); }
-  input, select { background: var(--void); color: var(--ink); border: 1px solid var(--rule); font: inherit; padding: 2px 4px; min-width: 0; }
+  input, select { background: var(--void); color: var(--ink); border: 1px solid var(--line-strong); font: inherit; padding: 2px 4px; min-width: 0; }
   input[type='checkbox'] { justify-self: start; accent-color: var(--violet); }
   input[type='color'] { padding: 0; height: 22px; width: 44px; }
   .pair { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
@@ -306,7 +307,7 @@
   button:hover:not(:disabled) { color: var(--ink); }
   button:disabled { opacity: 0.4; }
   .x:hover { color: var(--fuchsia); }
-  .card { border-left: 1px solid var(--rule); padding-left: 8px; }
+  .card { border-left: 1px solid var(--line-strong); padding-left: 8px; }
   .card.open { border-left-color: var(--violet); }
   .card.bad { border-left-color: var(--fuchsia); }
   .row { display: grid; grid-template-columns: 10px auto 1fr; gap: 8px; align-items: center; width: 100%; }
@@ -323,10 +324,10 @@
   .hint { margin: 0; color: var(--dim); font-size: 10px; }
   .check { gap: 3px; }
   .check button { font-size: 11px; line-height: 1.35; }
-  .err { color: #ff9fcf; }
-  .warn { color: #ffe3a6; }
-  .good { color: #5fd38d; margin: 0; }
-  footer { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .err { color: var(--pink); }
+  .warn { color: var(--warn-text); }
+  .good { color: var(--ok); margin: 0; }
+  footer { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line-strong); display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
   .save { color: var(--ink); font-family: var(--display); font-size: 14px; box-shadow: inset 0 -1px 0 var(--fuchsia); }
   .over { color: var(--fuchsia); }
   .status { flex-basis: 100%; margin: 0; color: var(--dim); font-size: 11px; overflow-wrap: anywhere; }

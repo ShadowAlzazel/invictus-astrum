@@ -153,7 +153,7 @@ export class SystemMap {
   setOrbits(orbits) {
     for (const l of this.orbitLines.values()) { this.orbitGroup.remove(l); l.geometry.dispose(); }
     this.orbitLines.clear();
-    this.orbitMat ??= new THREE.LineBasicMaterial({ color: this.style?.palette.orbit ?? '#5b4a8f', transparent: true, opacity: 0.6 });
+    this.orbitMat ??= new THREE.LineBasicMaterial({ color: this.style.palette.orbit, transparent: true, opacity: 0.6 });
     for (const [id, o] of Object.entries(orbits)) {
       const p = o.points, pts = new Float32Array(p.length);
       for (let i = 0; i < p.length; i += 3) { pts[i] = p[i]; pts[i + 1] = p[i + 2]; pts[i + 2] = -p[i + 1]; }

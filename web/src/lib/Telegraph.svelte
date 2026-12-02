@@ -58,9 +58,9 @@
 
 <style>
   .tg { display: grid; grid-template-columns: 150px 1fr; gap: 14px; padding: 9px 0 12px; }
-  .scale { position: relative; margin-left: 4px; border-left: 2px solid var(--rule); cursor: ns-resize; touch-action: none; }
+  .scale { position: relative; margin-left: 4px; border-left: 2px solid var(--line-strong); cursor: ns-resize; touch-action: none; }
   .fill { position: absolute; left: -2px; bottom: 0; width: 6px; background: var(--tg); }
-  .band { position: absolute; left: -2px; width: 6px; background: rgba(159, 240, 255, 0.35); }
+  .band { position: absolute; left: -2px; width: 6px; background: color-mix(in srgb, var(--cyan) 35%, transparent); }
   .mark { position: absolute; left: 10px; transform: translateY(50%); display: flex; gap: 8px; align-items: baseline;
           background: none; border: 0; padding: 0; color: var(--dim); font: inherit; white-space: nowrap; }
   .mark::before { content: ''; position: absolute; left: -12px; top: 50%; width: 8px; height: 1px; background: var(--dim); }

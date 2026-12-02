@@ -65,18 +65,18 @@
   .txt { display: grid; gap: 1px; }
   .nm { font-weight: 600; letter-spacing: 0.03em; }
   .ship .nm { font-weight: 500; }
-  .sub { color: var(--t2); font-size: 11px; }
-  .changed .txt { box-shadow: inset 2px 0 0 var(--c); padding-left: 4px; }
-  input, select { background: transparent; border: 1px solid transparent; color: var(--t); font: inherit; padding: 1px 4px; width: 190px; }
+  .sub { color: var(--ink-2); font-size: 11px; }
+  .changed .txt { box-shadow: inset 2px 0 0 var(--cyan); padding-left: 4px; }
+  input, select { background: transparent; border: 1px solid transparent; color: var(--ink); font: inherit; padding: 1px 4px; width: 190px; }
   .ship input { font-weight: 500; }
   input { font-weight: 600; }
   input:hover, select:hover { border-color: var(--line); }
-  input:focus, select:focus { outline: none; border-color: var(--y); background: rgba(0, 0, 0, 0.3); }
-  select { color: var(--t2); font-size: 11px; width: 190px; }
+  input:focus, select:focus { outline: none; border-color: var(--fuchsia); background: rgba(0, 0, 0, 0.3); }
+  select { color: var(--ink-2); font-size: 11px; width: 190px; }
   /* the lines: each unit hangs from the one above it, the last line stopping at the last unit */
   ul { list-style: none; margin: 0 0 0 25px; padding: 0; }
   li { position: relative; padding-left: 14px; }
-  li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid var(--t3); }
+  li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid var(--dim); }
   li:last-child::before { bottom: auto; height: 23px; }
-  li::after { content: ''; position: absolute; left: 0; top: 23px; width: 12px; border-top: 1px solid var(--t3); }
+  li::after { content: ''; position: absolute; left: 0; top: 23px; width: 12px; border-top: 1px solid var(--dim); }
 </style>

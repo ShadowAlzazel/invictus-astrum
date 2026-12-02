@@ -128,7 +128,7 @@
 
 <style>
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 18; }
-  .adj { background: var(--panel); border-left: 1px solid var(--cyan, #9ff0ff); padding: 8px 12px; display: grid; gap: 6px; }
+  .adj { background: var(--panel); border-left: 1px solid var(--cyan, var(--cyan)); padding: 8px 12px; display: grid; gap: 6px; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .title { background: none; border: 0; padding: 0; color: var(--dim); font-family: var(--display); font-size: 11px; letter-spacing: 0.14em;
            text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
@@ -140,14 +140,14 @@
   .fold:hover { color: var(--ink); }
   .fold i { width: 6px; height: 6px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); margin-top: -3px; }
   .fold i.folded { transform: rotate(-135deg); margin-top: 3px; }
-  .voice { background: none; border: 1px solid var(--rule); color: var(--dim); font-size: 10px; padding: 0 6px; }
-  .voice.on { color: var(--ink); border-color: var(--cyan, #9ff0ff); }
+  .voice { background: none; border: 1px solid var(--line-strong); color: var(--dim); font-size: 10px; padding: 0 6px; }
+  .voice.on { color: var(--ink); border-color: var(--cyan, var(--cyan)); }
   ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 11px; line-height: 1.35; }
   ol.open { max-height: 40vh; overflow-y: auto; }
   li { color: var(--ink); overflow-wrap: anywhere; }
   li time { color: var(--dim); font-variant-numeric: tabular-nums; margin-right: 6px; }
   li.on-unit-lost { color: var(--dim); }
-  li.on-ship-low-fuel { color: #ffd27a; }
+  li.on-ship-low-fuel { color: var(--warn); }
   li.on-picture { color: var(--dim); }
   .quiet { margin: 0; color: var(--dim); font-size: 11px; }
 </style>

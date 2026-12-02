@@ -63,7 +63,7 @@
   nav { display: grid; gap: 4px; }
   button { display: grid; grid-template-columns: 1.6em 1fr; gap: 2px 10px; background: none; border: 0; text-align: left;
            padding: 10px 10px 10px 8px; border-left: 1px solid transparent; color: var(--ink); font: inherit; }
-  button:hover:not(:disabled) { border-left-color: var(--fuchsia); background: rgba(116, 51, 250, 0.08); }
+  button:hover:not(:disabled) { border-left-color: var(--fuchsia); background: color-mix(in srgb, var(--violet) 8%, transparent); }
   .k { grid-row: span 2; color: var(--violet); filter: brightness(1.5); font-family: var(--display); font-size: 15px; }
   .t { font-family: var(--display); font-size: 20px; }
   .t i { font-style: normal; font-size: 10px; color: var(--fuchsia); margin-left: 10px; letter-spacing: 0.1em; vertical-align: middle; }

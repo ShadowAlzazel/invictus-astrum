@@ -111,7 +111,7 @@
     const parentCol = pal[drules.selection?.rules.parent_color] ?? pal.violet;
     const drawnAt = {};
     if (S.layers.relay) {
-      ctx.setLineDash([2, 4]); ctx.lineWidth = 1; ctx.strokeStyle = rgba(pal.relay ?? '#3ddc84', 0.75);
+      ctx.setLineDash([2, 4]); ctx.lineWidth = 1; ctx.strokeStyle = rgba(pal.relay, 0.75);
       for (const c of contacts) {
         const a = c.hop && scrOf(c.id), b = a && scrOf(c.hop);
         if (b) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
@@ -247,7 +247,7 @@
       ring(z.soi_km, rgba(pal.violet, 0.75), 'Well', [4, 5]);
       ring(z.hill_km, rgba(pal.violet, 0.45), 'Hill', [1, 5]);
     }
-    if (z.hz_km) { ring(z.hz_km[0], rgba('#5fd38d', 0.45), 'HZ', [3, 6]); ring(z.hz_km[1], rgba('#5fd38d', 0.45), 'HZ', [3, 6]); }
+    if (z.hz_km) { ring(z.hz_km[0], rgba(pal.ok, 0.45), 'HZ', [3, 6]); ring(z.hz_km[1], rgba(pal.ok, 0.45), 'HZ', [3, 6]); }
     ring(z.snow_line_km, rgba(pal.cyan, 0.35), 'Snow line', [1, 6]);
   }
 

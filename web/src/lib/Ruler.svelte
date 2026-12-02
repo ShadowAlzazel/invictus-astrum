@@ -1,6 +1,7 @@
 <script>
   // The ruler (L): from where it was clicked to the cursor, or to the second click.
   import { onMount, onDestroy } from 'svelte';
+  import { rgba } from './symbols.js';
   import { heading } from './orders.js';
   import { km, bearing, elev, lightTime } from './format.js';
   import { cap, keymap } from './keys.js';
@@ -30,7 +31,7 @@
   function draw() {
     ctx.clearRect(0, 0, W, H);
     if (!map?.state || !style || !ruler) return;
-    const color = style.palette.cyan ?? '#9ff0ff';
+    const color = style.palette.cyan;
     const a = ruler.a, b = ruler.b ?? (a ? here() : null);
     if (!a) {
       const p = here(), s = p && map.project(p);
@@ -47,9 +48,9 @@
     ctx.font = '11px "Share Tech Mono", monospace';
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 14, h = lines.length * 14 + 8;
     const x = Math.min((sa.x + sb.x) / 2 + 12, W - w - 8), y = Math.max(8, Math.min((sa.y + sb.y) / 2 - h - 8, H - h - 8));
-    ctx.fillStyle = 'rgba(7,5,15,0.82)'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = rgba(style.palette.void, 0.82); ctx.fillRect(x, y, w, h);
     ctx.fillStyle = color; ctx.fillRect(x, y, 2, h);
-    lines.forEach((l, i) => { ctx.fillStyle = i ? 'rgba(228,222,247,0.85)' : color; ctx.fillText(l, x + 8, y + 16 + i * 14); });
+    lines.forEach((l, i) => { ctx.fillStyle = i ? rgba(style.palette.ink, 0.85) : color; ctx.fillText(l, x + 8, y + 16 + i * 14); });
   }
   onMount(() => {
     ctx = canvas.getContext('2d');
@@ -71,6 +72,6 @@
 <style>
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 19; }
   .hint { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 40; margin: 0; padding: 6px 12px;
-          background: var(--panel); border-left: 2px solid var(--cyan, #9ff0ff); font-size: 11px; color: var(--dim); }
-  kbd { font-family: var(--mono); font-size: 10px; border: 1px solid var(--rule); padding: 0 4px; color: var(--ink); }
+          background: var(--panel); border-left: 2px solid var(--cyan, var(--cyan)); font-size: 11px; color: var(--dim); }
+  kbd { font-family: var(--mono); font-size: 10px; border: 1px solid var(--line-strong); padding: 0 4px; color: var(--ink); }
 </style>

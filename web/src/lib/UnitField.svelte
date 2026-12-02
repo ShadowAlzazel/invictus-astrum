@@ -34,5 +34,5 @@
 <style>
   .f { display: grid; grid-template-columns: 7.5em 1fr 7.5em; gap: 6px; align-items: center; }
   span { color: var(--dim); }
-  input, select { background: var(--void); color: var(--ink); border: 1px solid var(--rule); font: inherit; padding: 2px 4px; min-width: 0; }
+  input, select { background: var(--void); color: var(--ink); border: 1px solid var(--line-strong); font: inherit; padding: 2px 4px; min-width: 0; }
 </style>

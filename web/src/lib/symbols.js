@@ -133,7 +133,7 @@ export function unitSymbol(ctx, style, c, x, y, { h = 16, hot = false, label = t
   const ech = style.echelon[c.echelon] ?? '';
   if (ech) text(ctx, ech, x, y - eh - 3, rgba(col, alpha), 10, FONT_MONO, 'center');
   const vet = c.echelon === 'ship' && !c.track ? style.veterancy?.[c.veterancy] : null;
-  if (vet?.stars) stars(ctx, vet.stars, x, y - eh - 6, Math.max(2.5, h * 0.2), rgba(style.palette[vet.color ?? 'silver'] ?? '#c9cfd8', 0.95 * alpha));
+  if (vet?.stars) stars(ctx, vet.stars, x, y - eh - 6, Math.max(2.5, h * 0.2), rgba(style.palette[vet.color ?? 'silver'], 0.95 * alpha));
   const role = c.echelon !== 'ship' && c.role ? style.formation_role?.[c.role] : null;
   if (hollow) { /* the frame alone */ }
   else if (role) roleMarks(ctx, role.marks, x, y, shape, ew, eh, rgba(col, 0.9 * alpha));
@@ -174,7 +174,7 @@ export function bodyDisplay(ctx, style, b, x, y, r, hot = false) {
   else {
     ctx.fillStyle = col;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(7,5,15,0.28)';
+    ctx.fillStyle = rgba(style.palette.void, 0.28);
     ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, Math.PI / 2); ctx.ellipse(x, y, r * 0.35, r, 0, Math.PI / 2, -Math.PI / 2, true); ctx.fill();
   }
   if (b.kind === 'star') {

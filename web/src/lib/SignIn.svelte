@@ -45,12 +45,12 @@
   h1 { font-family: var(--display); font-weight: 600; font-size: 26px; margin: 10px 0 16px; }
   form { display: grid; gap: 6px; }
   label { color: var(--dim); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
-  input { background: rgba(0, 0, 0, 0.3); border: 1px solid var(--rule); color: var(--ink); font: inherit; padding: 6px 8px; margin-bottom: 8px; }
+  input { background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line-strong); color: var(--ink); font: inherit; padding: 6px 8px; margin-bottom: 8px; }
   input:focus { outline: none; border-color: var(--fuchsia); }
-  .problem { color: #ffd27a; font-size: 12px; margin: 0 0 6px; }
+  .problem { color: var(--warn); font-size: 12px; margin: 0 0 6px; }
   .enter { justify-self: start; background: none; border: 0; padding: 0; color: var(--ink); font-family: var(--display); font-size: 15px; box-shadow: inset 0 -1px 0 var(--fuchsia); }
   .enter:disabled { color: var(--dim); box-shadow: none; }
-  .guest { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .guest { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line-strong); }
   .guest p { color: var(--dim); font-size: 12px; margin: 8px 0 0; line-height: 1.45; }
   .keys { color: var(--dim); font-size: 10px; margin: 16px 0 0; line-height: 1.4; }
 </style>

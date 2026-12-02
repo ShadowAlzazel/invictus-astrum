@@ -301,7 +301,7 @@
             <p class="acts"><button class="withdraw" on:click={() => onstop(o.by)} title="Drop the order and cut the drive: they fly on as they go">Stop <kbd>{cap($keymap.stop)}</kbd></button><button
               class="withdraw" on:click={() => ondecel(o.by)} title="Drop the order: turn and burn to rest on the active bullseye, and hold there">Decelerate <kbd>{cap($keymap.decel)}</kbd></button></p>
             <p class="eta">{hms(o.soonest)}{#if o.latest - o.soonest > 60} <span>to {hms(o.latest)}, the last ship</span>{/if}</p>
-            <Telegraph maxG={o.maxG} cruise={o.cruise} value={tgs[o.id] ?? o.g ?? 0} height={130} color="var(--cyan, #9ff0ff)"
+            <Telegraph maxG={o.maxG} cruise={o.cruise} value={tgs[o.id] ?? o.g ?? 0} height={130} color="var(--cyan)"
                        note={o.ships.length > 1 ? "held to the slowest ship's most" : ''}
                        onset={(g) => { tgs[o.id] = g; onretune(g, false, o); }} oncommit={() => onretune(tgs[o.id] ?? o.g, true, o)} />
           </div>
@@ -482,8 +482,8 @@
   header > div { flex: 1; min-width: 0; }
   h1 { font-family: var(--display); font-weight: 600; font-size: 22px; line-height: 1.1; margin: 0; letter-spacing: 0.01em; }
   .kind { margin: 8px 0 0; color: var(--dim); font-family: var(--display); font-size: 13px; }
-  .hull { margin-left: 10px; font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--cyan, #9ff0ff);
-          border: 1px solid rgba(159, 240, 255, 0.4); padding: 1px 5px; vertical-align: 3px; letter-spacing: 0.06em; }
+  .hull { margin-left: 10px; font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--cyan, var(--cyan));
+          border: 1px solid color-mix(in srgb, var(--cyan) 40%, transparent); padding: 1px 5px; vertical-align: 3px; letter-spacing: 0.06em; }
   /* the faction it serves, in its affiliation's colour */
   .aff { display: inline-flex; gap: 8px; align-items: baseline; margin: 7px 0 0; padding: 2px 8px 2px 7px;
          border-left: 2px solid var(--aff); background: color-mix(in srgb, var(--aff) 12%, transparent);
@@ -499,18 +499,18 @@
   .act + .act { margin-left: 14px; }
   .hold { margin: 4px 0 0; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
   .hold b { font-weight: 500; color: var(--ink); }
-  .hold b.free { color: var(--cyan, #9ff0ff); }
+  .hold b.free { color: var(--cyan, var(--cyan)); }
   .act.inline { margin: 0 0 0 auto; }
   .hold .speed { color: var(--ink); font-variant-numeric: tabular-nums; }
   .low { margin: 0; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-  .low b.short { color: #ffd27a; }
+  .low b.short { color: var(--warn); }
   .unit.inline { display: inline; padding: 0; width: auto; }
   .unit.left { opacity: 0.3; }
   .act.on { color: var(--ink); filter: none; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--rule); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line-strong); }
   dt { color: var(--dim); }
   dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-  section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); }
+  section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-strong); }
   h2 { font-family: var(--display); font-weight: 400; font-size: 13px; color: var(--dim); margin: 0 0 6px; }
   section p { margin: 3px 0; }
   .big { font-family: var(--display); font-size: 16px; color: var(--ink); }
@@ -518,41 +518,41 @@
   .unit { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 2px 0; color: var(--ink); text-align: left; }
   .unit:hover span:first-child { color: var(--fuchsia); }
   .makeup { margin-top: 6px; font-size: 11px; }
-  .tank { height: 3px; background: var(--rule); margin: 2px 0 8px; }
-  .tank i { display: block; height: 100%; background: var(--cyan, #9ff0ff); }
-  .tank.heat i { background: #ff8a5c; }            /* her store filling: the heat she holds */
-  .cool { color: var(--cyan, #9ff0ff); }
+  .tank { height: 3px; background: var(--line-strong); margin: 2px 0 8px; }
+  .tank i { display: block; height: 100%; background: var(--cyan, var(--cyan)); }
+  .tank.heat i { background: var(--heat); }            /* her store filling: the heat she holds */
+  .cool { color: var(--cyan, var(--cyan)); }
   dl.tight { margin: 0; padding-top: 0; border-top: 0; }
   dt.sub, dd.sub { font-size: 10px; margin-top: -3px; }
   dd.hot { color: var(--fuchsia); }
-  .order { margin: 2px 0 10px; padding: 6px 8px; border-left: 2px solid var(--cyan, #9ff0ff); background: rgba(159, 240, 255, 0.05); }
+  .order { margin: 2px 0 10px; padding: 6px 8px; border-left: 2px solid var(--cyan, var(--cyan)); background: color-mix(in srgb, var(--cyan) 5%, transparent); }
   .order p { margin: 0 0 2px; }
   .order b { font-family: var(--display); font-weight: 600; }
-  .order .eta { font-family: var(--display); font-size: 18px; color: var(--cyan, #9ff0ff); }
+  .order .eta { font-family: var(--display); font-size: 18px; color: var(--cyan, var(--cyan)); }
   .order .eta span { font-size: 11px; color: var(--dim); margin-left: 6px; }
   .held { margin: 0 0 8px; }
   .tgwrap { margin: 8px 0 12px; }
   .orders .order { margin-bottom: 12px; padding-bottom: 0; }
   .order .by { font-size: 11px; }
-  .withdraw { background: none; border: 1px solid var(--rule); color: var(--dim); font: inherit; font-size: 10px; padding: 0 5px; margin-left: 6px; cursor: pointer; }
+  .withdraw { background: none; border: 1px solid var(--line-strong); color: var(--dim); font: inherit; font-size: 10px; padding: 0 5px; margin-left: 6px; cursor: pointer; }
   .withdraw:hover, .withdraw.sure { color: var(--fuchsia); border-color: var(--fuchsia); }
   .acts { margin: 4px 0 0; display: flex; gap: 6px; }
   .stages { display: flex; gap: 2px; list-style: none; padding: 0; margin: 6px 0 2px; font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; }
-  .stages li { flex: 1; text-align: center; padding: 2px 0; border-top: 2px solid var(--rule); color: var(--dim); }
+  .stages li { flex: 1; text-align: center; padding: 2px 0; border-top: 2px solid var(--line-strong); color: var(--dim); }
   .stages li.on { border-top-color: var(--violet); color: var(--ink); }
   .stages li.at { border-top-color: var(--fuchsia); color: var(--fuchsia); }
   .note { margin: 0 0 4px; font-size: 10px; }
   .acts .withdraw { margin-left: 0; }
   .order .form { font-size: 10px; margin-top: 3px; }
   /* the chain of command, read upward: a ladder of rungs joined by a rail */
-  .engage select { background: var(--void); color: var(--ink); border: 1px solid var(--rule); font: inherit; max-width: 100%; }
+  .engage select { background: var(--void); color: var(--ink); border: 1px solid var(--line-strong); font: inherit; max-width: 100%; }
   .point { color: var(--ink); font-weight: 400; }
-  .engage dd.gq { color: var(--engage, #ff3046); }
-  .engage .arms { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--rule); }
+  .engage dd.gq { color: var(--engage, var(--engage)); }
+  .engage .arms { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line-strong); }
   .engage .arms dt.off { color: var(--dim); text-decoration: line-through; }
   .ledger { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
-  .ledger li { display: flex; justify-content: space-between; gap: 10px; padding-left: 10px; border-left: 1px solid var(--rule); }
-  .ledger li.now { border-left-color: var(--cyan, #9ff0ff); }
+  .ledger li { display: flex; justify-content: space-between; gap: 10px; padding-left: 10px; border-left: 1px solid var(--line-strong); }
+  .ledger li.now { border-left-color: var(--cyan, var(--cyan)); }
   .ledger li.gone span:first-child { text-decoration: line-through; color: var(--dim); }
   .ledger i { font-style: normal; }
   .ladder { list-style: none; margin: 4px 0 0; padding: 0; }
@@ -579,7 +579,7 @@
   .fold:hover i { border-color: var(--fuchsia); }
   h2 .dim, h3 .dim { font-size: 11px; margin-left: 6px; }
   h3 { font-family: var(--display); font-weight: 400; font-size: 12px; color: var(--dim); margin: 10px 0 5px; }
-  kbd { border: 1px solid var(--rule); padding: 0 3px; font-family: var(--mono); font-size: 9px; }
-  .finding { margin: 8px 0 0; color: #ffd27a; font-size: 11px; }
+  kbd { border: 1px solid var(--line-strong); padding: 0 3px; font-family: var(--mono); font-size: 9px; }
+  .finding { margin: 8px 0 0; color: var(--warn); font-size: 11px; }
   .note { margin: 8px 0 0; color: var(--dim); font-size: 11px; }
 </style>
