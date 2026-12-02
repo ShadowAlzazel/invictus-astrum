@@ -16,9 +16,8 @@
 </script>
 
 <aside class="glass framed" data-ui>
-  <p class="strip"><b>//</b>Invictus Astrum</p>
-  <h1>Sign in</h1>
-  <form on:submit|preventDefault={submit}>
+  <p class="strip"><b>//</b>Invictus Astrum<span>sign in</span></p>
+  <form on:submit|preventDefault={submit} title="The users are data/users.toml on the server; add one with python -m astrum.accounts NAME PASSWORD">
     <label for="signin-name">Name</label>
     <input id="signin-name" bind:value={name} autocomplete="username" autofocus />
     <label for="signin-password">Password</label>
@@ -27,27 +26,23 @@
     <button class="enter" type="submit" disabled={busy || !name}>Sign in ▸</button>
   </form>
   {#if preview}
-    <div class="guest">
-      <button class="enter" on:click={onguest}>Look around as a guest ▸</button>
-      <p>{preview.notes}</p>
-    </div>
+    <button class="guest" on:click={onguest} title={preview.notes}>or look around as a guest: <b>{preview.name}</b> ▸</button>
   {/if}
-  <p class="keys">The users are data/users.toml on the server. Add one with python -m astrum.accounts NAME PASSWORD</p>
 </aside>
 
 <style>
   aside {
     position: fixed; top: 20px; left: 20px; width: 340px; z-index: 25;
-    padding: 18px 20px; }
-  h1 { font-family: var(--display); font-weight: 600; font-size: 26px; margin: 10px 0 16px; }
-  form { display: grid; gap: 6px; }
-  label { color: var(--dim); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
-  input { background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line-strong); color: var(--ink); font: inherit; padding: 6px 8px; margin-bottom: 8px; }
+    padding: 16px 20px 18px; }
+  form { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; }
+  label { color: var(--dim); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
+  input { background: color-mix(in srgb, var(--void) 50%, transparent); border: 1px solid var(--line-strong); color: var(--ink); font: inherit; padding: 6px 8px; }
   input:focus { outline: none; border-color: var(--fuchsia); }
-  .problem { color: var(--warn); font-size: 12px; margin: 0 0 6px; }
-  .enter { justify-self: start; background: none; border: 0; padding: 0; color: var(--ink); font-family: var(--display); font-size: 15px; box-shadow: inset 0 -1px 0 var(--fuchsia); }
+  .problem { grid-column: 1 / -1; color: var(--warn); font-size: 12px; margin: 0; }
+  .enter { grid-column: 2; justify-self: start; margin-top: 4px; background: none; border: 0; padding: 0; color: var(--ink); font-family: var(--display); font-size: 15px; box-shadow: inset 0 -1px 0 var(--fuchsia); }
   .enter:disabled { color: var(--dim); box-shadow: none; }
-  .guest { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line-strong); }
-  .guest p { color: var(--dim); font-size: 12px; margin: 8px 0 0; line-height: 1.45; }
-  .keys { color: var(--dim); font-size: 10px; margin: 16px 0 0; line-height: 1.4; }
+  .guest { display: block; margin-top: 14px; padding: 10px 0 0; width: 100%; text-align: left; background: none; border: 0;
+           border-top: 1px solid var(--line); color: var(--dim); font: inherit; font-size: 11px; }
+  .guest b { color: var(--ink); font-family: var(--display); font-weight: 500; font-size: 14px; }
+  .guest:hover b { box-shadow: inset 0 -1px 0 var(--fuchsia); }
 </style>

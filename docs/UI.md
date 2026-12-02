@@ -41,6 +41,10 @@ and is committed on its own.
 4. **Screen by screen, compacted.** Each screen framed in the panel and cut to say each thing once
    (the audit below), in this order: menu and sign-in; lobby and levels; the map's bar, rail and
    info panel; ship registry; combat profiles; fleets; workshop; settings.
+   - *Menu and sign-in* (done): the sign-in's title and the admin note gone (the note is the
+     form's tooltip), name and password on two rows, the guest one line naming the preview level
+     with its notes as the tooltip; the menu's lines cut to one each, Fleet command's line its
+     items' names, the keys as keycaps, the foot gone (the strip has the counts).
 5. **Motion.** Reveals on the menus, needles that settle, nothing that moves for its own sake on
    the map; `prefers-reduced-motion` honoured everywhere.
 
