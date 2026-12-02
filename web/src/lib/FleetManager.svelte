@@ -87,7 +87,7 @@
 
 <div class="fm" data-ui>
   <header class="top">
-    <p><span class="sl">//</span> Fleets <span class="sl">/</span> <b>{fleet?.name ?? '…'}</b></p>
+    <p><span class="sl">//</span> Fleets</p>
     <span class="who">{admin ? 'admin: editing' : 'viewing'}</span>
     <button class="close" on:click={onback} title="Back to the menu (Esc)"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg></button>
   </header>
@@ -108,7 +108,7 @@
     {#if fleet}
       <section class="head">
         <h2>{fleet.name}</h2>
-        <p class="dim">{fleet.faction_name} · {fleet.formations} formations, {fleet.ships} ships · {fleet.scenarios.map((s) => `${s.id}: ${s.placed} placed${s.placed < fleet.ships ? `, ${fleet.ships - s.placed} undeployed` : ''}`).join(' · ') || 'in no scenario'}</p>
+        <p class="dim">{fleet.formations} formations · {fleet.scenarios.map((s) => `${s.id}: ${s.placed} placed${s.placed < fleet.ships ? `, ${fleet.ships - s.placed} undeployed` : ''}`).join(' · ') || 'in no scenario'}</p>
         {#if fleet.notes}<p>{fleet.notes}</p>{/if}
       </section>
 
@@ -136,7 +136,6 @@
           {#if trail.length}
             <p class="trail">{#each trail.slice(0, -1) as t, i}{#if i}<span class="sl">/</span>{/if}<button on:click={() => (top = t.formation ? t.id : null)}>{value(t, 'callsign')}</button>{/each}<span class="sl">/</span><b>{value(trail[trail.length - 1], 'callsign')}</b></p>
           {/if}
-          <p class="hint">A formation's symbol makes it the chart's top.</p>
           {#each roots as r (r.id)}
             <div class="chart">
               <div class="root"><OrgNode unit={{ ...r, kids: [] }} {style} {admin} ships {value} {change} changed={edits} classes={fleet.classes} {role} {handed} onfocus={(id) => (top = id)} /></div>
@@ -235,8 +234,8 @@
   .head h2, .card b { font-family: var(--display); }
   .head h2 { margin: 0 0 4px; font-size: 26px; font-weight: 600; }
   .head p { margin: 2px 0; }
-  .deck { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
-  .card { display: grid; place-items: center; min-width: 120px; padding: 10px 12px; background: color-mix(in srgb, var(--ink) 5%, transparent); border-top: 2px solid var(--fuchsia); }
+  .deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 16px 0; }
+  .card { display: grid; justify-items: center; align-content: start; padding: 10px 8px; background: color-mix(in srgb, var(--ink) 5%, transparent); border-top: 2px solid var(--fuchsia); }
   .card b { font-size: 24px; font-weight: 600; }
   .card span { color: var(--ink-2); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; }
   .bar { display: flex; align-items: center; gap: 8px; }
@@ -247,7 +246,6 @@
   .act.on { background: color-mix(in srgb, var(--fuchsia) 25%, transparent); }
   .trail { margin: 10px 0 0; font-size: 13px; }
   .trail button { color: var(--cyan); }
-  .hint { color: var(--dim); font-size: 11px; margin: 6px 0 0; }
 
   /* the chart: the top in the middle, the units under it in columns, joined by a bar */
   .chart { margin: 18px 0 30px; }
