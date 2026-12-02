@@ -11,11 +11,9 @@
   export let bullseye = null;           // { id, name }: the active one
   export let state = null;              // the map's picture as it stands, merged: hers to start from
   export let onchange = () => {};       // (cfg): her settings changed here (her voice)
+  export let shown = true;              // her calls drawn (the rail's tab); she listens either way
 
   let worker = null, key = null, last = null, log = [], open = false, est = {}, canvas, ctx, unhook, W = 0, H = 0;
-  let folded = false;
-  try { folded = localStorage.getItem('astrum.adjutant.folded') === '1'; } catch { /* not kept */ }
-  function fold() { folded = !folded; try { localStorage.setItem('astrum.adjutant.folded', folded ? '1' : '0'); } catch { /* for this visit */ } }
   const KEEP = 60, DRAWN = 4;
 
   function start() {
@@ -104,17 +102,9 @@
 </script>
 
 <canvas bind:this={canvas} aria-hidden="true"></canvas>
-{#if on}
-  <div class="adj glass strong" data-ui>
-    <header>
-      <button class="title" on:click={() => (open = !open)} title={open ? 'Fewer calls' : 'Her whole log'}>Adjutant · {cfg.name}<i class:open></i></button>
-      <span class="right">
-        <button class="voice" class:on={cfg.voice} on:click={() => onchange({ ...cfg, voice: !cfg.voice })} title="Say her calls aloud">voice</button>
-        <button class="fold" on:click={fold} title={folded ? 'Show her calls' : 'Fold her panel away'}><i class:folded></i></button>
-      </span>
-    </header>
-    {#if folded}
-    {:else if log.length}
+{#if on && shown}
+  <div class="adj">
+    {#if log.length}
       <ol class:open>
         {#each open ? log : log.slice(-DRAWN) as c (c)}
           <li class={c.kind}><time>{clock(c.t)}</time>{c.text}</li>
@@ -123,25 +113,20 @@
     {:else}
       <p class="quiet">Nothing to report.</p>
     {/if}
+    <footer>
+      {#if log.length > DRAWN}<button on:click={() => (open = !open)}>{open ? 'the last calls' : `all ${log.length} calls`}</button>{/if}
+      <button class="voice" class:on={cfg.voice} on:click={() => onchange({ ...cfg, voice: !cfg.voice })} title="Say her calls aloud">voice</button>
+    </footer>
   </div>
 {/if}
 
 <style>
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 18; }
-  .adj { padding: 8px 12px; display: grid; gap: 6px; --accent: var(--cyan); }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .title { background: none; border: 0; padding: 0; color: var(--dim); font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em;
-           text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
-  .title:hover { color: var(--ink); }
-  .title i { width: 5px; height: 5px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(-135deg); margin-top: 3px; }
-  .title i.open { transform: rotate(45deg); margin-top: -2px; }
-  .right { display: flex; align-items: center; gap: 8px; }
-  .fold { background: none; border: 0; padding: 2px 3px; color: var(--dim); display: flex; }
-  .fold:hover { color: var(--ink); }
-  .fold i { width: 6px; height: 6px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); margin-top: -3px; }
-  .fold i.folded { transform: rotate(-135deg); margin-top: 3px; }
-  .voice { background: none; border: 1px solid var(--line-strong); color: var(--dim); font-size: 10px; padding: 0 6px; }
-  .voice.on { color: var(--ink); border-color: var(--cyan); }
+  .adj { display: grid; gap: 6px; }
+  footer { display: flex; justify-content: flex-end; gap: 12px; }
+  footer button { background: none; border: 0; padding: 0; color: var(--dim); font-size: 10px; letter-spacing: 0.08em; }
+  footer button:hover { color: var(--ink); }
+  .voice.on { color: var(--cyan); }
   ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 11px; line-height: 1.35; }
   ol.open { max-height: 40vh; overflow-y: auto; }
   li { color: var(--ink); overflow-wrap: anywhere; }

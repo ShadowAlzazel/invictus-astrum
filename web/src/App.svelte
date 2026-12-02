@@ -77,7 +77,13 @@
   let orbitsT = null, orbitsBusy = false;
   let drules = {}, settings = null, showSettings = false, settingsStatus = '';
   let sel = null, probe = null, overUI = false, error = null, errors = {}, version = 0;
-  let showFindings = false, down = null, poll, kernels = '';   // kernels: why the flight is not compiled, if it is not
+  let showFindings = false, down = null, poll, kernels = '';
+  let rail = 'adjutant', railShut = false;          // the map's left rail: its tab, and whether it is folded to its tabs
+  try { ({ rail, shut: railShut } = { rail, shut: railShut, ...JSON.parse(localStorage.getItem('astrum.rail') ?? '{}') }); } catch { /* not kept */ }
+  function railTo(tab) {
+    if (tab === rail) railShut = !railShut; else { rail = tab; railShut = false; }
+    try { localStorage.setItem('astrum.rail', JSON.stringify({ rail, shut: railShut })); } catch { /* for this visit */ }
+  }   // kernels: why the flight is not compiled, if it is not
   let ordering = null, orderTool, orderMsg = '', msgTimer;   // an order being aimed: { unit, g, tilt, plane }
   let orderPlane = 'her';
   try { orderPlane = localStorage.getItem('astrum.orderPlane') === 'bullseye' ? 'bullseye' : 'her'; } catch {}
@@ -127,6 +133,8 @@
   $: tracks = Object.values(state?.tracks ?? {}).map((c) => ({ ...c, ship: c.ship_class ? meta?.specs[c.ship_class] ?? null : null }));
   $: contacts = scenarioOn && scenario ? [...scenario.contacts, ...tracks] : [];
   $: warnings = def?.findings.filter((f) => f.level === 'warning') ?? [];
+  $: adjOn = !!(adjutant?.on && adjContext);
+  $: railTab = rail === 'adjutant' && !adjOn ? 'bullseyes' : rail;
   $: if (map) { map.bullseyeId = bullseyeId; map.contactName = (id) => named((u) => { const c = contacts.find((c) => c.id === u); return c?.name ?? c?.callsign ?? u; }, id); }
 
   // ---- settings: display.toml defaults, settings.toml on top, this browser's on top of that -------
@@ -773,13 +781,16 @@
     <button on:click={toMenu}>◂ Menu</button>
     {#if !guest}<button on:click={toLevels} title={$keymap.levels ? cap($keymap.levels) : "Levels"}>Levels</button>{/if}
     <button on:click={() => (showSettings = !showSettings)} title={cap($keymap.settings)}>Settings</button>
-    <span class="brand">INVICTUS <b>ASTRUM</b></span>
     <span class="here">{level ? `${level.name} · ` : ''}{def?.name ?? ''}</span>
     {#if guest}<span class="guest" title="A guest's view: everything as the side sees it, and nothing given. Sign in from the menu to play.">guest · read only</span>{/if}
     {#if level?.systems.length > 1}
       <select class="systems" value={systemId} on:change={(e) => openSystem(e.target.value, true)} title="The level's systems: each its own bullseyes, fleet and orders, on the level's one clock">
         {#each level.systems as x}<option value={x.id}>{x.name}</option>{/each}
       </select>
+    {/if}
+    {#if mode === 'map' && warnings.length && !error && !Object.keys(errors).length}
+      <button class="findings" class:on={showFindings} on:click={() => (showFindings = !showFindings)}
+        title="What the system's data does not add up on (tools/check.py)">{warnings.length} finding{warnings.length > 1 ? 's' : ''}</button>
     {/if}
   </div>
 {/if}
@@ -793,11 +804,13 @@
   <button on:click={() => warpStep(false)} title="[">◀</button>
   <span class="warp">{warpLabel(shownWarp)}</span>
   <button on:click={() => warpStep(true)} title="]">▶</button>
+  <span class="drop glass strong">
   {#if levelId && clockAt?.tick_s}<button class="small" on:click={tickStep}
     title="The battle tick: how often an engaged ship is looked at, her side pictured and her shots fired (a tick's cycles at once). Finer is truer, coarser cheaper; the level's, for everyone in it">tick {tickLabel(clockAt.tick_s)}</button>{/if}
   <button class="small restart" class:sure={restartSure} on:click={resetClock}
     title={levelId ? 'The level from its start again: its clock, and its fleets as their scenarios have them' : 'Back to the system\'s start'}>{levelId ? (restartSure ? 'restart?' : 'restart') : 'reset'}</button>
   {#if !levelId}<span class="src">{state?.source ?? ''}</span>{/if}
+  </span>
 </div>
 {/if}
 
@@ -809,40 +822,53 @@
     {#if error}<p>{error}</p>{/if}
     {#each Object.entries(errors) as [file, msg]}<p><b>{file}</b>: {msg}</p>{/each}
   </div>
-{:else if warnings.length}
+{:else if warnings.length && showFindings}
   <div class="banner warn glass strong" data-ui>
-    <button class="dismiss" on:click={() => (showFindings = !showFindings)}>{showFindings ? 'hide' : 'show'}</button>
-    <strong>{warnings.length} finding{warnings.length > 1 ? 's' : ''}</strong> in {def.name}
-    {#if showFindings}{#each warnings as f}<p><b>{f.where}</b>: {f.message}</p>{/each}{/if}
+    <button class="dismiss" on:click={() => (showFindings = false)}>✕</button>
+    {#each warnings as f}<p><b>{f.where}</b>: {f.message}</p>{/each}
   </div>
 {/if}
 
 {#if mode === 'map'}
-<div class="leftcol">
-<Adjutant {map} {style} {stream} {state} cfg={adjutant} context={adjContext} onchange={setAdjutant}
-  bullseye={{ id: bullseyeId, name: bullseyes.find((b) => b.id === bullseyeId)?.name ?? bullseyeId }} />
-<Bullseyes {bullseyes} bind:bullseyeId {def} {sel} {map} {t} {playerId} onchange={loadMeta} {orderPlane} onplane={setPlane} />
-<div class="panel left glass strong" data-ui>
-  {#if scenarioOn && views.length}
-    <div class="row" title="Whose side: its own units, and what its ships have seen and reported to its flagship. MASTER sees and orders everything.">
-      <span class="lbl">Player</span>
-      <select value={side} on:change={(e) => setSide(e.target.value)} disabled={sideFixed} title={sideFixed ? 'Sides are fixed while the level runs (the host\'s rule)' : ''}>
-        {#each views as v}<option value={v.id} title={v.name}>{v.label}</option>{/each}
-      </select>
-    </div>
-  {:else}
-    <div class="row">
-      <span class="lbl">Player</span>
-      <select bind:value={pickedPlayer}>
-        {#each meta?.players ?? [] as p}<option value={p.id}>{p.name}</option>{/each}
-      </select>
-    </div>
-  {/if}
-  {#if scenario}
-    <button class="toggle" class:on={scenarioOn} on:click={() => (scenarioOn = !scenarioOn)}><i></i>{scenario.name}</button>
-  {/if}
-  <p class="frame">{def?.frame.description ?? ''}{def && !def.frame.tied ? ' · untied' : ''}</p>
-</div>
+<div class="leftcol glass strong" class:shut={railShut} data-ui>
+  <div class="railbody">
+    <Adjutant {map} {style} {stream} {state} cfg={adjutant} context={adjContext} onchange={setAdjutant} shown={railTab === 'adjutant'}
+      bullseye={{ id: bullseyeId, name: bullseyes.find((b) => b.id === bullseyeId)?.name ?? bullseyeId }} />
+    {#if railTab === 'bullseyes'}
+      <Bullseyes {bullseyes} bind:bullseyeId {def} {sel} {map} {t} {playerId} onchange={loadMeta} {orderPlane} onplane={setPlane} />
+    {:else if railTab === 'scenario'}
+      <div class="left">
+        {#if scenarioOn && views.length}
+          {#if !sideFixed}
+            <div class="row" title="Whose side: its own units, and what its ships have seen and reported to its flagship. MASTER sees and orders everything.">
+              <span class="lbl">Player</span>
+              <select value={side} on:change={(e) => setSide(e.target.value)}>
+                {#each views as v}<option value={v.id} title={v.name}>{v.label}</option>{/each}
+              </select>
+            </div>
+          {/if}
+        {:else}
+          <div class="row">
+            <span class="lbl">Player</span>
+            <select bind:value={pickedPlayer}>
+              {#each meta?.players ?? [] as p}<option value={p.id}>{p.name}</option>{/each}
+            </select>
+          </div>
+        {/if}
+        {#if scenario}
+          <button class="toggle" class:on={scenarioOn} on:click={() => (scenarioOn = !scenarioOn)} title="Its fleets on the map, or the system alone"><i></i>{scenario.name}</button>
+        {/if}
+        <p class="frame">{def?.frame.description ?? ''}{def && !def.frame.tied ? ' · untied' : ''}</p>
+      </div>
+    {/if}
+  </div>
+  <nav class="tabs">
+    {#if adjOn}<button class:on={railTab === 'adjutant'} on:click={() => railTo('adjutant')} title="Your adjutant's calls">{adjutant.name}</button>{/if}
+    <button class="bull" class:on={railTab === 'bullseyes'} on:click={() => railTo('bullseyes')} title="The bullseyes: the one every bearing is read from">
+      <i></i>{bullseyes.find((b) => b.id === bullseyeId)?.name ?? bullseyeId}</button>
+    <button class:on={railTab === 'scenario'} on:click={() => railTo('scenario')}
+      title={sideFixed && scenarioOn ? "The side you play (the lobby's)" : 'The side you play, and the scenario'}>{scenarioOn && scenario ? (views.find((v) => v.id === side)?.label ?? 'Side') : 'System'}</button>
+  </nav>
 </div>
 {/if}
 
@@ -894,12 +920,12 @@
   .map { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
   .bar { position: fixed; top: 20px; left: 20px; z-index: 30; display: flex; gap: 16px; align-items: baseline;
          padding: 7px 14px; }
-  .brand { font-family: var(--display); letter-spacing: 0.12em; color: var(--dim); font-size: 12px; margin-right: 6px; }
   .here { font-family: var(--display); font-size: 15px; color: var(--ink); }
   .banner.low { top: auto; bottom: 20px; left: 460px; }
-  .brand b { color: var(--ink); font-weight: 600; }
   .bar button { background: none; border: 0; padding: 2px 0; color: var(--dim); font-family: var(--display); font-size: 14px; }
   .bar button:hover { color: var(--ink); }
+  .bar .findings { font-family: var(--mono); font-size: 11px; color: var(--warn); }
+  .bar .findings:hover, .bar .findings.on { color: var(--warn-text); }
   .bar .guest { color: var(--fuchsia); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
 
   .selbox { position: fixed; z-index: 15; pointer-events: none; border: 1px solid var(--fuchsia); background: color-mix(in srgb, var(--fuchsia) 7%, transparent); }
@@ -911,7 +937,9 @@
   .clock button:hover { color: var(--fuchsia); }
   .clock .small { font-size: 11px; }
   .clock .small.sure { color: var(--warn); }
-  .clock .restart { color: var(--ink); font-weight: 700; }
+  .clock .restart { color: var(--ink); }
+  .clock .drop { position: absolute; top: calc(100% + 4px); right: 0; display: none; gap: 12px; align-items: center; padding: 5px 12px; white-space: nowrap; }
+  .clock:hover .drop, .clock:focus-within .drop { display: flex; }
   .clock.locked button { opacity: 0.35; pointer-events: none; }
   .whoami { position: fixed; top: 20px; right: 24px; z-index: 30; margin: 0; color: var(--ink); font-size: 12px; }
   .whoami button { background: none; border: 0; padding: 0; color: var(--dim); font: inherit; }
@@ -922,9 +950,19 @@
   .lag { color: var(--warn); font-size: 11px; border-left: 2px solid var(--warn); padding-left: 6px; }
 
   .panel { position: fixed; bottom: 20px; z-index: 20; padding: 10px 14px; }
-  .leftcol { position: fixed; left: 20px; bottom: 20px; z-index: 20; width: 300px; display: flex; flex-direction: column; gap: 8px; }
-  .leftcol .panel { position: static; }
+  .leftcol { position: fixed; left: 20px; bottom: 20px; z-index: 20; width: 300px; padding: 10px 14px 0; }
+  .leftcol.shut { padding-top: 0; }
+  .leftcol.shut .railbody { display: none; }
   .left { display: grid; gap: 6px; }
+  .tabs { display: flex; gap: 14px; margin-top: 10px; border-top: 1px solid var(--line); }
+  .leftcol.shut .tabs { margin-top: 0; border-top: 0; }
+  .tabs button { background: none; border: 0; padding: 7px 0 8px; color: var(--dim); font: 10px var(--mono); letter-spacing: 0.14em; text-transform: uppercase;
+                 display: flex; align-items: center; gap: 7px; box-shadow: inset 0 1px 0 transparent; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button.on { color: var(--ink); box-shadow: inset 0 1px 0 var(--fuchsia); }
+  .leftcol.shut .tabs button.on { box-shadow: none; }
+  .tabs .bull { flex: 1; text-overflow: ellipsis; }
+  .tabs .bull i { flex: none; width: 6px; height: 6px; transform: rotate(45deg); background: var(--fuchsia); }
   .corner { position: fixed; right: 20px; bottom: 20px; z-index: 20; display: flex; align-items: flex-end; gap: 10px; }
   .corner .panel { position: static; }
   .right { display: grid; gap: 2px; min-width: 0; padding: 6px 12px; }
@@ -950,7 +988,6 @@
   .banner strong { font-family: var(--display); font-weight: 600; color: var(--fuchsia); }
   .banner.loud { background: color-mix(in srgb, var(--pink) 22%, var(--void)); border-left-width: 3px; }
   .banner.warn { --accent: var(--warn); }
-  .banner.warn strong { color: var(--warn); }
   .banner.warn p { color: var(--warn-text); }
   .banner p { margin: 4px 0 0; color: var(--pink); font-size: 11px; overflow-wrap: anywhere; }
   .dismiss { float: right; background: none; border: 0; color: var(--dim); margin-left: 12px; }

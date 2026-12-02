@@ -52,8 +52,7 @@
   }
 </script>
 
-<div class="panel bulls glass strong" data-ui>
-  <h3>Bullseye <span>{bullseyes.length}</span><button class="add" title="A new bullseye at what is selected" on:click={start}>+ New</button></h3>
+<div class="bulls">
   <ol>
     {#each bullseyes as b}
       <li>
@@ -64,6 +63,7 @@
         {/if}
       </li>
     {/each}
+    {#if !making}<li><button class="add" on:click={start}>+ a new one at {where.label}</button></li>{/if}
   </ol>
   <button class="plane" class:on={orderPlane === 'bullseye'} title="Orders aimed level with this bullseye's plane, or at the ship's own height (B while aiming)"
           on:click={() => onplane(orderPlane === 'bullseye' ? 'her' : 'bullseye')}>
@@ -112,15 +112,13 @@
 </div>
 
 <style>
-  .bulls { padding: 10px 14px 6px; max-height: 50vh; overflow: auto; }
-  h3 { margin: 0 0 6px; font-family: var(--mono); font-weight: 400; font-size: 11px; letter-spacing: 0.14em;
-       text-transform: uppercase; color: var(--dim); display: flex; gap: 8px; align-items: baseline; }
-  .add { margin-left: auto; background: none; border: 1px solid var(--line-strong); color: var(--dim); font: inherit; font-size: 10px;
-         letter-spacing: 0.08em; padding: 1px 6px; cursor: pointer; }
-  .add:hover { color: var(--ink); border-color: var(--violet); }
+  .bulls { max-height: 50vh; overflow: auto; }
+  .add { background: none; border: 0; color: var(--dim); font: inherit; font-size: 11px; padding: 6px 0; text-align: left;
+         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .add:hover { color: var(--fuchsia); }
   ol { list-style: none; margin: 0; padding: 0; }
   li { display: flex; align-items: center; }
-  li + li { border-top: 1px solid var(--line-strong); }
+  li + li { border-top: 1px solid var(--line); }
   .pick { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; background: none; border: 0; padding: 6px 0;
           color: var(--dim); font-family: var(--display); font-size: 14px; text-align: left; }
   .pick i { flex: none; width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid var(--violet); }

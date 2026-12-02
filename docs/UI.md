@@ -51,6 +51,13 @@ and is committed on its own.
      itself. The rules and switches are `.toggle`s with short names, the sentence each one's
      title, both from the server (`astrum/lobby.py` RULES, `astrum/switches.py`: `short`); the
      clock's controls on a row of their own, the warp in one place. The key hints cut to the keys.
+   - *The map's bar and rail* (done): the bar is the way out, the level and system once, and the
+     findings as a count that opens their list; the clock shows the moment, pause and warp, its
+     tick and restart on a row that drops on hover. The left column is one rail with three tabs at
+     its foot (they stay put as it grows): her name (the adjutant's calls), the active bullseye
+     (the list, and a new one at what is selected), the side played (its choice only where it may
+     change, the scenario's switch, the frame). Clicking the open tab folds the rail to its tabs;
+     the tab and the fold are kept in the browser.
 5. **Motion.** Reveals on the menus, needles that settle, nothing that moves for its own sake on
    the map; `prefers-reduced-motion` honoured everywhere.
 
