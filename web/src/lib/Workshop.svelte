@@ -131,11 +131,13 @@
   }
 
   const where = (f) => f.where.split(' ')[0];
+  const byMessage = (found, kind) => Object.entries(found.reduce((g, f) => ({ ...g, [f.message]: [...(g[f.message] ?? []), f] }), {})).map(([m, fs]) => [m, fs, kind]);
   const ROLE_FOR = { star: 'star', planet: 'world', dwarf: 'dwarf', moon: 'moon', station: 'station' };
 </script>
 
 <aside class="glass strong rise" data-ui>
   <p class="strip"><b>//</b>Workshop<span><button class="x" on:click={onexit} title="Back to levels">✕</button></span></p>
+  <div class="scroll">
 
   <section>
     <h2>System</h2>
@@ -266,11 +268,13 @@
     {/each}
     <button class="act" on:click={addBinary}>+ Binary pair</button>
   </section>
+  </div>
 
   <section class="check">
     {#if ok && !warnings.length}<p class="good">Builds cleanly.</p>{/if}
-    {#each errors as f}<button class="err" on:click={() => (open = where(f))}><b>{f.where}</b> {f.message}</button>{/each}
-    {#each warnings as f}<button class="warn" on:click={() => (open = where(f))}><b>{f.where}</b> {f.message}</button>{/each}
+    {#each [...byMessage(errors, 'err'), ...byMessage(warnings, 'warn')] as [message, found, kind]}
+      <p class={kind}>{#each found as f, i}{i ? ', ' : ''}<button on:click={() => (open = where(f))}>{f.where}</button>{/each} {message}</p>
+    {/each}
   </section>
 
   <footer>
@@ -282,13 +286,15 @@
 
 <style>
   aside {
-    position: fixed; top: 64px; left: 20px; bottom: 20px; width: 420px; overflow: auto; z-index: 25;
-    padding: 16px 20px 18px; --accent: var(--fuchsia); }
+    position: fixed; top: 64px; left: 20px; bottom: 20px; width: 420px; z-index: 25;
+    display: flex; flex-direction: column; padding: 16px 0 18px; --accent: var(--fuchsia); }
+  aside > * { margin-left: 20px; margin-right: 20px; }
+  .scroll { flex: 1; min-height: 0; overflow: auto; margin-right: 0; padding-right: 20px; }
   h2 { font-weight: 400; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin: 0 0 6px; }
   h3 { font-weight: 400; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); margin: 8px 0 2px; }
   .n { color: var(--violet); filter: brightness(1.5); margin-left: 6px; letter-spacing: 0; }
   section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 5px; }
-  .strip + section { margin-top: 4px; padding-top: 0; border-top: 0; }
+  .scroll > section:first-child { margin-top: 4px; padding-top: 0; border-top: 0; }
   .f { display: grid; grid-template-columns: 7.5em 1fr; gap: 6px; align-items: center; }
   .f > span { color: var(--dim); }
   input, select { background: var(--void); color: var(--ink); border: 1px solid var(--line-strong); font: inherit; padding: 2px 4px; min-width: 0; }
@@ -315,12 +321,13 @@
   .del:hover { color: var(--fuchsia) !important; }
   .add { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 6px; }
   .add button, .act { color: var(--violet); filter: brightness(1.5); }
-  .check { gap: 3px; }
-  .check button { font-size: 11px; line-height: 1.35; }
+  .check { gap: 3px; max-height: 30%; overflow: auto; }
+  .check p { margin: 0; font-size: 11px; line-height: 1.35; }
+  .check button { display: inline; padding: 0; color: inherit; font-weight: 700; }
   .err { color: var(--pink); }
   .warn { color: var(--warn-text); }
   .good { color: var(--ok); margin: 0; }
-  footer { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  footer { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
   .save { color: var(--ink); font-family: var(--display); font-size: 14px; box-shadow: inset 0 -1px 0 var(--fuchsia); }
   .over { color: var(--fuchsia); }
   .status { flex-basis: 100%; margin: 0; color: var(--dim); font-size: 11px; overflow-wrap: anywhere; }

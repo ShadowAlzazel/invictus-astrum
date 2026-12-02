@@ -76,7 +76,8 @@ and is committed on its own.
      game toggles by their short label, the sentence as a tooltip; the long hints cut to what the
      panel cannot show (the rest as tooltips).
    - *Workshop* (done): the strip in place of the title; section heads as small labels; "Id" with
-     the file as its tooltip (the save button names the file); the add hint as the picker's tooltip.
+     the file as its tooltip (the save button names the file); the add hint as the picker's tooltip; the save button and the build check pinned at the foot (the
+     bodies scroll), one line a finding's message with its bodies listed.
    - *Warnings* (2 December): pink, the palette's `pink` (`--warn` in `app.css`), not amber.
 5. **Motion** (done 2 December). A panel eases up into place as it opens (`.rise` in `app.css`:
    opacity and a 12 px rise on the `translate` property, so a panel's own `transform` stays;
