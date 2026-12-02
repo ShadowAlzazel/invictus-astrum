@@ -108,9 +108,9 @@ compacted, motion. Nothing of the simulation moves; it runs beside the tracks ab
 
 | | Item | Needs | Size |
 |---|---|---|---|
-| U1 | **Tokens**: one source of colour, `style.toml [palette]`. | | M |
-| U2 | **Type**: Rajdhani and Share Tech Mono. | U1 | S |
-| U3 | **A panel**: glass, a header strip, corner brackets; the aurora behind the menus. | U2 | M |
+| U1 | **Tokens** (done): one source of colour, `style.toml [palette]`. | | M |
+| U2 | **Type** (done): Rajdhani and Share Tech Mono. | U1 | S |
+| U3 | **A panel** (done): glass, a header strip, corner brackets; the aurora behind the menus. | U2 | M |
 | U4 | **Each screen compacted**: each thing said once. | U3 | L |
 | U5 | **Motion**, reduced motion honoured. | U4 | S |
 

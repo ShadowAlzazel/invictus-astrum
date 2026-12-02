@@ -58,7 +58,7 @@
 
 <svelte:window on:keydown|capture={rebind} />
 
-<aside data-ui>
+<aside class="glass strong" data-ui>
   <header>
     <h1>Settings</h1>
     <button class="x" on:click={onclose} title="Esc">✕</button>
@@ -214,12 +214,11 @@
 <style>
   aside {
     position: fixed; top: 64px; right: 20px; width: 400px; max-height: calc(100vh - 84px); overflow: auto; z-index: 45;
-    background: var(--panel); border-left: 1px solid var(--fuchsia); padding: 14px 16px; backdrop-filter: blur(6px);
-  }
+    padding: 14px 16px; --accent: var(--fuchsia); }
   header { display: flex; justify-content: space-between; align-items: baseline; }
   h1 { font-family: var(--display); font-weight: 600; font-size: 22px; margin: 0; }
   nav { display: flex; gap: 16px; margin-top: 10px; border-bottom: 1px solid var(--line-strong); }
-  nav button { padding: 4px 0; font-family: var(--display); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase;
+  nav button { padding: 4px 0; font-family: var(--mono); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase;
                border-bottom: 2px solid transparent; margin-bottom: -1px; }
   nav button.on { color: var(--ink); border-bottom-color: var(--fuchsia); }
   h2 { font-family: var(--display); font-weight: 400; font-size: 14px; color: var(--dim); margin: 0 0 6px; display: flex; justify-content: space-between; }

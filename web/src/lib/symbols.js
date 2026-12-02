@@ -1,21 +1,21 @@
 // Tactical symbology, drawn on a 2D canvas at fixed screen size.
-const FONT_MONO = '"Share Tech Mono", ui-monospace, monospace';
-const FONT_DISPLAY = '"Chakra Petch", "Share Tech Mono", sans-serif';
+const fonts = {};
+export const font = (k) => (fonts[k] ??= getComputedStyle(document.documentElement).getPropertyValue(`--${k}`).trim());
 
 export function rgba(hex, a) {
   const v = parseInt(hex.slice(1), 16);
   return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${a})`;
 }
 
-export function text(ctx, s, x, y, color, size = 10, font = FONT_MONO, align = 'left') {
-  ctx.font = `${size}px ${font}`;
+export function text(ctx, s, x, y, color, size = 10, face = 'mono', align = 'left') {
+  ctx.font = `${size}px ${font(face)}`;
   ctx.textAlign = align;
   ctx.fillStyle = color;
   ctx.fillText(s, x, y);
   ctx.textAlign = 'left';
 }
 
-export const display = (ctx, s, x, y, color, size = 12, align = 'left') => text(ctx, s, x, y, color, size, FONT_DISPLAY, align);
+export const display = (ctx, s, x, y, color, size = 12, align = 'left') => text(ctx, s, x, y, color, size, 'display', align);
 
 // frame outline path centred on (x, y); h is the frame's height in px
 function framePath(ctx, shape, x, y, h) {
@@ -131,13 +131,13 @@ export function unitSymbol(ctx, style, c, x, y, { h = 16, hot = false, label = t
     ctx.beginPath(); ctx.moveTo(x - ew * slash, y + eh * slash); ctx.lineTo(x + ew * slash, y - eh * slash); ctx.stroke();
   }
   const ech = style.echelon[c.echelon] ?? '';
-  if (ech) text(ctx, ech, x, y - eh - 3, rgba(col, alpha), 10, FONT_MONO, 'center');
+  if (ech) text(ctx, ech, x, y - eh - 3, rgba(col, alpha), 10, 'mono', 'center');
   const vet = c.echelon === 'ship' && !c.track ? style.veterancy?.[c.veterancy] : null;
   if (vet?.stars) stars(ctx, vet.stars, x, y - eh - 6, Math.max(2.5, h * 0.2), rgba(style.palette[vet.color ?? 'silver'], 0.95 * alpha));
   const role = c.echelon !== 'ship' && c.role ? style.formation_role?.[c.role] : null;
   if (hollow) { /* the frame alone */ }
   else if (role) roleMarks(ctx, role.marks, x, y, shape, ew, eh, rgba(col, 0.9 * alpha));
-  else if (c.unit_type) text(ctx, c.unit_type.slice(0, 3), x, y + 3.5, rgba(col, 0.9 * alpha), 9, FONT_MONO, 'center');
+  else if (c.unit_type) text(ctx, c.unit_type.slice(0, 3), x, y + 3.5, rgba(col, 0.9 * alpha), 9, 'mono', 'center');
   else if (c.echelon !== 'ship') {
     ctx.fillStyle = rgba(col, 0.8 * alpha); ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
   }

@@ -733,8 +733,7 @@
 <style>
   /* the registry speaks its own design language: neutral dark panels, one yellow, big numerals */
   .reg {
-    --sans: 'Barlow', 'Chakra Petch', sans-serif; --cond: 'Barlow Condensed', 'Barlow', sans-serif;
-    position: fixed; inset: 0; z-index: 25; color: var(--ink); font-family: var(--sans); font-size: 13px;
+    position: fixed; inset: 0; z-index: 25; color: var(--ink); font-family: var(--mono); font-size: 13px;
     display: grid; grid-template-columns: 300px 1fr 88px; grid-template-rows: 68px 1fr;
     background: var(--sheet);
     backdrop-filter: blur(4px);
@@ -758,6 +757,7 @@
   .close:hover svg { stroke: var(--ink); }
 
   /* ---- roster ---- */
+  h2.uline, .bar span, .nm, .bat h3, .desig b { font-family: var(--display); }
   .roster { overflow: auto; padding: 4px 10px 16px 22px; border-right: 1px solid var(--line); }
   .roster h3 { margin: 18px 0 2px; padding-bottom: 5px; border-bottom: 2px solid var(--ink-2);
                font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); }
@@ -821,7 +821,7 @@
   .ov { display: grid; grid-template-columns: minmax(420px, 1.05fr) minmax(340px, 1fr); gap: 36px; }
   .ident { display: flex; gap: 16px; align-items: center; margin-top: 10px; }
   .sym { padding: 6px; background: var(--raised-2); border: 1px solid var(--line); }
-  h1 { margin: 0; font-family: var(--sans); font-weight: 600; font-size: 38px; line-height: 1; letter-spacing: 0.01em; }
+  h1 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 38px; line-height: 1; letter-spacing: 0.01em; }
   .bin { margin: 6px 0 0; color: var(--ink-2); font-size: 14px; }
   .bin b { color: var(--ink); font-weight: 600; }
   .bin span { margin: 0 6px; }
@@ -838,26 +838,26 @@
   .attr:last-child { border-right: 0; }
   .attr svg { width: 30px; height: 30px; fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
   .attr .lb { color: var(--ink-2); font-size: 12px; }
-  .attr b { font-family: var(--cond); font-size: 26px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .attr b { font-family: var(--display); font-size: 26px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; }
   .attr .un { color: var(--ink-2); font-size: 11px; }
   .arms { display: flex; flex-wrap: wrap; gap: 14px 18px; }
   .arm { display: grid; justify-items: center; width: 96px; gap: 1px; }
   .hex { display: grid; place-items: center; width: 60px; height: 54px; background: var(--ink-2);
          clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
   .hex span { display: grid; place-items: center; width: calc(100% - 4px); height: calc(100% - 4px); background: var(--raised-2); color: var(--ink);
-              clip-path: inherit; font-family: var(--cond); font-weight: 700; font-size: 15px; letter-spacing: 0.06em; }
+              clip-path: inherit; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: 0.06em; }
   .arm:hover .hex { background: var(--cyan); }
   .arm.focus .hex, .bat.focus .hex { background: var(--fuchsia); }
   .arm.focus .hex span, .bat.focus .hex span { background: repeating-linear-gradient(-55deg, color-mix(in srgb, var(--fuchsia) 55%, transparent) 0 5px, color-mix(in srgb, var(--fuchsia) 85%, transparent) 5px 11px); color: var(--ink); }
   .arm .rng { margin-top: 6px; }
-  .arm .rng b { font-family: var(--cond); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .arm .rng b { font-family: var(--display); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .arm.focus .rng b { color: var(--fuchsia); }
   .arm .rng small, .bat .eng small { margin-left: 3px; font-size: 11px; color: var(--ink-2); }
   .arm .ct { font-size: 11px; font-weight: 600; color: var(--cyan); }
   .arm .lb { font-size: 11px; color: var(--ink-2); text-align: center; }
   .chips.drive { margin-top: 0; }
   .level { position: relative; display: flex; align-items: flex-end; gap: 14px; padding: 6px 0 14px; margin-bottom: 6px; overflow: hidden; }
-  .level b { font-family: var(--cond); font-size: 104px; font-weight: 700; line-height: 0.85; letter-spacing: -0.02em; }
+  .level b { font-family: var(--display); font-size: 104px; font-weight: 700; line-height: 0.85; letter-spacing: -0.02em; }
   .level .cap { display: block; padding: 3px 10px; background: color-mix(in srgb, var(--ink) 12%, transparent); font-size: 15px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
   .level .sub { display: block; margin-top: 4px; color: var(--ink-2); font-size: 12px; }
   .wedge { position: absolute; right: -40px; top: -20px; width: 200px; height: 160px; background: var(--fuchsia); clip-path: polygon(40% 0, 100% 0, 100% 100%); opacity: 0.85; }
@@ -879,7 +879,7 @@
   .card { position: relative; padding: 9px 14px 10px; background: var(--raised-2); border: 1px solid var(--line); overflow: hidden;
           clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
   .card .tag { margin: 0; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
-  .card .big { margin: 2px 0 0; font-family: var(--cond); font-size: 32px; font-weight: 600; line-height: 1.05; }
+  .card .big { margin: 2px 0 0; font-family: var(--display); font-size: 32px; font-weight: 600; line-height: 1.05; }
   .card .big small { font-size: 16px; font-weight: 500; color: var(--ink-2); }
   .card .ft { margin: 0; font-size: 12px; color: var(--ink-2); }
   .card.main, .bat.focus header { background: var(--fuchsia); color: var(--ink); border-color: var(--fuchsia); }
@@ -889,7 +889,7 @@
   .prim { display: grid; grid-template-columns: 34px 1fr auto 28px; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 6px; background: var(--raised-2); }
   .prim svg { width: 26px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
   .prim .lb { font-size: 17px; font-weight: 500; }
-  .prim b { font-family: var(--cond); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .prim b { font-family: var(--display); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .oth { display: grid; grid-template-columns: 1fr auto auto 28px; align-items: center; gap: 12px; padding: 7px 14px; min-height: 36px; }
   .oth .lb { font-size: 14px; }
   .oth .sub { color: var(--ink-2); font-size: 11px; text-align: right; }
@@ -930,7 +930,7 @@
   .bat h3 { margin: 0; font-size: 16px; font-weight: 600; }
   .bat header span { color: var(--ink-2); font-size: 12px; }
   .bat .eng { position: relative; z-index: 1; margin-left: auto; text-align: right; }
-  .bat .eng b { font-family: var(--cond); font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bat .eng b { font-family: var(--display); font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .bat .eng i { display: block; font-style: normal; font-size: 11px; color: var(--ink-2); }
   .bat dl, .bat > .note { margin-left: 14px; margin-right: 14px; }
   .bat dl { margin-top: 6px; }
@@ -940,7 +940,7 @@
   .names { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-bottom: 12px; }
   .names div { padding: 10px 12px; background: var(--raised-2); }
   .names span { display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
-  .names b { display: block; font-family: var(--cond); font-size: 26px; font-weight: 600; letter-spacing: 0.04em; }
+  .names b { display: block; font-family: var(--display); font-size: 26px; font-weight: 600; letter-spacing: 0.04em; }
   .names i { color: var(--ink-2); }
   .find { margin: 6px 0 0; font-size: 12px; }
   .find b { text-transform: uppercase; font-size: 10px; letter-spacing: 0.1em; margin-right: 6px; }

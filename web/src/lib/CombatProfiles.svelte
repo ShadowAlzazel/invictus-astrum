@@ -194,7 +194,7 @@
 
 <style>
   .cp {
-    position: fixed; inset: 0; z-index: 25; color: var(--ink); font-family: 'Barlow', 'Chakra Petch', sans-serif; font-size: 13px;
+    position: fixed; inset: 0; z-index: 25; color: var(--ink); font-family: var(--mono); font-size: 13px;
     display: grid; grid-template-columns: 300px 1fr; grid-template-rows: 56px 1fr;
     background: var(--sheet);
     backdrop-filter: blur(4px);
@@ -207,13 +207,13 @@
   .who { color: var(--ink-2); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
   .close { width: 36px; height: 36px; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 8%, transparent); }
   .close svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; }
-  .close:hover { background: var(--fuchsia, var(--fuchsia)); }
+  .close:hover { background: var(--fuchsia); }
 
   .roster { overflow: auto; padding: 6px 12px 16px 22px; border-right: 1px solid var(--line); }
   h3 { margin: 14px 0 6px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
   .item { display: grid; width: 100%; padding: 8px 10px; border-left: 2px solid transparent; }
   .item:hover { background: var(--band); }
-  .item.on { background: color-mix(in srgb, var(--fuchsia) 10%, transparent); border-left-color: var(--fuchsia, var(--fuchsia)); }
+  .item.on { background: color-mix(in srgb, var(--fuchsia) 10%, transparent); border-left-color: var(--fuchsia); }
   .nm { font-weight: 600; letter-spacing: 0.04em; }
   .sub { color: var(--ink-2); font-size: 11px; }
   .note { color: var(--ink-2); font-size: 11px; margin-top: 14px; line-height: 1.45; }
@@ -221,26 +221,27 @@
 
   main { overflow: auto; padding: 14px 26px 30px; }
   .err { color: var(--warn); }
+  .head h2 { font-family: var(--display); }
   .head h2 { margin: 0 0 8px; font-size: 26px; font-weight: 600; }
   .stances { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
   .stances .dim { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; margin-right: 6px; }
   .stances button { padding: 3px 10px; border: 1px solid var(--line); font-size: 12px; }
-  .stances button.on { border-color: var(--fuchsia, var(--fuchsia)); background: color-mix(in srgb, var(--fuchsia) 12%, transparent); }
+  .stances button.on { border-color: var(--fuchsia); background: color-mix(in srgb, var(--fuchsia) 12%, transparent); }
   .map { width: 100%; max-width: 1200px; display: block; color: var(--ink-2); }
   text { fill: var(--ink); font-size: 14px; }
   .dimt { fill: var(--ink-2); font-size: 13px; }
   .lbl { font-size: 16px; font-weight: 600; }
   .cap, .cap2 { fill: var(--ink-2); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
-  .region { fill: color-mix(in srgb, var(--engage) 3.5%, transparent); stroke: var(--engage, var(--engage)); stroke-dasharray: 4 4; stroke-opacity: 0.6; }
+  .region { fill: color-mix(in srgb, var(--engage) 3.5%, transparent); stroke: var(--engage); stroke-dasharray: 4 4; stroke-opacity: 0.6; }
   .ready rect { fill: color-mix(in srgb, var(--void) 90%, transparent); stroke: var(--tone); stroke-width: 1.4; }
   .ready .q { fill: var(--tone); font-size: 15px; }
   .ready .q tspan { font-size: 12px; }
-  .enter { fill: none; stroke: var(--engage, var(--engage)); stroke-width: 1.3; color: var(--engage, var(--engage)); }
-  .elbl { fill: var(--engage, var(--engage)); font-size: 13px; }
+  .enter { fill: none; stroke: var(--engage); stroke-width: 1.3; color: var(--engage); }
+  .elbl { fill: var(--engage); font-size: 13px; }
   .node rect { fill: color-mix(in srgb, var(--void) 92%, transparent); stroke: var(--dim); stroke-width: 1.2; }
-  .node.start rect { stroke: var(--engage, var(--engage)); }
+  .node.start rect { stroke: var(--engage); }
   .edge path { fill: none; stroke: currentColor; stroke-width: 1.1; }
-  .edge.back { color: var(--violet, var(--violet)); filter: brightness(1.6); }
+  .edge.back { color: var(--violet); filter: brightness(1.6); }
   .edge.exit { color: var(--dim); }
   .edge text { fill: var(--ink); font-size: 13px; paint-order: stroke; stroke: var(--void); stroke-width: 4px; }
   .exit circle { fill: color-mix(in srgb, var(--void) 90%, transparent); stroke: var(--ink-2); }

@@ -9,7 +9,7 @@
   import Telegraph from './Telegraph.svelte';
   import { cap, is, keymap } from './keys.js';
   import { km, bearing, elev } from './format.js';
-  import { rgba } from './symbols.js';
+  import { rgba, font } from './symbols.js';
 
   export let map = null;
   export let style = null;
@@ -63,7 +63,7 @@
   const onMove = (e) => { cursor = { x: e.clientX, y: e.clientY }; };
 
   function label(lines, x, y, color) {
-    ctx.font = '11px "Share Tech Mono", monospace';
+    ctx.font = `11px ${font('mono')}`;
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 14, h = lines.length * 14 + 8;
     const bx = Math.min(x + 14, W - w - 8), by = Math.max(8, Math.min(y - h - 10, H - h - 8));
     ctx.fillStyle = rgba(style.palette.void, 0.82); ctx.fillRect(bx, by, w, h);
@@ -143,7 +143,7 @@
 <canvas bind:this={canvas} aria-hidden="true"></canvas>
 
 {#if ordering && grp}
-  <aside class="telegraph" data-ui>
+  <aside class="telegraph glass strong" data-ui>
     <header><b>{{ move: 'Move', attack: 'Attack-move', patrol: 'Patrol', turn: 'Turn' }[ordering.mode] ?? 'Order'}</b><span>{name}</span>{#if ordering.ships.length > 1}<i>{ordering.ships.length} ships</i>{/if}</header>
     <div class="body">
       <Telegraph maxG={grp.maxG} cruise={grp.cruise} value={shown}
@@ -176,13 +176,13 @@
     {#if message}<p class="msg">{message}</p>{/if}
   </aside>
 {:else if message}
-  <p class="toast" data-ui>{message}</p>
+  <p class="toast glass strong" data-ui>{message}</p>
 {/if}
 
 <style>
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 18; }   /* under the panels */
   .telegraph { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 40; width: 330px;
-               background: var(--panel); border-left: 2px solid var(--fuchsia); padding: 10px 14px; backdrop-filter: blur(6px); }
+               padding: 10px 14px; --accent: var(--fuchsia); }
   header { display: flex; gap: 10px; align-items: baseline; font-family: var(--display); }
   header b { color: var(--fuchsia); letter-spacing: 0.1em; text-transform: uppercase; font-size: 12px; }
   header span { font-size: 15px; }
@@ -198,5 +198,5 @@
   kbd { border: 1px solid var(--line-strong); padding: 0 3px; font-family: var(--mono); font-size: 9px; }
   .msg { margin: 6px 0 0; color: var(--warn); font-size: 11px; }
   .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 40; margin: 0; padding: 6px 12px;
-           background: var(--panel); border-left: 2px solid var(--cyan, var(--cyan)); font-size: 12px; }
+           font-size: 12px; --accent: var(--cyan); }
 </style>

@@ -1,7 +1,7 @@
 <script>
   // The ruler (L): from where it was clicked to the cursor, or to the second click.
   import { onMount, onDestroy } from 'svelte';
-  import { rgba } from './symbols.js';
+  import { rgba, font } from './symbols.js';
   import { heading } from './orders.js';
   import { km, bearing, elev, lightTime } from './format.js';
   import { cap, keymap } from './keys.js';
@@ -45,7 +45,7 @@
     tick(sa, color); tick(sb, color);
     const d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), hd = heading(map, { from: a, to: b });
     const lines = [km(d), `${lightTime(d)} light`, hd ? `${bearing(hd.bearing)} ${elev(hd.elevation)} from the first point` : ''];
-    ctx.font = '11px "Share Tech Mono", monospace';
+    ctx.font = `11px ${font('mono')}`;
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 14, h = lines.length * 14 + 8;
     const x = Math.min((sa.x + sb.x) / 2 + 12, W - w - 8), y = Math.max(8, Math.min((sa.y + sb.y) / 2 - h - 8, H - h - 8));
     ctx.fillStyle = rgba(style.palette.void, 0.82); ctx.fillRect(x, y, w, h);
@@ -67,11 +67,11 @@
 </script>
 
 <canvas bind:this={canvas} aria-hidden="true"></canvas>
-<p class="hint" data-ui>Ruler: click {ruler?.a && !ruler.b ? 'where it ends' : 'where it starts'} · on a unit or a body, from it · right click or <kbd>{cap($keymap.ruler)}</kbd> put it away</p>
+<p class="hint glass strong" data-ui>Ruler: click {ruler?.a && !ruler.b ? 'where it ends' : 'where it starts'} · on a unit or a body, from it · right click or <kbd>{cap($keymap.ruler)}</kbd> put it away</p>
 
 <style>
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 19; }
   .hint { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 40; margin: 0; padding: 6px 12px;
-          background: var(--panel); border-left: 2px solid var(--cyan, var(--cyan)); font-size: 11px; color: var(--dim); }
+          font-size: 11px; color: var(--dim); --accent: var(--cyan); }
   kbd { font-family: var(--mono); font-size: 10px; border: 1px solid var(--line-strong); padding: 0 4px; color: var(--ink); }
 </style>

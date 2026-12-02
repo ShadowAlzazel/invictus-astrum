@@ -155,7 +155,7 @@
 </script>
 
 {#if sel}
-<aside data-ui>
+<aside class="glass strong" data-ui>
   <header>
     <div>
       {#if body}
@@ -475,19 +475,19 @@
 <style>
   aside {
     position: fixed; top: 64px; right: 20px; width: 340px; max-height: calc(100vh - 100px); overflow: auto;
-    background: var(--panel); border-left: 1px solid var(--violet); padding: 16px 18px 14px;
-    backdrop-filter: blur(6px); z-index: 20;
+    padding: 16px 18px 14px;
+    z-index: 20;
   }
   header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
   header > div { flex: 1; min-width: 0; }
   h1 { font-family: var(--display); font-weight: 600; font-size: 22px; line-height: 1.1; margin: 0; letter-spacing: 0.01em; }
   .kind { margin: 8px 0 0; color: var(--dim); font-family: var(--display); font-size: 13px; }
-  .hull { margin-left: 10px; font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--cyan, var(--cyan));
+  .hull { margin-left: 10px; font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--cyan);
           border: 1px solid color-mix(in srgb, var(--cyan) 40%, transparent); padding: 1px 5px; vertical-align: 3px; letter-spacing: 0.06em; }
   /* the faction it serves, in its affiliation's colour */
   .aff { display: inline-flex; gap: 8px; align-items: baseline; margin: 7px 0 0; padding: 2px 8px 2px 7px;
          border-left: 2px solid var(--aff); background: color-mix(in srgb, var(--aff) 12%, transparent);
-         font-family: var(--display); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
+         font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
   .aff span { color: var(--dim); font-size: 10px; }
   .sym { flex: none; margin-top: -4px; }
   button { background: none; border: 0; padding: 2px 0; color: var(--dim); }
@@ -499,7 +499,7 @@
   .act + .act { margin-left: 14px; }
   .hold { margin: 4px 0 0; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
   .hold b { font-weight: 500; color: var(--ink); }
-  .hold b.free { color: var(--cyan, var(--cyan)); }
+  .hold b.free { color: var(--cyan); }
   .act.inline { margin: 0 0 0 auto; }
   .hold .speed { color: var(--ink); font-variant-numeric: tabular-nums; }
   .low { margin: 0; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
@@ -519,16 +519,16 @@
   .unit:hover span:first-child { color: var(--fuchsia); }
   .makeup { margin-top: 6px; font-size: 11px; }
   .tank { height: 3px; background: var(--line-strong); margin: 2px 0 8px; }
-  .tank i { display: block; height: 100%; background: var(--cyan, var(--cyan)); }
+  .tank i { display: block; height: 100%; background: var(--cyan); }
   .tank.heat i { background: var(--heat); }            /* her store filling: the heat she holds */
-  .cool { color: var(--cyan, var(--cyan)); }
+  .cool { color: var(--cyan); }
   dl.tight { margin: 0; padding-top: 0; border-top: 0; }
   dt.sub, dd.sub { font-size: 10px; margin-top: -3px; }
   dd.hot { color: var(--fuchsia); }
-  .order { margin: 2px 0 10px; padding: 6px 8px; border-left: 2px solid var(--cyan, var(--cyan)); background: color-mix(in srgb, var(--cyan) 5%, transparent); }
+  .order { margin: 2px 0 10px; padding: 6px 8px; border-left: 2px solid var(--cyan); background: color-mix(in srgb, var(--cyan) 5%, transparent); }
   .order p { margin: 0 0 2px; }
   .order b { font-family: var(--display); font-weight: 600; }
-  .order .eta { font-family: var(--display); font-size: 18px; color: var(--cyan, var(--cyan)); }
+  .order .eta { font-family: var(--display); font-size: 18px; color: var(--cyan); }
   .order .eta span { font-size: 11px; color: var(--dim); margin-left: 6px; }
   .held { margin: 0 0 8px; }
   .tgwrap { margin: 8px 0 12px; }
@@ -547,12 +547,12 @@
   /* the chain of command, read upward: a ladder of rungs joined by a rail */
   .engage select { background: var(--void); color: var(--ink); border: 1px solid var(--line-strong); font: inherit; max-width: 100%; }
   .point { color: var(--ink); font-weight: 400; }
-  .engage dd.gq { color: var(--engage, var(--engage)); }
+  .engage dd.gq { color: var(--engage); }
   .engage .arms { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line-strong); }
   .engage .arms dt.off { color: var(--dim); text-decoration: line-through; }
   .ledger { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
   .ledger li { display: flex; justify-content: space-between; gap: 10px; padding-left: 10px; border-left: 1px solid var(--line-strong); }
-  .ledger li.now { border-left-color: var(--cyan, var(--cyan)); }
+  .ledger li.now { border-left-color: var(--cyan); }
   .ledger li.gone span:first-child { text-decoration: line-through; color: var(--dim); }
   .ledger i { font-style: normal; }
   .ladder { list-style: none; margin: 4px 0 0; padding: 0; }

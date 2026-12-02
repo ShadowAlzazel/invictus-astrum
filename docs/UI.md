@@ -26,11 +26,18 @@ and is committed on its own.
 1. **Tokens** (done 2 December). The portfolio's dark hues in `style.toml`, the derived tokens in `app.css`, every
    hard-coded colour in the components (about 195) on a token. The layout unchanged; the hues
    shift.
-2. **Type.** Rajdhani for headings and titles, Share Tech Mono for everything else; Chakra Petch,
-   Barlow and Barlow Condensed go. Figures that change use `tabular-nums`.
-3. **A panel.** One component: glass, a header strip with its code label, corner brackets. The
-   aurora backdrop behind the non-map screens. Frame time on the map measured before and after (the
-   blur is over a canvas drawn every frame).
+2. **Type** (done 2 December). Rajdhani for headings, names and big figures; Share Tech Mono for
+   everything else, small uppercase labels included; Chakra Petch and Barlow gone. The canvas reads
+   the same tokens (`symbols.js` `font`). Rajdhani's capitals are 0.65 of its size against the
+   others' 0.70, so the body sets `font-size-adjust: cap-height 0.7`; figures are `tabular-nums`.
+3. **A panel** (done 2 December). Classes in `app.css`, not a component, so no markup moved:
+   `.glass` (over the map, `.glass.strong`), `--accent` its left edge, `.framed` corner brackets,
+   `.strip` a header with its code. The twelve copies of the old panel are gone. Brackets only on
+   panels that do not scroll (the menu, sign-in): a scrolling panel clips them, and gets them in
+   stage 4. The aurora (`lib/Backdrop.svelte`, at 0.16) behind every screen but the map and the
+   workshop. Frame time on the map, info panel open, in the container (software WebGL), 10 s each:
+   224–227 frames before, 209–216 after, the 95th percentile 50 to 67 ms; a 6 px blur in place of
+   18 px changed nothing (201–211). To judge on the owner's machine.
 4. **Screen by screen, compacted.** Each screen framed in the panel and cut to say each thing once
    (the audit below), in this order: menu and sign-in; lobby and levels; the map's bar, rail and
    info panel; ship registry; combat profiles; fleets; workshop; settings.

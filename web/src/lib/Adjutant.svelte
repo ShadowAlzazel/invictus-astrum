@@ -105,7 +105,7 @@
 
 <canvas bind:this={canvas} aria-hidden="true"></canvas>
 {#if on}
-  <div class="adj" data-ui>
+  <div class="adj glass strong" data-ui>
     <header>
       <button class="title" on:click={() => (open = !open)} title={open ? 'Fewer calls' : 'Her whole log'}>Adjutant · {cfg.name}<i class:open></i></button>
       <span class="right">
@@ -128,9 +128,9 @@
 
 <style>
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 18; }
-  .adj { background: var(--panel); border-left: 1px solid var(--cyan, var(--cyan)); padding: 8px 12px; display: grid; gap: 6px; }
+  .adj { padding: 8px 12px; display: grid; gap: 6px; --accent: var(--cyan); }
   header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .title { background: none; border: 0; padding: 0; color: var(--dim); font-family: var(--display); font-size: 11px; letter-spacing: 0.14em;
+  .title { background: none; border: 0; padding: 0; color: var(--dim); font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em;
            text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
   .title:hover { color: var(--ink); }
   .title i { width: 5px; height: 5px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(-135deg); margin-top: 3px; }
@@ -141,7 +141,7 @@
   .fold i { width: 6px; height: 6px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); margin-top: -3px; }
   .fold i.folded { transform: rotate(-135deg); margin-top: 3px; }
   .voice { background: none; border: 1px solid var(--line-strong); color: var(--dim); font-size: 10px; padding: 0 6px; }
-  .voice.on { color: var(--ink); border-color: var(--cyan, var(--cyan)); }
+  .voice.on { color: var(--ink); border-color: var(--cyan); }
   ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 11px; line-height: 1.35; }
   ol.open { max-height: 40vh; overflow-y: auto; }
   li { color: var(--ink); overflow-wrap: anywhere; }

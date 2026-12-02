@@ -36,8 +36,8 @@
 
 <svelte:window on:keydown={key} />
 
-<main data-ui>
-  <p class="eyebrow">ARCVS VOID COMMAND</p>
+<main class="glass framed" data-ui>
+  <p class="strip"><b>//</b>ARCVS Void Command<span>{counts.levels} levels · {counts.systems} systems · {counts.ships} classes</span></p>
   <h1>INVICTUS <b>ASTRUM</b></h1>
   {#if open}<p class="crumb"><button on:click={() => (group = null)} title="Back (Esc)">◂</button> {open.title}</p>{/if}
   <nav>
@@ -49,15 +49,13 @@
       </button>
     {/each}
   </nav>
-  <p class="foot">{counts.levels} levels · {counts.systems} systems · {counts.ships} ship classes · all data on this machine, in data/</p>
+  <p class="foot">All data on this machine, in data/</p>
 </main>
 
 <style>
   main {
     position: fixed; top: 50%; left: 6vw; transform: translateY(-50%); width: min(520px, 88vw); z-index: 25;
-    background: var(--panel); border-left: 1px solid var(--violet); padding: 28px 30px 22px; backdrop-filter: blur(6px);
-  }
-  .eyebrow { margin: 0; font-family: var(--display); letter-spacing: 0.22em; color: var(--dim); font-size: 11px; }
+    padding: 28px 30px 22px; }
   h1 { font-family: var(--display); font-weight: 400; letter-spacing: 0.14em; font-size: 34px; margin: 8px 0 26px; color: var(--dim); }
   h1 b { color: var(--ink); font-weight: 600; }
   nav { display: grid; gap: 4px; }
@@ -70,7 +68,7 @@
   .d { color: var(--dim); font-size: 12px; }
   .soon { opacity: 0.5; }
   .t i.more { color: var(--violet); filter: brightness(1.5); }
-  .crumb { margin: -14px 0 12px; font-family: var(--display); letter-spacing: 0.14em; text-transform: uppercase; font-size: 13px; color: var(--fuchsia); }
+  .crumb { margin: -14px 0 12px; font-family: var(--mono); letter-spacing: 0.14em; text-transform: uppercase; font-size: 13px; color: var(--fuchsia); }
   .crumb button { display: inline; padding: 0 6px 0 0; color: var(--violet); filter: brightness(1.5); font-size: 15px; }
   .foot { margin: 22px 0 0; color: var(--dim); font-size: 10px; }
 </style>

@@ -15,8 +15,8 @@
   }
 </script>
 
-<aside data-ui>
-  <p class="brand">INVICTUS <b>ASTRUM</b></p>
+<aside class="glass framed" data-ui>
+  <p class="strip"><b>//</b>Invictus Astrum</p>
   <h1>Sign in</h1>
   <form on:submit|preventDefault={submit}>
     <label for="signin-name">Name</label>
@@ -38,10 +38,7 @@
 <style>
   aside {
     position: fixed; top: 20px; left: 20px; width: 340px; z-index: 25;
-    background: var(--panel); border-left: 1px solid var(--violet); padding: 18px 20px; backdrop-filter: blur(6px);
-  }
-  .brand { font-family: var(--display); letter-spacing: 0.14em; color: var(--dim); margin: 0; font-size: 12px; }
-  .brand b { color: var(--ink); font-weight: 600; }
+    padding: 18px 20px; }
   h1 { font-family: var(--display); font-weight: 600; font-size: 26px; margin: 10px 0 16px; }
   form { display: grid; gap: 6px; }
   label { color: var(--dim); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }

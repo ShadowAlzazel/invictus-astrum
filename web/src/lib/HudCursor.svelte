@@ -3,6 +3,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { km, bearing, elev, lightTime } from './format.js';
   import { niceLength } from './SystemMap.js';
+  import { font } from './symbols.js';
 
   export let map = null;
   export let style = null;
@@ -26,8 +27,8 @@
   }
   const onMove = (e) => { mx = e.clientX; my = e.clientY; };
 
-  function text(s, x, y, c, size = 10, font = '"Share Tech Mono", monospace') {
-    ctx.font = `${size}px ${font}`;
+  function text(s, x, y, c, size = 10, face = 'mono') {
+    ctx.font = `${size}px ${font(face)}`;
     ctx.fillStyle = c;
     ctx.fillText(s, x, y);
   }
@@ -128,7 +129,7 @@
     if (!overUI && map?.state) {
       if (lock) {
         const p = map.position(hover);
-        text(nameOf(hover), dx + d + 8, dy - 3, col(INK, 0.95), namePx, '"Chakra Petch", sans-serif');
+        text(nameOf(hover), dx + d + 8, dy - 3, col(INK, 0.95), namePx, 'display');
         if (p && C.readout) text(readout(p), dx + d + 8, dy + 1 + px, col(V, 0.85), px);
         tick(p, col(V, 0.8));
       } else {

@@ -134,7 +134,7 @@
   const ROLE_FOR = { star: 'star', planet: 'world', dwarf: 'dwarf', moon: 'moon', station: 'station' };
 </script>
 
-<aside data-ui>
+<aside class="glass strong" data-ui>
   <header>
     <h1>Workshop</h1>
     <button class="x" on:click={onexit} title="Back to levels">✕</button>
@@ -287,8 +287,7 @@
 <style>
   aside {
     position: fixed; top: 64px; left: 20px; bottom: 20px; width: 420px; overflow: auto; z-index: 25;
-    background: var(--panel); border-left: 1px solid var(--fuchsia); padding: 14px 16px; backdrop-filter: blur(6px);
-  }
+    padding: 14px 16px; --accent: var(--fuchsia); }
   header { display: flex; justify-content: space-between; align-items: baseline; }
   h1 { font-family: var(--display); font-weight: 600; font-size: 22px; margin: 0; }
   h2 { font-family: var(--display); font-weight: 400; font-size: 14px; color: var(--dim); margin: 0 0 8px; }

@@ -32,7 +32,7 @@
 
 <svelte:window on:keydown={key} />
 
-<aside data-ui>
+<aside class="glass" data-ui>
   <button class="back" on:click={onback}>◂ Menu</button>
   <h1>Select a level</h1>
   {#if note}<p class="note">{note}</p>{/if}
@@ -70,11 +70,10 @@
 <style>
   aside {
     position: fixed; top: 20px; left: 20px; bottom: 20px; width: 400px; overflow: auto; z-index: 25;
-    background: var(--panel); border-left: 1px solid var(--violet); padding: 18px 20px; backdrop-filter: blur(6px);
-  }
+    padding: 18px 20px; }
   .back { font-family: var(--display); }
   h1 { font-family: var(--display); font-weight: 600; font-size: 26px; margin: 10px 0 16px; }
-  h2 { font-family: var(--display); font-weight: 500; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); margin: 18px 0 6px; }
+  h2 { font-family: var(--mono); font-weight: 500; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); margin: 18px 0 6px; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
   li { border-left: 1px solid transparent; padding: 6px 0 6px 10px; }
   li.on { border-left-color: var(--fuchsia); background: color-mix(in srgb, var(--violet) 7%, transparent); }
@@ -85,7 +84,7 @@
   .sub { color: var(--dim); }
   .tags { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 10px; }
   .tags i { font-style: normal; color: var(--dim); font-variant-numeric: tabular-nums; }
-  .tags i.live { color: var(--cyan, var(--cyan)); }
+  .tags i.live { color: var(--cyan); }
   .tags i.paused { color: var(--warn); }
   .notes { margin: 6px 0 0; color: var(--dim); font-size: 11px; line-height: 1.4; }
   .note { margin: 0 0 12px; color: var(--warn); font-size: 12px; line-height: 1.4; }

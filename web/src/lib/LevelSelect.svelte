@@ -33,7 +33,7 @@
 
 <svelte:window on:keydown={key} />
 
-<aside data-ui>
+<aside class="glass" data-ui>
   <button class="back" on:click={onback}>◂ Menu</button>
   <h1>{purpose === 'build' ? 'Build from a system' : 'Select a system'}</h1>
   {#if purpose === 'build'}
@@ -72,8 +72,7 @@
 <style>
   aside {
     position: fixed; top: 20px; left: 20px; bottom: 20px; width: 400px; overflow: auto; z-index: 25;
-    background: var(--panel); border-left: 1px solid var(--violet); padding: 18px 20px; backdrop-filter: blur(6px);
-  }
+    padding: 18px 20px; }
   .back { font-family: var(--display); }
   h1 { font-family: var(--display); font-weight: 600; font-size: 26px; margin: 10px 0 16px; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -86,7 +85,7 @@
   .sub { color: var(--dim); }
   .tags { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 10px; }
   .tags i { font-style: normal; color: var(--dim); }
-  .tags .jpl { color: var(--cyan, var(--cyan)); }
+  .tags .jpl { color: var(--cyan); }
   .tags .ws { color: var(--fuchsia); }
   .tags .warn { color: var(--warn); }
   .acts { display: flex; gap: 16px; align-items: baseline; margin-top: 8px; }

@@ -205,7 +205,7 @@
 
 <style>
   .fm {
-    position: fixed; inset: 0; z-index: 25; color: var(--ink); font-family: 'Barlow', 'Chakra Petch', sans-serif; font-size: 13px;
+    position: fixed; inset: 0; z-index: 25; color: var(--ink); font-family: var(--mono); font-size: 13px;
     display: grid; grid-template-columns: 280px 1fr; grid-template-rows: 56px 1fr;
     background: var(--sheet);
     backdrop-filter: blur(4px);
@@ -232,6 +232,7 @@
   main { overflow: auto; padding: 14px 26px 30px; }
   .err { color: var(--warn); }
   .ok { color: var(--cyan); font-size: 12px; margin-right: 10px; }
+  .head h2, .card b { font-family: var(--display); }
   .head h2 { margin: 0 0 4px; font-size: 26px; font-weight: 600; }
   .head p { margin: 2px 0; }
   .deck { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }

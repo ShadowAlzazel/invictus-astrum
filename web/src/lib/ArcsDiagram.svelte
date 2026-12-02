@@ -96,7 +96,7 @@
   .stern { stroke: var(--ink-2); stroke-width: 1.5; }
   .cit { fill: color-mix(in srgb, var(--ink) 85%, transparent); }
   .tick { stroke: var(--dim); }
-  .lbl { fill: var(--dim); font: 10px 'Barlow', sans-serif; }
+  .lbl { fill: var(--dim); font: 10px var(--mono); }
   .spine { fill: color-mix(in srgb, var(--fuchsia) 22%, transparent); stroke: color-mix(in srgb, var(--fuchsia) 70%, transparent); stroke-width: 0.8; }
   .spine-line { stroke: var(--fuchsia); stroke-width: 1.4; }
   .spine-t { fill: var(--fuchsia); }

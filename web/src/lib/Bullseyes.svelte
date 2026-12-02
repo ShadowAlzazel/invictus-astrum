@@ -52,7 +52,7 @@
   }
 </script>
 
-<div class="panel bulls" data-ui>
+<div class="panel bulls glass strong" data-ui>
   <h3>Bullseye <span>{bullseyes.length}</span><button class="add" title="A new bullseye at what is selected" on:click={start}>+ New</button></h3>
   <ol>
     {#each bullseyes as b}
@@ -113,7 +113,7 @@
 
 <style>
   .bulls { padding: 10px 14px 6px; max-height: 50vh; overflow: auto; }
-  h3 { margin: 0 0 6px; font-family: var(--display); font-weight: 400; font-size: 11px; letter-spacing: 0.14em;
+  h3 { margin: 0 0 6px; font-family: var(--mono); font-weight: 400; font-size: 11px; letter-spacing: 0.14em;
        text-transform: uppercase; color: var(--dim); display: flex; gap: 8px; align-items: baseline; }
   .add { margin-left: auto; background: none; border: 1px solid var(--line-strong); color: var(--dim); font: inherit; font-size: 10px;
          letter-spacing: 0.08em; padding: 1px 6px; cursor: pointer; }

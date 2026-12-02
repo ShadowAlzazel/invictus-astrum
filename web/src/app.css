@@ -24,7 +24,6 @@
 :root {
   --line: color-mix(in srgb, var(--violet) 16%, transparent);
   --line-strong: color-mix(in srgb, var(--violet) 36%, transparent);
-  --panel: color-mix(in srgb, var(--void) 82%, transparent);
   --raised: color-mix(in srgb, var(--surface) 94%, transparent);
   --raised-2: color-mix(in srgb, var(--surface) 93%, var(--ink));
   --band: color-mix(in srgb, var(--ink) 3.5%, transparent);
@@ -32,14 +31,51 @@
   --sheet: linear-gradient(115deg, color-mix(in srgb, var(--surface) 97%, transparent) 0%,
     color-mix(in srgb, var(--void) 92%, transparent) 60%, color-mix(in srgb, var(--fuchsia) 8%, var(--void)) 100%);
   --mono: 'Share Tech Mono', ui-monospace, monospace;
-  --display: 'Chakra Petch', 'Share Tech Mono', sans-serif;
+  --display: 'Rajdhani', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body, #app { margin: 0; height: 100%; background: var(--void); color: var(--ink); overflow: hidden; }
-body { font-family: var(--mono); font-size: 12px; cursor: none; }
+body { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums;
+       font-size-adjust: cap-height 0.7; cursor: none; }
 @media (hover: none) { body { cursor: auto; } }
 button, input { font: inherit; color: inherit; cursor: none; }
 :focus-visible { outline: 1px solid var(--fuchsia); outline-offset: 2px; }
 
 /* panels and menus scale with the player's text setting (display.toml [text] panel_scale) */
 [data-ui] { zoom: var(--ui-scale, 1); }
+
+/* Tactical Glass (docs/UI.md). A panel is .glass; over the map, .glass.strong; on the menus it may be
+   .framed (corner brackets). --accent is its left edge: violet, fuchsia while editing, cyan for a
+   readout. A .strip is a panel's header: a code, its title, a rule under it. */
+:root {
+  --glass: color-mix(in srgb, var(--surface) 50%, transparent);
+  --glass-strong: color-mix(in srgb, var(--surface) 76%, transparent);
+  --glass-hi: inset 0 1px 0 color-mix(in srgb, var(--ink) 7%, transparent);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 40px -16px rgba(0, 0, 0, 0.7);
+  --blur: blur(18px) saturate(170%);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.glass {
+  background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  border: 1px solid var(--line); border-left: 2px solid var(--accent, var(--violet));
+  border-radius: 4px; box-shadow: var(--glass-hi), var(--shadow);
+}
+.glass.strong { background: var(--glass-strong); }
+.framed { position: relative; }
+.framed::after {
+  content: ''; position: absolute; inset: -5px; pointer-events: none; --k: color-mix(in srgb, var(--violet) 70%, transparent);
+  background:
+    linear-gradient(var(--k) 0 0) top left / 10px 2px, linear-gradient(var(--k) 0 0) top left / 2px 10px,
+    linear-gradient(var(--k) 0 0) top right / 10px 2px, linear-gradient(var(--k) 0 0) top right / 2px 10px,
+    linear-gradient(var(--k) 0 0) bottom left / 10px 2px, linear-gradient(var(--k) 0 0) bottom left / 2px 10px,
+    linear-gradient(var(--k) 0 0) bottom right / 10px 2px, linear-gradient(var(--k) 0 0) bottom right / 2px 10px;
+  background-repeat: no-repeat; transition: inset 0.4s var(--ease);
+}
+.framed:hover::after { inset: -8px; }
+.strip {
+  display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; padding-bottom: 7px; border-bottom: 1px solid var(--line);
+  font: 10px var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim);
+}
+.strip b { color: var(--fuchsia); font-weight: 400; }
+.strip span:last-child { margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .framed::after { transition: none; } }

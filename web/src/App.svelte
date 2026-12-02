@@ -27,6 +27,7 @@
   import FleetManager from './lib/FleetManager.svelte';
   import Settings from './lib/Settings.svelte';
   import Workshop from './lib/Workshop.svelte';
+  import Backdrop from './lib/Backdrop.svelte';
 
   let canvas, map = null, stream, meta = null, style = null, def = null, state = null;
   let systemId = null, pickedPlayer = 'arcvs', bullseyeId = 'system', scenarioOn = true;
@@ -740,6 +741,7 @@
 <Overlay {map} {style} {settings} {drules} {contacts} ranges={ranges && mode === 'map'} sensing={sensing && mode === 'map'}
   watched={mode === 'map' ? watched : new Set()} />
 <HudCursor {map} {style} {settings} {overUI} scaled={mode === 'map'} />
+{#if !['map', 'workshop'].includes(mode)}<Backdrop />{/if}
 {#if mode === 'map' && scenarioOn && scenario}<Paths {map} {style} on={settings?.layers.paths ?? true} estimates={settings?.layers.path_estimates ?? true}
   contacts={scenario.contacts} {chosen} {ordering} aim={() => orderTool?.aim()} {motion} />{/if}
 {#if ruler && mode === 'map'}<Ruler {map} {style} {ruler} {markAt} />{/if}
@@ -767,7 +769,7 @@
 {:else if mode === 'workshop' && schema && wdoc}
   <Workshop {schema} bind:doc={wdoc} onpreview={draftBuilt} onsaved={workshopSaved} onexit={toLevels} />
 {:else}
-  <div class="bar" data-ui>
+  <div class="bar glass strong" data-ui>
     <button on:click={toMenu}>◂ Menu</button>
     {#if !guest}<button on:click={toLevels} title={$keymap.levels ? cap($keymap.levels) : "Levels"}>Levels</button>{/if}
     <button on:click={() => (showSettings = !showSettings)} title={cap($keymap.settings)}>Settings</button>
@@ -783,7 +785,7 @@
 {/if}
 
 {#if inMap}
-<div class="clock" class:locked={clockLocked} data-ui title={clockLocked ? (guest ? 'The preview runs on its own' : `The level's clock is the host's, ${mine?.host}`) : ''}>
+<div class="clock glass strong" class:locked={clockLocked} data-ui title={clockLocked ? (guest ? 'The preview runs on its own' : `The level's clock is the host's, ${mine?.host}`) : ''}>
   <span class="utc">{state?.utc?.replace('T', ' ').replace('Z', ' UTC') ?? '—'}</span>
   {#if kernels}<span class="lag" title={kernels}>flight not compiled</span>{/if}
   {#if state?.behind_s > 30}<span class="lag" title="The simulation is catching up with the clock: the map shows the moment it has reached">sim {hms(state.behind_s)} behind</span>{/if}
@@ -800,15 +802,15 @@
 {/if}
 
 {#if mode !== 'map'}
-  {#if error}<div class="banner loud low" data-ui><strong>Offline</strong><p>{error}</p></div>{/if}
+  {#if error}<div class="banner loud low glass strong" data-ui><strong>Offline</strong><p>{error}</p></div>{/if}
 {:else if error || Object.keys(errors).length}
-  <div class="banner loud" data-ui>
+  <div class="banner loud glass strong" data-ui>
     <strong>{error ? 'Offline' : 'Data errors'}</strong>
     {#if error}<p>{error}</p>{/if}
     {#each Object.entries(errors) as [file, msg]}<p><b>{file}</b>: {msg}</p>{/each}
   </div>
 {:else if warnings.length}
-  <div class="banner warn" data-ui>
+  <div class="banner warn glass strong" data-ui>
     <button class="dismiss" on:click={() => (showFindings = !showFindings)}>{showFindings ? 'hide' : 'show'}</button>
     <strong>{warnings.length} finding{warnings.length > 1 ? 's' : ''}</strong> in {def.name}
     {#if showFindings}{#each warnings as f}<p><b>{f.where}</b>: {f.message}</p>{/each}{/if}
@@ -820,7 +822,7 @@
 <Adjutant {map} {style} {stream} {state} cfg={adjutant} context={adjContext} onchange={setAdjutant}
   bullseye={{ id: bullseyeId, name: bullseyes.find((b) => b.id === bullseyeId)?.name ?? bullseyeId }} />
 <Bullseyes {bullseyes} bind:bullseyeId {def} {sel} {map} {t} {playerId} onchange={loadMeta} {orderPlane} onplane={setPlane} />
-<div class="panel left" data-ui>
+<div class="panel left glass strong" data-ui>
   {#if scenarioOn && views.length}
     <div class="row" title="Whose side: its own units, and what its ships have seen and reported to its flagship. MASTER sees and orders everything.">
       <span class="lbl">Player</span>
@@ -847,7 +849,7 @@
 {#if inMap && settings}
 <div class="corner">
 <ScaleBar {map} />
-<div class="panel right" class:pinned={legendPinned} data-ui>
+<div class="panel right glass strong" class:pinned={legendPinned} data-ui>
   <button class="legend" on:click={pinLegend} title={legendPinned ? 'Unpin: open only on hover' : 'Pin open'}>
     <span>Display</span><i class:pin={legendPinned}></i>
   </button>
@@ -891,7 +893,7 @@
 <style>
   .map { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
   .bar { position: fixed; top: 20px; left: 20px; z-index: 30; display: flex; gap: 16px; align-items: baseline;
-         background: var(--panel); border-left: 1px solid var(--violet); padding: 7px 14px; }
+         padding: 7px 14px; }
   .brand { font-family: var(--display); letter-spacing: 0.12em; color: var(--dim); font-size: 12px; margin-right: 6px; }
   .here { font-family: var(--display); font-size: 15px; color: var(--ink); }
   .banner.low { top: auto; bottom: 20px; left: 460px; }
@@ -903,7 +905,7 @@
   .selbox { position: fixed; z-index: 15; pointer-events: none; border: 1px solid var(--fuchsia); background: color-mix(in srgb, var(--fuchsia) 7%, transparent); }
   .selbox.add { border-style: dashed; }
   .clock { position: fixed; top: 20px; right: 20px; z-index: 30; display: flex; gap: 10px; align-items: center;
-           background: var(--panel); border-left: 1px solid var(--violet); padding: 7px 14px; }
+           padding: 7px 14px; }
   .clock .utc { font-family: var(--display); font-size: 14px; font-variant-numeric: tabular-nums; }
   .clock button { background: none; border: 0; color: var(--dim); padding: 0 2px; }
   .clock button:hover { color: var(--fuchsia); }
@@ -919,7 +921,7 @@
   .src { color: var(--dim); font-size: 10px; }
   .lag { color: var(--warn); font-size: 11px; border-left: 2px solid var(--warn); padding-left: 6px; }
 
-  .panel { position: fixed; bottom: 20px; z-index: 20; background: var(--panel); border-left: 1px solid var(--violet); padding: 10px 14px; }
+  .panel { position: fixed; bottom: 20px; z-index: 20; padding: 10px 14px; }
   .leftcol { position: fixed; left: 20px; bottom: 20px; z-index: 20; width: 300px; display: flex; flex-direction: column; gap: 8px; }
   .leftcol .panel { position: static; }
   .left { display: grid; gap: 6px; }
@@ -927,7 +929,7 @@
   .corner .panel { position: static; }
   .right { display: grid; gap: 2px; min-width: 0; padding: 6px 12px; }
   .legend { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: none; border: 0; padding: 0;
-            color: var(--dim); font-family: var(--display); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+            color: var(--dim); font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
   .legend i { width: 6px; height: 6px; border: 1px solid var(--violet); transform: rotate(45deg); }
   .legend i.pin { background: var(--fuchsia); border-color: var(--fuchsia); }
   .legend:hover { color: var(--ink); }
@@ -949,11 +951,10 @@
   .count { display: grid; grid-template-columns: 9em 1fr 2.6em; align-items: center; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line-strong); }
   output { text-align: right; font-variant-numeric: tabular-nums; }
 
-  .banner { position: fixed; top: 64px; left: 20px; width: 520px; z-index: 40; background: var(--panel);
-            border-left: 1px solid var(--fuchsia); padding: 9px 14px; color: var(--ink); max-height: 50vh; overflow: auto; }
+  .banner { position: fixed; top: 64px; left: 20px; width: 520px; z-index: 40; padding: 9px 14px; color: var(--ink); max-height: 50vh; overflow: auto; --accent: var(--fuchsia); }
   .banner strong { font-family: var(--display); font-weight: 600; color: var(--fuchsia); }
   .banner.loud { background: color-mix(in srgb, var(--pink) 22%, var(--void)); border-left-width: 3px; }
-  .banner.warn { border-left-color: var(--warn); }
+  .banner.warn { --accent: var(--warn); }
   .banner.warn strong { color: var(--warn); }
   .banner.warn p { color: var(--warn-text); }
   .banner p { margin: 4px 0 0; color: var(--pink); font-size: 11px; overflow-wrap: anywhere; }
