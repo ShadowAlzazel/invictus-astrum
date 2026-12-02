@@ -111,7 +111,7 @@ compacted, motion. Nothing of the simulation moves; it runs beside the tracks ab
 | U1 | **Tokens** (done): one source of colour, `style.toml [palette]`. | | M |
 | U2 | **Type** (done): Rajdhani and Share Tech Mono. | U1 | S |
 | U3 | **A panel** (done): glass, a header strip, corner brackets; the aurora behind the menus. | U2 | M |
-| U4 | **Each screen compacted**: each thing said once. Menus, lobby, the map, the registry done; combat profiles, fleets, the workshop and settings left. | U3 | L |
+| U4 | **Each screen compacted**: each thing said once. Done 2 December: every screen. | U3 | L |
 | U5 | **Motion** (done), reduced motion honoured. | U3 | S |
 
 ## Combat

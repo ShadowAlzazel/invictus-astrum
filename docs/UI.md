@@ -38,7 +38,7 @@ and is committed on its own.
    workshop. Frame time on the map, info panel open, in the container (software WebGL), 10 s each:
    224–227 frames before, 209–216 after, the 95th percentile 50 to 67 ms; a 6 px blur in place of
    18 px changed nothing (201–211). To judge on the owner's machine.
-4. **Screen by screen, compacted.** Each screen framed in the panel and cut to say each thing once
+4. **Screen by screen, compacted** (done 2 December). Each screen framed in the panel and cut to say each thing once
    (the audit below), in this order: menu and sign-in; lobby and levels; the map's bar, rail and
    info panel; ship registry; combat profiles; fleets; workshop; settings.
    - *Menu and sign-in* (done): the sign-in's title and the admin note gone (the note is the
@@ -67,6 +67,16 @@ and is committed on its own.
      tabs keep it); her lineage once, on the code line (not a chip); her full-load mass once, in
      the particulars (Movement gives the dry mass); her citadel once, in the particulars (the
      Combat list drops Protection; the Systems tab has it whole).
+   - *Combat profiles* (done): the crumb only names the screen; the stance once (its tab: the
+     diagram's first box drops the name); the MINERVA note, the profile note and the glossary of
+     conditions and actions in one fold, "How to read it", shut.
+   - *Fleets* (done): the subtitle is formations and scenarios (the faction and the ship count are
+     the tiles'); the symbol hint gone (the symbol has it as a tooltip); the tiles on one row.
+   - *Settings* (done): the strip in place of the title; section heads as small mono labels;
+     game toggles by their short label, the sentence as a tooltip; the long hints cut to what the
+     panel cannot show (the rest as tooltips).
+   - *Workshop* (done): the strip in place of the title; section heads as small labels; "Id" with
+     the file as its tooltip (the save button names the file); the add hint as the picker's tooltip.
    - *Warnings* (2 December): pink, the palette's `pink` (`--warn` in `app.css`), not amber.
 5. **Motion** (done 2 December). A panel eases up into place as it opens (`.rise` in `app.css`:
    opacity and a 12 px rise on the `translate` property, so a panel's own `transform` stays;
@@ -91,8 +101,8 @@ folding sections.
 | The info panel (done) | A point's distance three times (the bullseye line, Distance, Altitude); a ship's "Ship" header twice (seen, and her own); 8 folds, each with a summary when shut | Each figure once; a fixed order of sections, each one line shut, its rows open; the folds remembered as now |
 | The lobby (done) | Rules and picture as eight long checkbox sentences; the level's name, system and scenario on three lines | Toggles with short labels, the sentence as a tooltip; one line for the level |
 | Ship registry (done) | Thrust, Δv and acceleration in the Simulation cards and again under Movement; the class's line, rate and role in the header, the tags and the list | The cards are the summary, Movement the rest without them; the tags once |
-| Combat profiles | The ReadyStance as tabs and again in the diagram's first box; conditions and actions explained under every profile | The stance once (the diagram); the glossary as a fold of its own, shut |
-| Fleets | Counts by class in the tiles and again in the order of battle | The tiles are the counts; the tree shows names |
+| Combat profiles (done) | The ReadyStance as tabs and again in the diagram's first box; conditions and actions explained under every profile | The stance once (the diagram); the glossary as a fold of its own, shut |
+| Fleets (done) | Counts by class in the tiles and again in the order of battle | The tiles are the counts; the tree shows names |
 
 ## The portfolio's pieces
 
