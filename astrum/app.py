@@ -899,7 +899,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
         return user
 
     def no_guest(request: Request) -> None:
-        if accounts.is_guest(user_of(request)):
+        if accounts.is_guest(signed(request)):
             raise HTTPException(403, "a guest looks and gives nothing: sign in for that")
 
     def acting(request: Request) -> str | None:
@@ -979,7 +979,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
             log.warning("sign-in refused: %r from %s", req.get("name"), where(request))
             raise HTTPException(401, "That name and password do not match")
         log.info("signed in: %s from %s", got[0], where(request))
-        response.set_cookie(COOKIE, got[1], httponly=True, samesite="lax")
+        response.set_cookie(COOKIE, got[1], httponly=True, samesite="lax", secure=request.url.scheme == "https")
         return {"user": got[0]}
 
     @app.post("/api/guest")
@@ -988,7 +988,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
             raise HTTPException(404, "no preview on this server")
         name, token = accounts.guest()
         log.info("guest: %s from %s", name, where(request))
-        response.set_cookie(COOKIE, token, httponly=True, samesite="lax")
+        response.set_cookie(COOKIE, token, httponly=True, samesite="lax", secure=request.url.scheme == "https")
         return {"user": name}
 
     @app.post("/api/signout")

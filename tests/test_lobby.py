@@ -89,6 +89,24 @@ def test_a_lobby_plays_a_level_as_each_member_s_side(server):
         assert next(x for x in m["levels"] if x["id"] == "cislunar")["clock"] is None
 
 
+def test_no_session_changes_nothing(server):
+    """Without signing in, nothing shared is written: settings, systems, fleets, orders."""
+    app, c = server
+    for refused in (c.post("/api/display/settings", json={}), c.post("/api/workshop/save", json={}),
+                    c.post("/api/workshop/check", json={}), c.put("/api/fleets/luna-classis-1", json={"units": {}}),
+                    c.post("/api/order", json={}), c.post("/api/bullseyes", json={"name": "x"}),
+                    c.post("/api/profiles", json={"name": "x"})):
+        assert refused.status_code in (401, 403), refused.text
+
+
+def test_the_session_cookie_is_secure_over_https(server):
+    app, c = server
+    r = c.post("https://testserver/api/signin", json={"name": "Halsey", "password": "1234"})
+    assert "secure" in r.headers["set-cookie"].lower()
+    r = c.post("/api/signin", json={"name": "Halsey", "password": "1234"})
+    assert "secure" not in r.headers["set-cookie"].lower()
+
+
 def test_a_guest_looks_at_the_preview_and_gives_nothing():
     """A guest (no account) is shown the preview level, which the server started as it started
     (combat off), as [preview] side."""
