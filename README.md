@@ -2,6 +2,8 @@
 
 **Live: [invictus-astrum.online](https://invictus-astrum.online)**: look around as a guest, no account needed.
 
+**Also: [arcvs-galmap.online](https://arcvs-galmap.online)**: a HYG Gaia model of the neighborhood around the solar system.
+
 A true-scale simulation of a star system, read through a tactical map.
 
 Every distance is real: planets, moons and stars sit where their orbits put them, in kilometres,
