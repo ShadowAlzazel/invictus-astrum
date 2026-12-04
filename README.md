@@ -1,5 +1,7 @@
 # Invictus: Astrum
 
+**Live: [invictus-astrum.online](https://invictus-astrum.online)**: look around as a guest, no account needed.
+
 A true-scale simulation of a star system, read through a tactical map.
 
 Every distance is real: planets, moons and stars sit where their orbits put them, in kilometres,
