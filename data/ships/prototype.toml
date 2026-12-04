@@ -1,3 +1,4 @@
+# Source: est. throughout.
 # Prototype figures: not canon, there to play with. The registry and the simulation read them laid
 # under the canon (astrum/ships.py PROTOTYPE): a figure a class file or rules.toml states wins, key by
 # key. The registry marks each class's prototype figures; delete this file and only canon is left.

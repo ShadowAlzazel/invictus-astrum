@@ -1,3 +1,4 @@
+# Source: TORMENTA (issue 4); the sensors are working figures, est.
 # Parts: what TORMENTA catalogues. Each part states what it is; what it does in an assembly is
 # worked out from these (astrum/armoury.py) and never typed in twice.
 #
@@ -285,6 +286,7 @@ notes = "Ordinary cell missiles carry 50 kt warheads under ordinary authority. A
 name = "Tube"
 notes = "Tube warheads are 100 kt and above; only a 4-star approves their use."
 
+# ---- sensors: the design's working figures, est. ----------------------------------------------------
 # A sensor, as the simulation keeps it (the ones without these figures are not simulated yet). It
 # sees within a cone (cone_deg: its half-angle about its axis; 180: the whole sphere, swept), as far
 # as reach_km against a source of ref_mw (so the faintest it sees is ref_mw / 4π·reach²), and sweeps

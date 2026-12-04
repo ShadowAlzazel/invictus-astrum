@@ -44,7 +44,7 @@ anything else.
 
 | Tool | What it says |
 |---|---|
-| `tools/check.py` | the data loads, the fleet builds and flies, how long it takes |
+| `tools/check.py` | the data loads, every figure in `data/ships` has a source tag, the fleet builds and flies, how long it takes |
 | `tools/bench_flight.py` | what a wall second at 1 h/s costs the sim, five cases (quiet, TF-3 near and far, the Venus battle by LF-1 and by all of TF-2), then each by part as shares: the ship AI, combat, station keeping, the flight, time to target (`--profile`: by function; `--live 15`: the sim's process as `serve.py` runs it, thread by thread; `--tick 60`: the battle at another battle tick, else `engaged_s`) |
 | `tools/bench_tactical.py` | the tactical layer at 10 min/s: the flight and its parts as shares, pictures and their share of a frame, orders at the clock and behind it |
 | `tools/bench_combat.py` | the Venus action at 10, 30 and 60 s (`--tick 30`: one; `--tf2`: all of TF-2): the battle by part as shares and calls, ten game minutes at a time, the AI's moments and the gaps between them, where each MINERVA stood, the order book, the combat log (`--spy`: the battle again under py-spy, by function; `--functions`: the ship AI's every function, cProfile) |
@@ -69,6 +69,7 @@ runs in node from `tests/test_web.py`.
 | `test_fleets.py` | fleets apart from scenarios, placement and undeployed units, an admin's edits, the copy a running level keeps |
 | `test_level.py` | levels and their clocks |
 | `test_systems.py`, `test_orbits.py`, `test_frames.py`, `test_ephemeris_de421.py`, `test_zones_fields.py` | systems, orbits, frames, JPL accuracy, zones |
+| `test_sources.py` | every figure tagged; what counts as a tag, and how far it reaches |
 | `test_builder.py`, `test_workshop.py`, `test_display.py`, `test_bullseye_config_app.py` | the system workshop, display rules, bullseyes, config |
 | `test_web.py` | the map's math, in node |
 

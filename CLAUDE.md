@@ -35,8 +35,12 @@ what it did.
   change to undo it. Ask first only when a figure is the owner's to give (a Δv, a name, a count).
 - **Numbers carry the argument.** Measure before and after; check a reading against the canon's
   own figures (an engine's rating, a reach, a salvo) and say when they agree.
-- **Never pass an estimate off as canon.** A figure the canon does not give is marked `est.`, or
-  TEMPORARY with a note, in the data.
+- **Never pass an estimate off as canon.** `tools/check.py` fails on any figure in `data/ships` with
+  no source tag (`data/sources.toml` says what counts). It sees that a tag is there, not that it is
+  true: a figure the canon does not give is tagged `est.` or TEMPORARY, never left under its file's
+  source.
+- **What a tool can hold, a check holds.** A rule that can be checked becomes a check or a test, and
+  leaves this file; what stays here is what only judgement can keep.
 - **Checks, cheapest first:** `python tools/check.py`, then the tests of what changed, then the
   whole suite, then the browser through `python serve.py --dev`. A failure is understood before it
   is called a flake: run the same check on the code before the change.

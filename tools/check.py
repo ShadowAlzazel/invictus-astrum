@@ -11,9 +11,9 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from astrum import kernels, picture  # noqa: E402
+from astrum import kernels, picture, sources  # noqa: E402
 from astrum.app import World  # noqa: E402
-from astrum.config import load_config  # noqa: E402
+from astrum.config import ROOT, load_config  # noqa: E402
 
 
 def registry(w: World) -> int:
@@ -29,6 +29,15 @@ def registry(w: World) -> int:
         if f.level in ("error", "warning"):
             print(f"  {f}")
     return errors
+
+
+def figures() -> int:
+    """Every figure in the canon's data carries a source tag (data/sources.toml)."""
+    found = sources.check(ROOT)
+    print(f"sources: {len(found)} figures untagged")
+    for f in found:
+        print(f"  {f}")
+    return len(found)
 
 
 def scenario(w: World, sid: str, hours: float) -> int:
@@ -77,7 +86,7 @@ def main(argv=None) -> int:
     print(f"loaded in {time.perf_counter() - t:.2f} s; {kernels.status()}")
     for where, msg in w.errors.items():
         print(f"[error] {where}: {msg}")
-    errors = len(w.errors) + registry(w)
+    errors = len(w.errors) + registry(w) + figures()
     ids = sorted(w.scenarios) if a.all else [a.scenario]
     for sid in ids:
         if sid not in w.scenarios:

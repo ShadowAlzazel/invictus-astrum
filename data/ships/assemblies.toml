@@ -1,3 +1,4 @@
+# Source: TELVM (issue 3).
 # Assemblies: what TELVM builds from the parts. A class fits these; it never restates them.
 #
 #   [turret.*]  guns on one ring: driver, guns, ring, furniture

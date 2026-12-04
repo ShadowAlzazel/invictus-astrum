@@ -26,6 +26,11 @@ mass_t = { light = 62340, full = 70340 }         # named values, each a figure
 cycle_s = "—"                                    # a blank: not yet stated
 ```
 
+Every figure carries a source tag, or `python tools/check.py` fails (`data/sources.toml`, `astrum/sources.py`):
+a source named in `data/sources.toml` or a § of one, `est.`, or TEMPORARY, on the figure's line, on its
+table, in its section's `# ---- name ----` banner, or in a `# Source:` line at the top of the file. A
+file's Source covers only what that source gives: tag an estimate where it stands.
+
 The unit is the key's suffix: `_m`, `_t`, `_ms2`, `_kgm2`, `_km`, `_s`, `_h`, `_days`, `_tj`, `_gw`,
 `_mw`, `_mj`, `_gj`, `_gev`, `_urad`, `_mn`, `_hz`, `_g`, `_kgs`, `_pw`. A new field with a known suffix displays itself.
 

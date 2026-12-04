@@ -62,7 +62,7 @@ Each block has one way in and one way out, so any can move to a process of its o
 
 | Block | Modules | In | Out |
 |---|---|---|---|
-| **Data** | `config` `loader` `builder` `model` `orbits` `frames` `timescale` `constants` `ephemeris` `fields` `zones` `bullseye` `placement` `fleets` `formations` `factions` `level` `profiles` `ships` `armoury` `drives` `entity` | files in `data/`, `config.toml`, `style.toml` | `app.World`: systems, scenarios, fleets, levels, the ship registry, findings |
+| **Data** | `config` `sources` `loader` `builder` `model` `orbits` `frames` `timescale` `constants` `ephemeris` `fields` `zones` `bullseye` `placement` `fleets` `formations` `factions` `level` `profiles` `ships` `armoury` `drives` `entity` | files in `data/`, `config.toml`, `style.toml` | `app.World`: systems, scenarios, fleets, levels, the ship registry, findings |
 | **Flight** | `sim` (`Fleet`), `classis`, `kernels`, `timeline`, `orders` | a scenario and its orders (`Fleet.command`) | the timeline (`Fleet.picture`, `Timeline.at`) |
 | **Sensing** | `signature`, `detect` (`Sweeper`), `relay` | the timeline's minute samples | each side's sightings, as they reach its flagship |
 | **Pictures** | `picture`, `pictures` (`SidePicture`), `encode`, `switches` | the timeline and a side's sightings | a side's picture: for the map (JSON), for the AI (arrays) |
@@ -81,6 +81,7 @@ them.
 | Module | What it is |
 |---|---|
 | `config` | `config.toml` and `style.toml`, strict: unknown keys are errors, every problem at once. |
+| `sources` | Every figure in the canon's data carries a source tag (`data/sources.toml`); `tools/check.py` lists those that do not. |
 | `constants` | Physical constants, SI. Everything past the loader is SI; authored units are converted once. |
 | `timescale` | The clock: TDB seconds since J2000 as a float. UTC only at the edge, for people. |
 | `frames` | Rotations as 3×3 matrices whose columns are the frame's axes; spherical and AER coordinates. |

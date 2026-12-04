@@ -1,0 +1,65 @@
+# What a figure in data/ may cite (astrum/sources.py; tools/check.py fails on any it finds untagged).
+#
+# Every figure in a checked file carries a tag: a source named here (or a § of one), est., or
+# TEMPORARY. It may sit on the figure's line, on its [table] or the comments just above it, in its
+# section's "# ---- name ----" banner and the comments under it, or in a "# Source:" line at the top
+# of the file. Its nearest tag says what it is: a file whose Source is canon still marks each
+# estimate, as { value = ..., est = true } or with est. on the line.
+#
+#   kind  canon: the owner's documents (in docs/canon where `file` is given)
+#         working: the owner's tuning sheets, figures picked before they become canon
+#
+# Add a source here before a figure cites it. The systems are not checked: each lists its published
+# sources as data (`sources` in [system]), and the workshop writes systems of a player's own.
+
+checked = ["data/ships/*.toml", "data/ships/classes/*.toml"]
+not_figures = ["order"]          # numbers that are not figures: the registry's display order
+
+[source."TORMENTA"]
+kind = "canon"
+file = "docs/canon/TORMENTA_issue4.md"
+
+[source."TELVM"]
+kind = "canon"
+file = "docs/canon/TELVM_issue3.md"
+
+[source."THE OLD FOREST"]
+kind = "canon"
+file = "docs/canon/THE_OLD_FOREST.md"
+
+[source."DE CVSTODIBVS"]
+kind = "canon"
+file = "docs/canon/DE_CVSTODIBVS.md"
+
+[source."TUG AND FUEL"]
+kind = "canon"
+file = "docs/canon/TUG_AND_FUEL.md"
+
+[source."CLASS COCCINELLA MOLLITRIX"]
+kind = "canon"
+file = "docs/canon/CLASS_COCCINELLA_MOLLITRIX_1st_pattern.md"
+
+[source."CLASS PAPILION VENATRIX"]
+kind = "canon"
+file = "docs/canon/CLASS_PAPILION_VENATRIX_3rd_pattern.md"
+
+[source."CLASS PHALAENA SPECULATRIX"]
+kind = "canon"
+file = "docs/canon/CLASS_PHALAENA_SPECULATRIX_3rd_pattern.md"
+
+[source."RATE AND ROLE"]
+kind = "canon"                   # not in the repository
+
+[source."SHIPS OF THE CLASSIS"]
+kind = "canon"                   # not in the repository
+
+[source."DE COLLINEATIONE"]
+kind = "canon"                   # not in the repository
+
+[source."DRIVE_AND_PROPELLANT"]
+kind = "working"
+file = "docs/DRIVE_AND_PROPELLANT.md"
+
+[source."DRIVE_TEST_AND_BENCH"]
+kind = "working"
+file = "docs/DRIVE_TEST_AND_BENCH.md"

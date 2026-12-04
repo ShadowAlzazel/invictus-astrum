@@ -2,6 +2,7 @@
 # DE COLLINEATIONE. Classes name these by id; the server refuses a class that names one not here.
 
 # ---- rate: who commands her, and how many hands --------------------------------------------------
+# RATE AND ROLE; half-beams and citadels TELVM §1.1.
 [rate.line]
 label = "Line rate"
 half_beam_m = 45                     # TELVM §1.1: sets the hull's capacitance, so the charge a salvo leaves
@@ -61,7 +62,7 @@ label = "Exceptional"
 who = "the best MINERVA and crews"
 
 # ---- the wall: where the miss equals the target ------------------------------------------------------
-# R = size / θ: the range at which the beam's miss θ equals a line-rate citadel, or a silhouette.
+# R = size / θ: the range at which the beam's miss θ equals a line-rate citadel, or a silhouette (TELVM §1.3).
 [wall.citadel]
 label = "Citadel wall"
 size_m = 64.3
@@ -121,7 +122,7 @@ label = "Dazzles an open sensor"
 order = 10
 
 # ---- drive: what every class's [drive] is read against ----------------------------------------------
-# cruise_g is doctrine: the band a fleet holds whatever its load. A drive that cannot reach the floor
+# cruise_g is doctrine (est.: no source named yet): the band a fleet holds whatever its load. A drive that cannot reach the floor
 # when fully loaded is shown, with the thrust it would need. A class may give its own cruise_g.
 [drive]
 cruise_g = [0.4, 0.5]
@@ -141,7 +142,7 @@ recover = 4          # wings spread, her store empties this many times faster th
 # ---- detection: what a ship sees, and what her faction makes of it ---------------------------------
 # Every ship carries the standard suite (a sphere of cones), and her strips, domes and sensor
 # batteries besides (parts.toml [sensor.*]). A faction knows a ship once any of its own sees her:
-# where she was when that light left her.
+# where she was when that light left her. The figures are est.: the canon gives none yet.
 [detection]
 standard = { sensor = "passive", cones = 6 }
 active = { sensor = "ranging", cones = 1 }      # every ship's active scan: swept only while she pings (an order)
@@ -155,7 +156,7 @@ hold_s = 3600        # ... and after this long, dropped
 # first ship), and the leader of a side's top formation is its fleet flagship: where its picture is.
 # A ship's report goes up the leaders to the flagship: between leaders, and from a Vigil (one of
 # these classes, straight to the flagship), at `fast` times c; from any other ship to her leader at
-# `slow` times c; through the nearest Vigil instead if that comes in sooner.
+# `slow` times c; through the nearest Vigil instead if that comes in sooner. Speeds est.
 [relay]
 vigils = ["salticidae"]
 fast = 1.0
