@@ -1,7 +1,8 @@
 # The client: the next three
 
 A plan for the map's next three items in `docs/ROADMAP.md` ("Pictures and the map"), in the order
-they are to be built: **P4**, then **P3**, then **P1 → P2**. Nothing here is built yet. Each is
+they were built: **P4**, then **P3**, then **P1 → P2** (all on 17 December; what was built, and
+where it parted from the plan, under each). Each is
 checked with `python tools/verify.py` before it is committed, and the browser seen through
 `python serve.py --dev` (as a guest for P4: `serve.py` without `--dev`, the preview on).
 
@@ -27,8 +28,11 @@ The server already refuses every order of a guest (`app.no_guest`, 403) and the 
    (the server's refusal); the browser as a guest, one cropped screenshot of the panel on one of
    ours and on a track.
 
-Decision to state: the telegraph shown as a figure rather than hidden (a guest still reads how hard
-she burns). Undo: wrap it in the same `{#if}`.
+Built (`dd1226d`): `readOnly` on the panel, every control in the list above hidden, the stance and
+profile choices disabled, `startOrder` refusing a guest. Parted from the plan: the telegraph is
+hidden, not drawn as a figure, since the order's line already says `at 0.30 g`. Not yet seen in the
+browser with a ship selected: the preview's ships orbit at 300× and a guest cannot pause, so a
+click did not land on one; the map builds, and the server's refusal is the test above.
 
 ## P3. The map's clustering on a grid (S, ~25 lines)
 
@@ -47,9 +51,33 @@ for each mark taken: n² a frame, run per formation (`fold`), per side and for l
 4. Measured: a frame's overlay time at sol-demo and at a fleet of 2,000 marks (made in the test),
    before and after.
 
+Built (`c405349`): `lib/clusters.js`, its node test against every pair compared (1,000 marks, four
+radii, with and without a rule keeping marks apart, marks exactly r apart). 3,000 marks at r 24 px:
+300 → 7 ms. `height()` and `leaves()` left as they were: nothing measured them dear.
+
 ## P1 → P2. The encoder, then binary pictures (M + M)
 
-**P1, the encoder, the rest.** Before any change, split the 2.9 ms by part (placement,
+**Built: P1 and P2 as one.** The JSON picture is unchanged, for the tools and tests. A request
+with `binary: true` (the map's, always) is answered by `encode.pack`: a JSON head (everything else,
+as before), then the contacts' places (`float64`, km) and each ship figure of `encode.FIGURES` as
+two columns, the changed rows (`int32`) and their values (`float32`, read back to six figures, as
+the JSON sends them). The ships' and contacts' ids come only when they change; the map keeps the
+last (`StateStream.ids`) and hands them to the adjutant's worker with each picture. Checked by
+`tests/test_wire.py`: twelve frames, an order and a change of view among them, each binary frame
+read in node is its JSON frame, value for value.
+
+| sol-demo, four orders, 240 frames | JSON | binary |
+|---|---|---|
+| a picture after the first | 26.3 KiB | 14.5 KiB |
+| the first (everything) | 86.8 KiB | 61.9 KiB |
+| the server's frame | 4.01 ms | 3.75 ms |
+| the browser's read (node) | 0.12 ms | 0.17–0.23 ms |
+
+The browser reads a binary picture a little slower than `JSON.parse` (the six-figure rounding),
+0.1 ms more a picture, 6 ms a second at 60. Undo: drop `binary: true` in `StateStream` (api.js);
+the server answers JSON again. What P1 named and is left: the flags and the goal still a dict a row.
+
+**P1, the encoder, the rest (the plan).** Before any change, split the 2.9 ms by part (placement,
 `side.place`, bodies, `ShipEncoder.encode`, `json.dumps`) in `bench_tactical.py`, as its own rows;
 the rest is chosen from those figures.
 

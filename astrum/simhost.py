@@ -17,7 +17,7 @@ from . import ai, picture, profiles
 from .ai import AI
 from .pictures import Pictures
 from .app import contact_dict
-from .encode import ShipEncoder, ship_columns
+from .encode import ShipEncoder, pack, ship_columns
 from .profiles import STANCES
 from .switches import resolve
 from .loader import contact_positions
@@ -654,21 +654,41 @@ class SimHost:
         pic = self._shared.get(key) if key is not None else None
         if pic is None:
             pic = self._picture(sid, s, eph, sc, fleet, side, t, switches, req.get("player"))
-            pic["head"] = json.dumps({**pic["head"], **({"clock": {"level": lid, **clock.as_dict(), "t": now}} if clock else {})})[:-1]
+            pic["fields"] = {**pic["head"], **({"clock": {"level": lid, **clock.as_dict(), "t": now}} if clock else {})}
+            pic["head"] = json.dumps(pic["fields"])[:-1]
             if key is not None:
                 if len(self._shared) >= SHARED_KEPT:
                     self._shared.pop(next(iter(self._shared)))
                 self._shared[key] = pic
         enc = self._encoders.setdefault(conn, ShipEncoder())
         ships, full, out = {}, True, {}
+        blocks = [] if req.get("binary") else None
         if fleet is not None:
             ships, full = enc.encode(fleet, pic["cols"], pic["names"], (sid, sc.id, world.version, id(fleet), side.view, *sorted(switches.items())),
-                                     side.alias)
+                                     side.alias, blocks)
             if full or pic["tracks"] != enc.tracks:
                 out["tracks"] = enc.tracks = pic["tracks"]
         else:
             enc.key = None
-        return pic["head"] + ", " + json.dumps({"ships": ships, "full": full, **out})[1:]
+        if blocks is None:
+            return pic["head"] + ", " + json.dumps({"ships": ships, "full": full, **out})[1:]
+        return self._binary(pic, enc, fleet is not None, ships, full, out, blocks)
+
+    @staticmethod
+    def _binary(pic: dict, enc: ShipEncoder, ships_on: bool, ships: dict, full: bool, out: dict, blocks: list) -> bytes:
+        """The picture as its head and its numbers (encode.pack): the contacts' places and the ships'
+        figures as columns, their ids only when they change."""
+        if "contact_km" not in pic:
+            bare = dict(pic["fields"])
+            contacts = bare.pop("contacts")
+            pic["bare"], pic["contact_ids"] = bare, list(contacts)
+            pic["contact_km"] = np.array(list(contacts.values()), dtype=float).reshape(-1, 3)
+        head = {**pic["bare"], "ships": ships, "full": full, **out}
+        if full or enc.contact_ids != pic["contact_ids"]:
+            head["contact_ids"] = enc.contact_ids = pic["contact_ids"]
+        if ships_on and (full or enc.ship_ids != list(pic["names"])):
+            head["ship_ids"] = enc.ship_ids = list(pic["names"])
+        return pack(head, [("contacts", pic["contact_km"]), *blocks])
 
     def _picture(self, sid: str, s, eph, sc, fleet, side, t: float, switches: dict, player) -> dict:
         world = self.world

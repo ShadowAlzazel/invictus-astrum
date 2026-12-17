@@ -1401,7 +1401,7 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
                     w.req = None
                     text = await sim.call("frame", (bound(req, user), conn))
                     async with w.sending:
-                        await sock.send_text(text)
+                        await (sock.send_bytes(text) if isinstance(text, bytes) else sock.send_text(text))
         except WebSocketDisconnect:
             return
         finally:
@@ -1431,10 +1431,10 @@ def create_app(config: dict | None = None, sim: str = "inline", run_ahead: bool 
                 text = json.dumps({"error": "you are in no lobby playing it", "stopped": req["level"], "system": req.get("system")})
             else:
                 text = await sim.call("frame", (bound(req, w.user), w.conn))
-            if text.startswith('{"error"'):
+            if isinstance(text, str) and text.startswith('{"error"'):
                 watching.pop(w.conn, None)
             async with w.sending:
-                await w.sock.send_text(text)
+                await (w.sock.send_bytes(text) if isinstance(text, bytes) else w.sock.send_text(text))
             pushed[0] += 1
         except Exception:
             watching.pop(w.conn, None)

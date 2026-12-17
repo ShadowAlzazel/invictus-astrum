@@ -1,6 +1,6 @@
-// The adjutant's worker: every picture's text as the map received it, parsed and read here, off the
-// map's thread.
+// The adjutant's worker: every picture as the map received it, read here, off the map's thread.
 import { Officer, config } from './adjutant.js';
+import { readPicture } from './picture.js';
 
 const SPEAK_S = 0.5;
 let officer = null, due = 0;
@@ -11,7 +11,7 @@ onmessage = ({ data: m }) => {
   if (m.kind === 'cfg') { officer.cfg = config(m.cfg); return; }
   if (m.kind === 'bullseye') { officer.bullseye(m.bullseye); return; }
   if (m.kind === 'picture') {
-    const s = JSON.parse(m.text);
+    const s = typeof m.data === 'string' ? JSON.parse(m.data) : readPicture(m.data, { ...m.ids });
     if (s.error) return;
     officer.feed(s);
     const now = Date.now() / 1000;

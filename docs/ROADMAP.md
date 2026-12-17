@@ -57,7 +57,6 @@ flowchart LR
   Q8{{8}} --> C2
   Q14{{14}} --> G1
   F1 -. same hand-off .- F2
-  P1 --> P2
   F7 --> F8
   C1 --> C2
   C3 --> C8
@@ -91,14 +90,14 @@ the run spends. Each keeps the same answers unless it says.
 
 ## Pictures and the map
 
-P4, P3, then P1 → P2, planned in `docs/CLIENT.md`.
+P4, P3, P1 and P2 done 17 December (`docs/CLIENT.md`).
 
 | | Item | Needs | Size | |
 |---|---|---|---|---|
-| P1 | **The encoder, the rest** (4): tracks per stage, not per row. | | M | Pictures are half the sim process at 1 h/s. |
-| P2 | **Binary pictures** (5): typed arrays for the map, JSON kept for tools. | P1 | M | 35 KiB a picture now; thousands of ships. |
-| P3 | **The map's clustering on a grid** (7). | | S | 1000s of marks on screen. |
-| P4 | **A guest sees no order buttons.** The server refuses a guest's order and the keys say so; the panel still draws the telegraph, stop, ping and cold. | | S | |
+| P1 | **The encoder, the rest** (4): the ship figures as columns, done 17 December with P2; what is left, the flags and the goal, still a dict a row. | | M | Pictures are half the sim process at 1 h/s. |
+| P2 | **Binary pictures** (done 17 December): typed arrays for the map, JSON kept for tools. 26.3 → 14.5 KiB a picture. | | M | |
+| P3 | **The map's clustering on a grid** (done 17 December): 3,000 marks 300 → 7 ms. | | S | |
+| P4 | **A guest sees no order buttons** (done 17 December). | | S | |
 
 ## The UI
 

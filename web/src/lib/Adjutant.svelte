@@ -27,9 +27,9 @@
       est = data.estimates ?? {};
     };
     worker.postMessage({ kind: 'start', cfg, context: { units: context.units, bullseye } });
-    if (state && (last == null || last === context.key)) worker.postMessage({ kind: 'picture', text: JSON.stringify({ ...state, full: true }) });
+    if (state && (last == null || last === context.key)) worker.postMessage({ kind: 'picture', data: JSON.stringify({ ...state, full: true }) });
     key = last = context.key; told = bullseye?.id;
-    if (stream) stream.tap = (text) => worker?.postMessage({ kind: 'picture', text });
+    if (stream) stream.tap = (data, ids) => worker?.postMessage({ kind: 'picture', data, ids });
   }
   function stop() {
     worker?.terminate();

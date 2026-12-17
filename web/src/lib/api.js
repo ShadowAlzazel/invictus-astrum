@@ -1,4 +1,5 @@
 // Talks to the server. The server computes; this file only fetches.
+import { readPicture } from './picture.js';
 async function get(path, params) {
   const q = params ? '?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v != null)) : '';
   const r = await fetch(`/api${path}${q}`);
@@ -70,19 +71,24 @@ export class StateStream {
     this.want = null;
     this.busy = false;
     this.rtt = 0;                    // a picture's round trip, seconds (smoothed)
-    this.tap = null;                 // (text): another reader of every picture as it came (the adjutant)
+    this.tap = null;                 // (data, ids): another reader of every picture as it came (the adjutant)
+    this.ids = {};                   // a binary picture's ids, as last sent (picture.js)
     this._open();
   }
   _open() {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     this.ws = new WebSocket(`${proto}://${location.host}/ws`);
+    this.ws.binaryType = 'arraybuffer';
+    this.ids = {};
     this.ws.onopen = () => { if (this.watching) this.ws.send(this.watching); this._send(); };
     this.ws.onmessage = (e) => {
       if (this.busy) {
         const dt = (performance.now() - this._sent) / 1000;
         this.rtt = this.rtt ? 0.8 * this.rtt + 0.2 * dt : dt;
       }
-      this.busy = false; this.tap?.(e.data); this.onstate(JSON.parse(e.data)); this._send();
+      this.busy = false;
+      const s = typeof e.data === 'string' ? JSON.parse(e.data) : readPicture(e.data, this.ids);
+      this.tap?.(e.data, this.ids); this.onstate(s); this._send();
     };
     this.ws.onclose = () => { this.busy = false; this._retry = setTimeout(() => this._open(), 1000); };
   }
@@ -94,7 +100,7 @@ export class StateStream {
   // a level's pictures: asked for once (again only when what is asked changes), then sent by the
   // server some 20 times a second, unasked
   watch(req) {
-    const text = JSON.stringify(req);
+    const text = JSON.stringify({ ...req, binary: true });
     if (text === this.watching) return;
     this.watching = text; this.want = null;
     if (this.ws.readyState === 1) this.ws.send(text);
@@ -106,7 +112,7 @@ export class StateStream {
     if (this.asking && wait > 0) { clearTimeout(this._later); this._later = setTimeout(() => this._send(), wait); return; }
     this.busy = true;
     this._sent = performance.now();
-    this.ws.send(JSON.stringify(want));
+    this.ws.send(JSON.stringify({ ...want, binary: true }));
     this.want = null;
   }
 }

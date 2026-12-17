@@ -1,6 +1,7 @@
 """The map's picture of the ships, made from the fleet's arrays."""
 from __future__ import annotations
 
+import json
 
 import numpy as np
 
@@ -12,6 +13,21 @@ SCALARS = ("mass_t", "dry_t", "propellant_t", "propellant_share", "dv_left_kms",
            "max_accel_g", "accel_g", "thrust_mn", "jet_pw", "glow_mw", "heat_share", "cold_left_h", "seen_s", "sig_w",
            "relay_s", "quarters")
 GOAL_SCALARS = ("g", "eta_s", "range_km", "closing_kms")
+FIGURES = (*SCALARS, "velocity_kms")             # a binary picture's ship figures, as columns (web/src/lib/picture.js)
+
+
+def pack(head: dict, blocks: list) -> bytes:
+    """A binary picture: its head's length, the head as JSON, then each block's numbers, 8-byte aligned."""
+    text = json.dumps({**head, "blocks": [[k, a.dtype.str[1:], *a.shape] for k, a in blocks]}).encode()
+    out = [len(text).to_bytes(4, "little"), text]
+    size = 4 + len(text)
+    for _, a in blocks:
+        out.append(b"\0" * (-size % 8))
+        size += -size % 8
+        raw = np.ascontiguousarray(a).astype(a.dtype.newbyteorder("<"), copy=False).tobytes()
+        out.append(raw)
+        size += len(raw)
+    return b"".join(out)
 
 
 def sig6(x: np.ndarray) -> np.ndarray:
@@ -112,9 +128,12 @@ class ShipEncoder:
         self.prev: dict | None = None
         self.names: list | None = None
         self.tracks: dict | None = None                # the side's tracks, as last sent (astrum/simhost.py)
+        self.ship_ids: list | None = None              # a binary picture's rows and contacts, as last sent
+        self.contact_ids: list | None = None
 
-    def encode(self, fleet, cols: dict, ids: list, key, alias: dict | None = None) -> tuple[dict, bool]:
-        """{ship id: figures} to send, and whether it is everything (full)."""
+    def encode(self, fleet, cols: dict, ids: list, key, alias: dict | None = None, blocks: list | None = None) -> tuple[dict, bool]:
+        """{ship id: figures} to send, and whether it is everything (full); given blocks, the FIGURES
+        go there as columns (the changed rows, then their values) and not in the dicts."""
         full = key != self.key or self.prev is None or len(self.prev["mode"]) != len(ids)
         prev, prev_ids, self.key, self.prev, self.names = self.prev, self.names, key, cols, list(ids)
         n = len(ids)
@@ -130,9 +149,14 @@ class ShipEncoder:
         rows = np.flatnonzero(np.logical_or.reduce([changed[k] for k in cols]))
         if not len(rows):
             return out, full
-        val = {k: _values(cols[k]) for k in (*SCALARS, *GOAL_SCALARS, "velocity_kms", "aim_km", "dir")}
         got: dict[int, dict] = {}
-        for k in (*SCALARS, "velocity_kms"):
+        if blocks is not None:
+            named = np.array([x is not None for x in ids], dtype=bool)
+            for k in FIGURES:
+                at = np.flatnonzero(changed[k] & named)
+                blocks += [("@" + k, at.astype(np.int32)), (k, np.asarray(cols[k], dtype=float)[at].astype(np.float32))]
+        val = {k: _values(cols[k]) for k in (*(() if blocks is not None else FIGURES), *GOAL_SCALARS, "aim_km", "dir")}
+        for k in FIGURES if blocks is None else ():
             vk = val[k]
             for i in np.flatnonzero(changed[k]).tolist():
                 if ids[i] is not None:

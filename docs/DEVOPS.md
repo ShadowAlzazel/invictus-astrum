@@ -14,8 +14,8 @@ cheapest check to the slowest.
 
 Then, before a commit, everything: `python tools/verify.py`. It runs the data check, the map's build
 and the whole suite in that order, stops at the first failure and ends `RESULT: PASS` or `FAIL`
-(305 tests: about 3 minutes on one core, 1.5 with `pytest-xdist`, which it uses when installed).
-`--quick` leaves out the tests marked `slow` (the battles, a long re-fly): 293 tests in about 25 s
+(307 tests: about 3 minutes on one core, 1.5 with `pytest-xdist`, which it uses when installed).
+`--quick` leaves out the tests marked `slow` (the battles, a long re-fly): 295 tests in about 25 s
 on four cores. `--serial` keeps the tests on one core.
 
 ## The dev server
@@ -76,7 +76,8 @@ runs in node from `tests/test_web.py`.
 | `test_systems.py`, `test_orbits.py`, `test_frames.py`, `test_ephemeris_de421.py`, `test_zones_fields.py` | systems, orbits, frames, JPL accuracy, zones |
 | `test_sources.py` | every figure tagged; what counts as a tag, and how far it reaches |
 | `test_builder.py`, `test_workshop.py`, `test_display.py`, `test_bullseye_config_app.py` | the system workshop, display rules, bullseyes, config |
-| `test_web.py` | the map's math, in node |
+| `test_web.py` | the map's math, in node: the adjutant, the two-body estimates, the folding of near marks |
+| `test_wire.py` | a binary picture, read in node as the map reads it, is its JSON picture, frame after frame |
 
 `tests/conftest.py` sets every test up the same way: signing in off (the lobby tests turn it on),
 body tables filled as read, not in the background, and every app's arrivals thread stopped when its
