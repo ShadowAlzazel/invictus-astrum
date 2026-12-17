@@ -13,6 +13,7 @@
   import { km } from './format.js';
   import { reveal } from './hierarchy.js';
   import { ofGroup } from './orders.js';
+  import { clusters as groupNear } from './clusters.js';
 
   export let map = null;
   export let style = null;
@@ -144,21 +145,7 @@
     const reach = (id) => R * (S.folding.echelon_growth ?? 1) ** Math.max(0, height(id) - 1);
     const lift = S.icons.unit_px * S.icons.formation_scale * 2.2;
 
-    function clusters(blobs, r = R, apart = null) {
-      const near = (a, b) => Math.hypot(a.s.x - b.s.x, a.s.y - b.s.y) < r && (!apart || apart(a, b));
-      const seen = new Set(), out = [];
-      for (const b of blobs) {
-        if (seen.has(b)) continue;
-        const group = [b], queue = [b];
-        seen.add(b);
-        while (queue.length) {
-          const x = queue.pop();
-          for (const y of blobs) if (!seen.has(y) && near(x, y)) { seen.add(y); group.push(y); queue.push(y); }
-        }
-        out.push(group);
-      }
-      return out;
-    }
+    const clusters = (blobs, r = R, apart = null) => groupNear(blobs, r, apart);
 
     function fold(c) {
       const k = kids(c.id), s = scrOf(c.id);
