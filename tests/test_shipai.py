@@ -74,6 +74,7 @@ def test_the_spinal_loop_closes_firing_and_passes_a_silenced_target_over(tmp_pat
     assert len(_ai(fleet, ("fire",))) == len(shots)
 
 
+@pytest.mark.slow
 def test_pursuit_takes_her_till_destroyed(tmp_path):
     """Pursuit: station, then fire until she is destroyed outright, past disabled."""
     fleet, cap, i, j, path, shots = _ghost(tmp_path, "pursuit")

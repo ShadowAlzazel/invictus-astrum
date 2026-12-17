@@ -10,3 +10,4 @@ skyfield-data>=6
 # tests
 pytest>=8
 httpx>=0.27
+pytest-xdist>=3   # optional: tools/verify.py runs the tests a worker a core

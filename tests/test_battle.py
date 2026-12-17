@@ -9,6 +9,8 @@ import pytest
 
 from test_combat import _app
 
+pytestmark = pytest.mark.slow                # each a battle flown: past --quick (tools/verify.py)
+
 RAIDERS = [f"raider-{k}" for k in range(1, 11)]
 
 

@@ -12,7 +12,11 @@ cheapest check to the slowest.
 | the web process (`app.py`, `lobby.py`, `gate.py`, `accounts.py`) | `pytest tests/test_lobby.py` (~5 s) | `python serve.py --dev` in the browser |
 | the map (`web/src`) | `cd web && npm run build` | `python serve.py --dev`, or `npm run dev` for live reload |
 
-Then, before a commit, the whole suite: `python -m pytest -q` (about 2 minutes, 244 tests).
+Then, before a commit, everything: `python tools/verify.py`. It runs the data check, the map's build
+and the whole suite in that order, stops at the first failure and ends `RESULT: PASS` or `FAIL`
+(305 tests: about 3 minutes on one core, 1.5 with `pytest-xdist`, which it uses when installed).
+`--quick` leaves out the tests marked `slow` (the battles, a long re-fly): 293 tests in about 25 s
+on four cores. `--serial` keeps the tests on one core.
 
 ## The dev server
 
@@ -44,6 +48,7 @@ anything else.
 
 | Tool | What it says |
 |---|---|
+| `tools/verify.py` | done or not: `check.py`, the map's build, the tests; `--quick`, `--serial` |
 | `tools/check.py` | the data loads, every figure in `data/ships` has a source tag, the fleet builds and flies, how long it takes |
 | `tools/bench_flight.py` | what a wall second at 1 h/s costs the sim, five cases (quiet, TF-3 near and far, the Venus battle by LF-1 and by all of TF-2), then each by part as shares: the ship AI, combat, station keeping, the flight, time to target (`--profile`: by function; `--live 15`: the sim's process as `serve.py` runs it, thread by thread; `--tick 60`: the battle at another battle tick, else `engaged_s`) |
 | `tools/bench_tactical.py` | the tactical layer at 10 min/s: the flight and its parts as shares, pictures and their share of a frame, orders at the clock and behind it |

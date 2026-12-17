@@ -19,7 +19,7 @@ Where it is going:
   for. `docs/ROADMAP.md` has what is left and what each waits on.
 
 `README.md` is how to run it; `docs/ANATOMY.md` the parts and how they fit (start there);
-`docs/SIMULATION.md` how the simulation works; `docs/ROADMAP.md` what is left; `docs/COMBAT.md` where
+`docs/SIMULATION.md` how the simulation works; `docs/ROADMAP.md` what is left; `docs/CLIENT.md` the plan for the map's next three; `docs/COMBAT.md` where
 combat and the ship AI are going; `docs/DEVOPS.md` the development loop; `docs/NOTES.md` the owner's
 own notes and ideas; `docs/OPEN-ITEMS.md` what waits on the owner's answer, and what was answered;
 `docs/CLAUDE-CHATS.txt` checkpoints and notes the owner kept from earlier chats.
@@ -41,8 +41,9 @@ what it did.
   source.
 - **What a tool can hold, a check holds.** A rule that can be checked becomes a check or a test, and
   leaves this file; what stays here is what only judgement can keep.
-- **Checks, cheapest first:** `python tools/check.py`, then the tests of what changed, then the
-  whole suite, then the browser through `python serve.py --dev`. A failure is understood before it
+- **Checks, cheapest first:** `python tools/check.py`, then the tests of what changed, then
+  `python tools/verify.py` (the data, the map's build, the whole suite), then the browser through
+  `python serve.py --dev`. A failure is understood before it
   is called a flake: run the same check on the code before the change.
 - **Report briefly:** what changed, what was checked and how, what was decided, what is open.
   Figures in a table when there are several. No recap of the request.

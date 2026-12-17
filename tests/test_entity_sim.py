@@ -144,6 +144,7 @@ def test_burn_order_in_deep_space(reg):
     assert s.state.v[0] / np.linalg.norm(s.state.v) == pytest.approx(1.0)
 
 
+@pytest.mark.slow
 def test_scrubbing_back_gives_the_same_answer(reg):
     far = np.array([1e15, 0.0, 0.0])
     orders = [Order("s1", 600.0, "burn", {"throttle": 1.0, "bullseye": "system", "bearing": 90, "elevation": 10, "duration_s": 5000})]

@@ -91,6 +91,8 @@ the run spends. Each keeps the same answers unless it says.
 
 ## Pictures and the map
 
+P4, P3, then P1 → P2, planned in `docs/CLIENT.md`.
+
 | | Item | Needs | Size | |
 |---|---|---|---|---|
 | P1 | **The encoder, the rest** (4): tracks per stage, not per row. | | M | Pictures are half the sim process at 1 h/s. |

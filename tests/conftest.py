@@ -9,6 +9,10 @@ sys.path.insert(0, str(ROOT))
 from astrum.loader import load_system  # noqa: E402
 
 
+def pytest_configure(config):
+    config.addinivalue_line("markers", "slow: a battle or a long re-fly, left out by tools/verify.py --quick")
+
+
 @pytest.fixture(scope="session")
 def sol():
     return load_system(ROOT / "data" / "systems" / "sol.toml")
