@@ -38,6 +38,7 @@
   export let stances = {};          // stance -> what it does ("Guard: ...")
   export let engagement = async () => null;   // (unit): how it stands, and its last orders (/api/engagement)
   export let onstance = () => {};   // (unit, {stance} | {profile}): a stance or profile ordered
+  export let readOnly = false;      // a guest: shown everything, given no order to give
   const STAGES = ['detected', 'tracked', 'classified', 'identified'];
   const STAGE_NOTE = { detected: 'seen once', tracked: 'seen again: a track', classified: 'her class made out: her plume, or an active return',
                        identified: 'who she is: her hull seen bright enough' };
@@ -201,7 +202,7 @@
               <span class="dim">{[['station', 'stationed'], ['orbit', 'in orbit'], ['coasting', 'coasting'], ['burning', 'burning'], ['flying', 'flying']].filter(([k]) => held[k]).map(([k, w]) => `${held[k]} ${w}`).join(' · ')}</span>
             {/if}
             {#if speed != null}<span class="speed" title="off {bullseyeName}{ship ? '' : ', the mean of its ships'}">{speed < 10 ? n(speed, 2) : n(speed, 1)} km/s</span>{/if}
-            {#if held.station || held.orbit || held.coasting || held.burning}
+            {#if !readOnly && (held.station || held.orbit || held.coasting || held.burning)}
               <button class="act inline" on:click={() => onfree(chosen)}
                 title={held.station ? 'Go free: onto an orbit of the body whose well she is in (paying only the burn onto it), else coasting' : 'Take station: decelerate to rest on the active bullseye, and hold there'}>{held.station ? 'Go free' : 'Take station'} <kbd>{cap($keymap.free)}</kbd></button>
             {/if}
@@ -282,8 +283,8 @@
           <div class="tank" title="the lowest tanks under it"><i style="transform:scaleX({Math.max(0, Math.min(1, low.propellant_share))})"></i></div>
         {/if}
         <p class="dim">Sensors: {pinging ? `${pinging} of ${fuelled.length} pinging` : 'passive'}{sensed.length && allShown ? ' · drawn' : ''}</p>
-        <button class="act" on:click={() => onping(pinging < fuelled.length)}
-          title="Every ship under it: sweep their active sensors, or all go quiet">{pinging === fuelled.length ? 'Go quiet' : 'Ping'} <kbd>{cap($keymap.ping)}</kbd></button>
+        {#if !readOnly}<button class="act" on:click={() => onping(pinging < fuelled.length)}
+          title="Every ship under it: sweep their active sensors, or all go quiet">{pinging === fuelled.length ? 'Go quiet' : 'Ping'} <kbd>{cap($keymap.ping)}</kbd></button>{/if}
         {#if sensed.length}<button class="act" class:on={allShown} on:click={() => onwatch(chosen)}
           title="Draw the sensors of every ship under it always">{allShown ? 'Hide sensors' : 'Show sensors'} <kbd>{cap($keymap.watch)}</kbd></button>{/if}
       </section>
@@ -298,16 +299,16 @@
             <p class="by dim">given to {nameOf(o.by)} · {o.ships.length} ship{o.ships.length > 1 ? 's' : ''}{o.here < o.ships.length ? `, ${o.here} of them here` : ''}
               {#if master && o.source === 'map'}<button class="withdraw" class:sure={withdrawing === o.id} on:click={() => withdraw(o.id)} on:blur={() => (withdrawing = null)}
                 title="MASTER: take the order back, as if it had never been given">{withdrawing === o.id ? 'Withdraw?' : 'Withdraw'}</button>{/if}</p>
-            <p class="acts"><button class="withdraw" on:click={() => onstop(o.by)} title="Drop the order and cut the drive: they fly on as they go">Stop <kbd>{cap($keymap.stop)}</kbd></button><button
-              class="withdraw" on:click={() => ondecel(o.by)} title="Drop the order: turn and burn to rest on the active bullseye, and hold there">Decelerate <kbd>{cap($keymap.decel)}</kbd></button></p>
+            {#if !readOnly}<p class="acts"><button class="withdraw" on:click={() => onstop(o.by)} title="Drop the order and cut the drive: they fly on as they go">Stop <kbd>{cap($keymap.stop)}</kbd></button><button
+              class="withdraw" on:click={() => ondecel(o.by)} title="Drop the order: turn and burn to rest on the active bullseye, and hold there">Decelerate <kbd>{cap($keymap.decel)}</kbd></button></p>{/if}
             <p class="eta">{hms(o.soonest)}{#if o.latest - o.soonest > 60} <span>to {hms(o.latest)}, the last ship</span>{/if}</p>
-            <Telegraph maxG={o.maxG} cruise={o.cruise} value={tgs[o.id] ?? o.g ?? 0} height={130} color="var(--cyan)"
+            {#if !readOnly}<Telegraph maxG={o.maxG} cruise={o.cruise} value={tgs[o.id] ?? o.g ?? 0} height={130} color="var(--cyan)"
                        note={o.ships.length > 1 ? "held to the slowest ship's most" : ''}
-                       onset={(g) => { tgs[o.id] = g; onretune(g, false, o); }} oncommit={() => onretune(tgs[o.id] ?? o.g, true, o)} />
+                       onset={(g) => { tgs[o.id] = g; onretune(g, false, o); }} oncommit={() => onretune(tgs[o.id] ?? o.g, true, o)} />{/if}
           </div>
         {/each}
         {/if}
-        <p class="dim hint">{#if orders.length === 1}<kbd>{cap($keymap.up)}</kbd><kbd>{cap($keymap.down)}</kbd> telegraph · {/if}<kbd>{cap($keymap.order)}</kbd> a new order for all of them</p>
+        {#if !readOnly}<p class="dim hint">{#if orders.length === 1}<kbd>{cap($keymap.up)}</kbd><kbd>{cap($keymap.down)}</kbd> telegraph · {/if}<kbd>{cap($keymap.order)}</kbd> a new order for all of them</p>{/if}
       </section>
     {/if}
     {#if ship && seenOnly}
@@ -325,7 +326,7 @@
           {#if ship.velocity_kms && !contact.old}<dt>Speed</dt><dd>{n(Math.hypot(...ship.velocity_kms), 2)} km/s</dd>{/if}
           {#if ship.active}<dt title="Her active sensors sweep: each ping shows her">Active</dt><dd class="hot">pinging</dd>{/if}
         </dl>
-        {#if contact.old}<button class="act" on:click={() => ondismiss(contact.id)} title="Take this old track off the map (if she is seen again, a new track)">Remove old track</button>{/if}
+        {#if contact.old && !readOnly}<button class="act" on:click={() => ondismiss(contact.id)} title="Take this old track off the map (if she is seen again, a new track)">Remove old track</button>{/if}
       </section>
     {:else if ship}
       <section class="ship">
@@ -338,13 +339,13 @@
             {#if ship.goal.in_formation}<p class="dim form">In formation: she keeps her place on {nameOf(ship.goal.by)}. Her own telegraph takes her out of it.</p>{/if}
             {#if master && ship.goal.source === 'map'}<button class="withdraw" class:sure={withdrawing === ship.goal.order_id} on:click={() => withdraw(ship.goal.order_id)}
               on:blur={() => (withdrawing = null)} title="MASTER: take the order back (all the ships it went to), as if it had never been given">{withdrawing === ship.goal.order_id ? 'Withdraw?' : 'Withdraw'}</button>{/if}
-            <p class="acts"><button class="withdraw" on:click={() => onstop(sel.id)} title="Drop the order and cut the drive: she flies on as she goes">Stop <kbd>{cap($keymap.stop)}</kbd></button><button
-              class="withdraw" on:click={() => ondecel(sel.id)} title="Drop the order: turn and burn to rest on the active bullseye, and hold there">Decelerate <kbd>{cap($keymap.decel)}</kbd></button></p>
+            {#if !readOnly}<p class="acts"><button class="withdraw" on:click={() => onstop(sel.id)} title="Drop the order and cut the drive: she flies on as she goes">Stop <kbd>{cap($keymap.stop)}</kbd></button><button
+              class="withdraw" on:click={() => ondecel(sel.id)} title="Drop the order: turn and burn to rest on the active bullseye, and hold there">Decelerate <kbd>{cap($keymap.decel)}</kbd></button></p>{/if}
           </div>
-          <div class="tgwrap">
+          {#if !readOnly}<div class="tgwrap">
             <Telegraph maxG={ship.max_accel_g} cruise={spec?.cruise_g} value={tg ?? ship.goal.g} height={130}
                        onset={(g) => { tg = g; onretune(g); }} oncommit={() => onretune(tg, true)} />
-          </div>
+          </div>{/if}
         {:else if ship.station_at}
           <p class="dim held">Holding at {ship.station_at}</p>
         {/if}
@@ -377,15 +378,15 @@
             {#if ship.heat_share != null}<dt>Store</dt><dd>{n(ship.heat_share * 100, 1)}% <span class="dim">of {n(spec?.store_tj, 1)} TJ</span></dd>{/if}
             <dt>Radiating</dt><dd>{watts(ship.glow_mw * 1e6)}</dd>
           </dl>
-          {#if ship.cold != null}<button class="act" on:click={() => oncold(!ship.cold)}
+          {#if ship.cold != null && !readOnly}<button class="act" on:click={() => oncold(!ship.cold)}
             title={ship.cold ? 'Spread her wings: her rads shed her heat and empty her store, glowing the brighter for it' : 'Fold her wings: her rads shed little while her store fills'}>{ship.cold ? 'Spread wings' : 'Run cold'}</button>{/if}
         {/if}
         <h3>Sensors <span class="dim">{ship.active ? 'pinging: seen pinging' : 'passive'}</span></h3>
-        <button class="act" on:click={() => onping(!ship.active)}
-          title={ship.active ? 'Stop the active sweep: passive only' : 'Sweep her active sensors: any hull in reach is seen and made out, and every ping shows her far beyond'}>{ship.active ? 'Go quiet' : 'Ping'} <kbd>{cap($keymap.ping)}</kbd></button>
+        {#if !readOnly}<button class="act" on:click={() => onping(!ship.active)}
+          title={ship.active ? 'Stop the active sweep: passive only' : 'Sweep her active sensors: any hull in reach is seen and made out, and every ping shows her far beyond'}>{ship.active ? 'Go quiet' : 'Ping'} <kbd>{cap($keymap.ping)}</kbd></button>{/if}
         {#if spec?.sensors?.length}<button class="act" class:on={watched.has(sel.id)} on:click={() => onwatch(sel.id)}
           title="Draw her sensors on the map always: each one's reach, and the narrow ones as cones along her hull">{watched.has(sel.id) ? 'Hide sensors' : 'Show sensors'} <kbd>{cap($keymap.watch)}</kbd></button>{/if}
-        {#if spec?.has_drive}<p class="dim hint"><kbd>{cap($keymap.order)}</kbd> move <kbd>{cap($keymap.attack)}</kbd> attack <kbd>{cap($keymap.patrol)}</kbd> patrol <kbd>{cap($keymap.turn)}</kbd> turn{#if ship.goal} · <kbd>{cap($keymap.up)}</kbd><kbd>{cap($keymap.down)}</kbd> telegraph{/if}{#if spec.ranges?.length} · hold <kbd>{cap($keymap.ranges)}</kbd> weapon ranges{/if}{#if spec.sensors?.length} · <kbd>{cap($keymap.sensing)}</kbd> detection{/if}</p>{/if}
+        {#if spec?.has_drive && !readOnly}<p class="dim hint"><kbd>{cap($keymap.order)}</kbd> move <kbd>{cap($keymap.attack)}</kbd> attack <kbd>{cap($keymap.patrol)}</kbd> patrol <kbd>{cap($keymap.turn)}</kbd> turn{#if ship.goal} · <kbd>{cap($keymap.up)}</kbd><kbd>{cap($keymap.down)}</kbd> telegraph{/if}{#if spec.ranges?.length} · hold <kbd>{cap($keymap.ranges)}</kbd> weapon ranges{/if}{#if spec.sensors?.length} · <kbd>{cap($keymap.sensing)}</kbd> detection{/if}</p>{/if}
       </section>
     {:else if spec && !spec.has_drive}
       <section><p class="dim">No drive stated for her class; she holds station.</p></section>
@@ -399,11 +400,11 @@
           {#if eng.combat}<dt title="I general quarters (pinging, engaging by her stance), II moving to attack, III watching">Readiness</dt>
             <dd class:gq={eng.combat.quarters === 1}>{ROMAN[eng.combat.quarters]} · {eng.combat.state ?? eng.combat.quarters_name}</dd>{/if}
           <dt title={`Her ReadyStance, where she stands out of combat: ${stances[eng.stance] ?? 'its ships stand in more than one'}. ${whence(eng.stance_from)}`}>Stance</dt>
-          <dd><select value={eng.stance ?? ''} title={whence(eng.stance_from)} on:change={(e) => stance({ stance: e.target.value })}>
+          <dd><select disabled={readOnly} value={eng.stance ?? ''} title={whence(eng.stance_from)} on:change={(e) => stance({ stance: e.target.value })}>
             {#if !eng.stance}<option value="" disabled>mixed: {Object.entries(eng.stances).map(([s, k]) => `${k} ${short(stances[s])}`).join(', ')}</option>{/if}
             {#each Object.entries(stances) as [k, label]}<option value={k} title={label}>{short(label)}</option>{/each}</select></dd>
           <dt title={`What she does in combat: her engagement's map, whom she engages and how far out (Combat profiles). ${whence(eng.profile_from)}`}>Profile</dt>
-          <dd><select value={eng.profile ?? ''} title={whence(eng.profile_from)} on:change={(e) => stance({ profile: e.target.value })}>
+          <dd><select disabled={readOnly} value={eng.profile ?? ''} title={whence(eng.profile_from)} on:change={(e) => stance({ profile: e.target.value })}>
             {#if !eng.profile}<option value="" disabled>mixed</option>{/if}
             {#each profiles as p}<option value={p.id}>{p.name}</option>{/each}</select></dd>
           {#if eng.minerva}<dt class="sub" title="Her ship AI: out of combat at her ReadyStance, or engaged in her profile's map (Fleet command, Combat profiles)">MINERVA</dt>

@@ -409,6 +409,7 @@
   $: selShips = chosen ? shipsUnder(contacts, state, chosen) : [];
   const MODES = { order: 'move', attack: 'attack', patrol: 'patrol', turn: 'turn' };   // the key's action -> the order's mode
   function startOrder(mode = 'move') {
+    if (guest) return say('A guest looks and gives nothing: sign in to give orders');
     if (sel?.kind !== 'contact' || !selShips.length) return say(`Select a ship or a formation to order: ${cap($keymap.order)}`);
     if (contacts.find((c) => c.id === sel.id)?.track) return say('A track: not ours to order.');
     const able = mode === 'turn' ? selShips : selShips.filter((id) => contacts.find((c) => c.id === id)?.ship?.has_drive);
@@ -906,7 +907,7 @@
   {watched} onwatch={toggleWatch} onfree={toggleFree} {frameVel}
   relayShown={settings?.layers.relay ?? false} onrelay={() => setSetting('layers', 'relay', !settings.layers.relay)}
   master={side === 'master'} onstop={stopOrder} ondecel={decelOrder} onping={setPing} ondismiss={dismissTrack}
-  {profiles} stances={profileRules.stances ?? {}} {engagement} onstance={setStance} />
+  {profiles} stances={profileRules.stances ?? {}} {engagement} onstance={setStance} readOnly={guest} />
 {/if}
 {/if}
 
