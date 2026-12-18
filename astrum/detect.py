@@ -247,7 +247,8 @@ class SideSweep:
         c, n = fleet.c, len(own)
         contacts = fleet.scenario.contacts
         self.view, self.own, self.hold = view, own, hold
-        self.read = None                                  # what its picture read of each ship for her sighting (picture.Readings)
+        self.reads: dict = {}                             # what each of its pictures read of each ship for her sighting, by reader:
+                                                          # the AI's and the map's, at their own moments (picture.Readings)
         self.tgt = np.flatnonzero(~own & (c.kind[:n] == 0)).astype(np.int64)
         groups: dict = {}
         for o in np.flatnonzero(own).tolist():
@@ -329,8 +330,8 @@ class SideSweep:
 
     def forget(self, k0: int) -> None:
         """Every minute from k0 on to be swept again (it is flown again)."""
-        if self.read is not None:
-            self.read.forget(k0)
+        for read in self.reads.values():
+            read.forget(k0)
         if self.frontier < k0:
             return
         runs = []

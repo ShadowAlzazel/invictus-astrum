@@ -733,7 +733,7 @@ class SimHost:
             pic = fleet.picture(t)
             n = len(fleet.c.row)
             ids = fleet.c.ids[:n]
-            seen = picture.view(fleet, pic, t, own, switches or self.world.config["picture"], view, friendly, knows)
+            seen = picture.view(fleet, pic, t, own, switches or self.world.config["picture"], view, friendly, knows, keep="map")
             cols = ship_columns(fleet, pic, t, n, seen)
             ok = np.flatnonzero(np.isfinite(pic["r"][:n]).all(axis=1))
             flown = dict(zip((ids[i] for i in ok), pic["r"][ok]))

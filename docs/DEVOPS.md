@@ -14,8 +14,8 @@ cheapest check to the slowest.
 
 Then, before a commit, everything: `python tools/verify.py`. It runs the data check, the map's build
 and the whole suite in that order, stops at the first failure and ends `RESULT: PASS` or `FAIL`
-(308 tests: about 3 minutes on one core, 1.5 with `pytest-xdist`, which it uses when installed).
-`--quick` leaves out the tests marked `slow` (the battles, a long re-fly): 295 tests in about 25 s
+(309 tests: about 3 minutes on one core, 1.5 with `pytest-xdist`, which it uses when installed).
+`--quick` leaves out the tests marked `slow` (the battles, a long re-fly): 296 tests in about 25 s
 on four cores. `--serial` keeps the tests on one core.
 
 ## The dev server

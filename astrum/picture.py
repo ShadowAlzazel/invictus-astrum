@@ -99,9 +99,9 @@ class Readings:
 
 
 def view(fleet, pic: dict, t: float, own: np.ndarray, settings: dict, view_id: str = "", friendly=None, knows=None,
-         keep: bool = False) -> dict:
+         keep: str = "") -> dict:
     """The view's picture made from the truth (pic: Fleet.picture at t), in place, by the functions
-    settings turn on."""
+    settings turn on; keep names whose readings of the timeline are kept between pictures ("ai", "map")."""
     n = len(own)
     settings = resolve(settings)
     seen = {"seen_s": np.full(n, np.nan), "sig_w": np.full(n, np.nan), "relay_s": np.full(n, np.nan), "shown": np.ones(n, dtype=bool),
@@ -123,7 +123,7 @@ def view(fleet, pic: dict, t: float, own: np.ndarray, settings: dict, view_id: s
 
 
 def detection(fleet, pic: dict, t: float, own: np.ndarray, seen: dict, view_id: str, friendly: np.ndarray,
-              relayed: bool = True, knows: np.ndarray | None = None, old_s: float = 7 * 86400.0, keep: bool = False) -> None:
+              relayed: bool = True, knows: np.ndarray | None = None, old_s: float = 7 * 86400.0, keep: str = "") -> None:
     """Every ship not the view's own, as its own ships' sensors last saw her."""
     S = fleet.sensors
     n = len(own)
@@ -131,7 +131,7 @@ def detection(fleet, pic: dict, t: float, own: np.ndarray, seen: dict, view_id: 
     read = None
     if keep:
         side = fleet.sweeper.side(view_id, own)
-        read = side.read = side.read or Readings()
+        read = side.reads.setdefault(keep, Readings())
     got = fleet.sweeper.arrived(t, view_id, own) if relayed else \
         fleet.sweeper.latest(int(np.floor((t - fleet.t0) / SAMPLE_S + 1e-9)), view_id, own)
     rows = np.flatnonzero(~own)

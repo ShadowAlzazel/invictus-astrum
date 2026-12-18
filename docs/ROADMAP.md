@@ -79,7 +79,7 @@ the run spends. Each keeps the same answers unless it says.
 | | Item | Needs | Size | What it buys |
 |---|---|---|---|---|
 | F3 | **The fleet's picture at the AI's moments** (done 2 December, with F9): 13.5% of LF-1's battle to 6%. | | S | |
-| F4 | **Readings for the map's pictures** (31): a second `picture.Readings` for the map's side pictures. | | S | The map's share at 60 pictures a second, with missiles. |
+| F4 | **Readings for the map's pictures** (done 18 December): the map's own `picture.Readings` beside the AI's (`SideSweep.reads`). sol-demo as ARCVS at 10 min/s: the timeline read 3,472 → 604 rows in 240 pictures, 0.13 → 0.02 ms a picture. | | S | |
 | F1 | **The ship AI in its own process** (18, plan D): the view handed across each tick, orders back at the same moment, lockstepped at the front edge. | | L | The run-ahead no longer waits on the AI: ~60% of LF-1's battle at 10 s. |
 | F2 | **The run-ahead in its own process** (2): pictures read snapshots, never fly the fleet. | the hand-off F1 builds | L | Steadier fast warps (≥ 12 h/s). |
 | F5 | **Time to target, the kernel** (16): ~7 ms an answer for 20 days at 2-min steps. | owner, if steps change (answers move) | M | What is left of it. |

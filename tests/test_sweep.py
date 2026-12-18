@@ -66,3 +66,33 @@ def test_flown_again_it_sees_the_same():
         assert np.array_equal(a, b)
     own = picture.own_rows(f, w.factions, "jadf")
     assert f.sweeper.arrived(f.t, "jadf", own)["k"].max() > k0
+
+
+def test_the_maps_kept_readings_give_what_reading_afresh_gives():
+    """The map's readings of the timeline, kept between its pictures (picture.Readings, "map"), are
+    what reading it afresh each picture gives, also after an order in the past flies part of it again
+    and changes her heat but not her place (the same sighting)."""
+    w, f = _fleet(8)
+    own = picture.own_rows(f, w.factions, "jadf")
+    settings = w.config["picture"]
+
+    def shown(t, keep):
+        pic = f.picture(t)
+        seen = picture.view(f, pic, t, own, settings, "jadf", keep=keep)
+        return pic, seen
+
+    def same(a, b):
+        for d, e in zip(a, b):
+            for k in d:
+                x, y = np.asarray(d[k]), np.asarray(e[k])
+                assert x.shape == y.shape and ((x == y) | (x != x) & (y != y)).all(), k
+
+    t = f.t0 + 2 * 3600
+    for step in range(40):
+        if step == 20:
+            f.command(Order("paris-1", t - 1800, "cold", source="map"))    # her heat changes, not where she is
+            f.reach(f.t0 + 8 * 3600)
+            f.sweeper.catch_up()
+        same(shown(t, "map"), shown(t, ""))
+        t += 90
+    assert len(f.sweeper.sides["jadf"].reads["map"].vals) > 0
