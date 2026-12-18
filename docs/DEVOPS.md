@@ -14,7 +14,7 @@ cheapest check to the slowest.
 
 Then, before a commit, everything: `python tools/verify.py`. It runs the data check, the map's build
 and the whole suite in that order, stops at the first failure and ends `RESULT: PASS` or `FAIL`
-(307 tests: about 3 minutes on one core, 1.5 with `pytest-xdist`, which it uses when installed).
+(308 tests: about 3 minutes on one core, 1.5 with `pytest-xdist`, which it uses when installed).
 `--quick` leaves out the tests marked `slow` (the battles, a long re-fly): 295 tests in about 25 s
 on four cores. `--serial` keeps the tests on one core.
 
@@ -25,6 +25,7 @@ python serve.py --dev                          # config.toml [dev]: sol-demo as 
 python serve.py --dev sol-demo --side jadf     # a level's id, a scenario's or a system's; any side of it
 python serve.py --dev cislunar --side master   # everything, every order
 python serve.py --dev trappist                 # Task Force 3 and the strike squadron at TRAPPIST-1
+python serve.py --dev --port 8020              # another port than [server] port
 ```
 
 No sign-in: every browser is the `[dev]` user, already the host of a lobby of that level, the level
@@ -77,6 +78,7 @@ runs in node from `tests/test_web.py`.
 | `test_sources.py` | every figure tagged; what counts as a tag, and how far it reaches |
 | `test_builder.py`, `test_workshop.py`, `test_display.py`, `test_bullseye_config_app.py` | the system workshop, display rules, bullseyes, config |
 | `test_web.py` | the map's math, in node: the adjutant, the two-body estimates, the folding of near marks |
+| `test_browser.py` | the map in headless Chromium (`serve.py --dev --port`, `web/tests/smoke.browser.mjs`): no page error, no refused request, binary pictures landing, the overlay drawn. Slow; skipped without node's playwright (`npm i -g playwright`, `npx playwright install chromium`) |
 | `test_wire.py` | a binary picture, read in node as the map reads it, is its JSON picture, frame after frame |
 
 `tests/conftest.py` sets every test up the same way: signing in off (the lobby tests turn it on),

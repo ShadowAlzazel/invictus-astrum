@@ -12,8 +12,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="The Invictus: Astrum map server")
     ap.add_argument("--dev", nargs="?", const=True, metavar="LEVEL", help="no sign-in, straight onto a level (else [dev] level)")
     ap.add_argument("--side", help="with --dev: the side played (else [dev] side)")
+    ap.add_argument("--port", type=int, help="else [server] port")
     args = ap.parse_args()
     cfg = load_config()
+    if args.port:
+        cfg["server"]["port"] = args.port
     if args.dev:
         cfg["dev"] |= {k: v for k, v in (("level", args.dev), ("side", args.side)) if isinstance(v, str)}
         cfg["server"]["host"] = "127.0.0.1"               # no sign-in: this machine's alone
