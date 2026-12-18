@@ -129,4 +129,4 @@ Left for the owner to choose, each its own task:
 | A browser smoke test | Done 18 December: `tests/test_browser.py` | |
 | A pre-commit hook | `tools/verify.py --quick` before each commit (`git config core.hooksPath tools/hooks`) | Every commit then waits ~30 s; the owner's call |
 | CI | GitHub Actions running `tools/verify.py` on every push to `main` | Numba and node in CI, a few minutes a push |
-| Bundle size | The map's build is one 500 kB+ chunk (vite warns); a budget that fails | Splitting three.js out first |
+| Bundle size | Done 18 December: three.js its own chunk (one of 922 kB → 453 and 467 kB), and a chunk over 500 kB fails the build (`web/vite.config.js`) | |
