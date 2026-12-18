@@ -46,8 +46,8 @@ the user's side and passes it down the pipe. `SimHost.frame` reads the fleet's t
 level's moment (nothing is flown for a picture unless the run-ahead lags), applies the side's
 functions of the truth (`picture.view`: detection, relay, light delay, private figures hidden),
 encodes only what changed for that connection (`encode.ShipEncoder`) and returns it: binary for the
-map (`encode.pack`, read back by `web/src/lib/picture.js`: a JSON head, the contacts' places and the
-ships' figures as columns, ids only when they change), JSON for the tools and tests. One picture
+map (`encode.pack`, read back by `web/src/lib/picture.js`: a JSON head, the contacts' places, the
+ships' figures, headings and orders' standing as columns, ids only when they change), JSON for the tools and tests. One picture
 per side and moment is made and shared by every map on that side.
 
 **An order.** `POST /api/order` → `gate.OrderGate` (once per id, a flood refused) → `simhost.give_order`

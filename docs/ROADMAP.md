@@ -94,7 +94,7 @@ P4, P3, P1 and P2 done 17 December (`docs/CLIENT.md`).
 
 | | Item | Needs | Size | |
 |---|---|---|---|---|
-| P1 | **The encoder, the rest** (4): the ship figures as columns, done 17 December with P2; what is left, the flags and the goal, still a dict a row. | | M | Pictures are half the sim process at 1 h/s. |
+| P1 | **The encoder, the rest** (done 18 December): the figures, her heading and her order's standing as columns; a dict only for a row whose flags, mode or order changed. | | M | |
 | P2 | **Binary pictures** (done 17 December): typed arrays for the map, JSON kept for tools. 26.3 → 14.5 KiB a picture. | | M | |
 | P3 | **The map's clustering on a grid** (done 17 December): 3,000 marks 300 → 7 ms. | | S | |
 | P4 | **A guest sees no order buttons** (done 17 December). | | S | |

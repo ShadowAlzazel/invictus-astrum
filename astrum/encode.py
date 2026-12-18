@@ -14,6 +14,7 @@ SCALARS = ("mass_t", "dry_t", "propellant_t", "propellant_share", "dv_left_kms",
            "relay_s", "quarters")
 GOAL_SCALARS = ("g", "eta_s", "range_km", "closing_kms")
 FIGURES = (*SCALARS, "velocity_kms")             # a binary picture's ship figures, as columns (web/src/lib/picture.js)
+GOAL_NOW = (*GOAL_SCALARS, "aim_km", "eta_flown")  # how her order stands now: in a binary picture, columns "goal.<key>"
 
 
 def pack(head: dict, blocks: list) -> bytes:
@@ -132,8 +133,9 @@ class ShipEncoder:
         self.contact_ids: list | None = None
 
     def encode(self, fleet, cols: dict, ids: list, key, alias: dict | None = None, blocks: list | None = None) -> tuple[dict, bool]:
-        """{ship id: figures} to send, and whether it is everything (full); given blocks, the FIGURES
-        go there as columns (the changed rows, then their values) and not in the dicts."""
+        """{ship id: figures} to send, and whether it is everything (full); given blocks, the FIGURES,
+        her heading and how her order stands go there as columns (the changed rows, then their
+        values), and not in the dicts."""
         full = key != self.key or self.prev is None or len(self.prev["mode"]) != len(ids)
         prev, prev_ids, self.key, self.prev, self.names = self.prev, self.names, key, cols, list(ids)
         n = len(ids)
@@ -150,18 +152,16 @@ class ShipEncoder:
         if not len(rows):
             return out, full
         got: dict[int, dict] = {}
-        if blocks is not None:
-            named = np.array([x is not None for x in ids], dtype=bool)
-            for k in FIGURES:
-                at = np.flatnonzero(changed[k] & named)
-                blocks += [("@" + k, at.astype(np.int32)), (k, np.asarray(cols[k], dtype=float)[at].astype(np.float32))]
-        val = {k: _values(cols[k]) for k in (*(() if blocks is not None else FIGURES), *GOAL_SCALARS, "aim_km", "dir")}
-        for k in FIGURES if blocks is None else ():
+        as_columns = blocks is not None
+        if as_columns:
+            blocks += self._columns(cols, ids, changed, said)
+        val = {} if as_columns else {k: _values(cols[k]) for k in (*FIGURES, *GOAL_SCALARS, "aim_km", "dir")}
+        for k in () if as_columns else FIGURES:
             vk = val[k]
             for i in np.flatnonzero(changed[k]).tolist():
                 if ids[i] is not None:
                     got.setdefault(i, {})[k] = vk[i]
-        rest = [k for k in cols if k not in SCALARS and k != "velocity_kms"]
+        rest = [k for k in cols if k not in FIGURES and not (as_columns and (k == "dir" or k in GOAL_NOW))]
         ch = {k: changed[k].tolist() for k in rest}
         burning, goal_on = cols["burning"].tolist(), cols["goal_on"].tolist()
         for i in np.flatnonzero(np.logical_or.reduce([changed[k] for k in rest])).tolist():
@@ -179,7 +179,7 @@ class ShipEncoder:
                     d[k] = bool(cols[k][i])
             if ch["harm"][i]:
                 d["harm"] = int(cols["harm"][i])
-            if ch["dir"][i]:
+            if not as_columns and ch["dir"][i]:
                 d["dir"] = None if None in val["dir"][i] else val["dir"][i]
             st = said[int(cols["mver"][i])] or {}
             static = ch["mver"][i]
@@ -197,8 +197,8 @@ class ShipEncoder:
             if alias and isinstance(tg, dict) and tg.get("unit") in alias:
                 g = {**g, "target": {**tg, "unit": alias[tg["unit"]]}}
             if static or ch["goal_on"][i]:
-                d["goal"] = None if g is None else {**g, **self._goal_now(cols, val, i)}
-            elif g is not None:
+                d["goal"] = None if g is None else g if as_columns else {**g, **self._goal_now(cols, val, i)}
+            elif g is not None and not as_columns:
                 now = self._goal_now(cols, val, i, only={k for k in ("g", "eta_s", "range_km", "closing_kms", "aim_km", "eta_flown") if ch[k][i]})
                 if now:
                     d["goal"] = now
@@ -206,6 +206,24 @@ class ShipEncoder:
             if got[i]:
                 out[ids[i]] = got[i]
         return out, full
+
+    @staticmethod
+    def _columns(cols: dict, ids: list, changed: dict, said) -> list:
+        """The changed rows of each figure, her heading and her order's standing, and their values."""
+        named = np.array([x is not None for x in ids], dtype=bool)
+        out = []
+        for k in (*FIGURES, "dir"):
+            at = np.flatnonzero(changed[k] & named)
+            out += [("@" + k, at.astype(np.int32)), (k, np.asarray(cols[k], dtype=float)[at].astype(np.float32))]
+        mver = np.asarray(cols["mver"])
+        given = [v for v in np.unique(mver[named & cols["goal_on"]]).tolist() if (said[v] or {}).get("goal") is not None]
+        has = named & cols["goal_on"] & np.isin(mver, given)
+        whole = has & (changed["mver"] | changed["goal_on"])
+        kinds = {"aim_km": np.float64, "eta_flown": np.uint8}
+        for k in GOAL_NOW:
+            at = np.flatnonzero(whole | (has & changed[k]))
+            out += [("@goal." + k, at.astype(np.int32)), ("goal." + k, np.asarray(cols[k])[at].astype(kinds.get(k, np.float32)))]
+        return out
 
     @staticmethod
     def _goal_now(cols: dict, val: dict, i: int, only: set | None = None) -> dict:

@@ -75,7 +75,18 @@ read in node is its JSON frame, value for value.
 
 The browser reads a binary picture a little slower than `JSON.parse` (the six-figure rounding),
 0.1 ms more a picture, 6 ms a second at 60. Undo: drop `binary: true` in `StateStream` (api.js);
-the server answers JSON again. What P1 named and is left: the flags and the goal still a dict a row.
+the server answers JSON again. What P1 named and was left, done 18 December: her heading (`dir`) and how her order stands
+(`goal.g`, `eta_s`, `range_km`, `closing_kms`, `aim_km` in `float64`, `eta_flown` as a byte) are
+columns too, so a steady picture's ships carry no dict at all; a row is a dict only when her flags,
+mode or order changed. The same run, before and after:
+
+| sol-demo, four orders, binary | before | after |
+|---|---|---|
+| a picture after the first | 14.5 KiB (15.9 in a second run) | 13.0 KiB (14.4) |
+| the encoder a frame | 0.40 ms | 0.35 ms |
+| the server's frame | 2.57 ms | 2.47 ms |
+
+A heading is all or nothing: one unknown part and the map is sent none (`null`), as in JSON.
 
 **P1, the encoder, the rest (the plan).** Before any change, split the 2.9 ms by part (placement,
 `side.place`, bodies, `ShipEncoder.encode`, `json.dumps`) in `bench_tactical.py`, as its own rows;
