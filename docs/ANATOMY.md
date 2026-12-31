@@ -64,7 +64,7 @@ Each block has one way in and one way out, so any can move to a process of its o
 
 | Block | Modules | In | Out |
 |---|---|---|---|
-| **Data** | `config` `sources` `loader` `builder` `model` `orbits` `frames` `timescale` `constants` `ephemeris` `fields` `zones` `bullseye` `placement` `fleets` `formations` `factions` `level` `profiles` `ships` `armoury` `drives` `entity` | files in `data/`, `config.toml`, `style.toml` | `app.World`: systems, scenarios, fleets, levels, the ship registry, findings |
+| **Data** | `config` `sources` `loader` `builder` `model` `orbits` `frames` `timescale` `constants` `ephemeris` `fields` `zones` `bullseye` `placement` `fleets` `formations` `factions` `level` `profiles` `ships` `armoury` `drives` `entity` `world` | files in `data/`, `config.toml`, `style.toml` | `world.World`: systems, scenarios, fleets, levels, the ship registry, findings |
 | **Flight** | `sim` (`Fleet`), `classis`, `kernels`, `timeline`, `orders` | a scenario and its orders (`Fleet.command`) | the timeline (`Fleet.picture`, `Timeline.at`) |
 | **Sensing** | `signature`, `detect` (`Sweeper`), `relay` | the timeline's minute samples | each side's sightings, as they reach its flagship |
 | **Pictures** | `picture`, `pictures` (`SidePicture`), `encode`, `switches` | the timeline and a side's sightings | a side's picture: for the map (JSON), for the AI (arrays) |
@@ -152,7 +152,8 @@ them.
 
 | Module | What it is |
 |---|---|
-| `app` | The web process: `World` (data, reloaded on change) and every route; binds each request to the user's lobby. |
+| `world` | `World` (loaded data, reloaded on change, fleet cache) and pure map/unit serializers; no web framework imports. |
+| `app` | The web process: HTTP routes, `/ws` picture pump, `/ws/lobby`; binds each request to the user's lobby. |
 | `accounts` | Users (`data/users.toml`), sessions, guests. |
 | `lobby` | Who plays which level, as which side; the host's rules and picture switches. |
 | `gate` | Orders once per id; a user's flood refused. |

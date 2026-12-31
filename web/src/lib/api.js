@@ -20,14 +20,14 @@ export const api = {
   guest: () => post('/guest', {}),
   level: (id, req) => post(`/level/${encodeURIComponent(id)}`, req),
   status: () => get('/status'),
-  system: (id) => get(`/system/${id}`),
-  orbits: (id, t) => get(`/system/${id}/orbits`, { t }),
-  probe: (id, p, t, player, bullseye) => get(`/system/${id}/probe`, { x: p[0], y: p[1], z: p[2], t, player, bullseye }),
+  system: (id) => get(`/system/${encodeURIComponent(id)}`),
+  orbits: (id, t) => get(`/system/${encodeURIComponent(id)}/orbits`, { t }),
+  probe: (id, p, t, player, bullseye) => get(`/system/${encodeURIComponent(id)}/probe`, { x: p[0], y: p[1], z: p[2], t, player, bullseye }),
   display: () => get('/display'),
   saveSettings: (values) => post('/display/settings', values),
   ships: () => get('/ships'),
-  ship: (id) => get(`/ships/${id}`),
-  gunnery: (id, q) => get(`/ships/${id}/gunnery`, q),
+  ship: (id) => get(`/ships/${encodeURIComponent(id)}`),
+  gunnery: (id, q) => get(`/ships/${encodeURIComponent(id)}/gunnery`, q),
   order: (o) => giveOrder(o),
   withdrawOrder: (scenario, id, view, player) => send('DELETE', `/order/${encodeURIComponent(scenario)}/${encodeURIComponent(id)}?${new URLSearchParams(Object.entries({ view, player }).filter(([, v]) => v != null))}`),
   dismissTrack: (scenario, id, view, player) => send('DELETE', `/track/${encodeURIComponent(scenario)}/${encodeURIComponent(id)}?${new URLSearchParams(Object.entries({ view, player }).filter(([, v]) => v != null))}`),
@@ -39,7 +39,7 @@ export const api = {
   engagement: (scenario, unit, q) => get(`/engagement/${encodeURIComponent(scenario)}/${encodeURIComponent(unit)}`, q),
   workshop: {
     schema: () => get('/workshop/schema'),
-    source: (id) => get(`/workshop/source/${id}`),
+    source: (id) => get(`/workshop/source/${encodeURIComponent(id)}`),
     check: (doc) => post('/workshop/check', doc),
     save: (doc, overwrite = false) => post(`/workshop/save?overwrite=${overwrite}`, doc),
   },
@@ -66,22 +66,41 @@ async function send(method, path, body) {
 
 // One request in flight at a time.
 export class StateStream {
-  constructor(onstate) {
+  constructor(onstate, autoOpen = true) {
     this.onstate = onstate;
     this.want = null;
+    this.asking = null;
+    this.watching = null;
     this.busy = false;
+    this.closed = !autoOpen;
     this.rtt = 0;                    // a picture's round trip, seconds (smoothed)
     this.tap = null;                 // (data, ids): another reader of every picture as it came (the adjutant)
     this.ids = {};                   // a binary picture's ids, as last sent (picture.js)
+    this.ws = null;
+    this._backoff = 500;
+    if (autoOpen) this._open();
+  }
+  open() {
+    if (this.ws && (this.ws.readyState === 0 || this.ws.readyState === 1)) return;
+    this.closed = false;
+    this._backoff = 500;
     this._open();
   }
   _open() {
+    if (this.closed) return;
+    clearTimeout(this._retry);
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    this.ws = new WebSocket(`${proto}://${location.host}/ws`);
-    this.ws.binaryType = 'arraybuffer';
+    const ws = (this.ws = new WebSocket(`${proto}://${location.host}/ws`));
+    ws.binaryType = 'arraybuffer';
     this.ids = {};
-    this.ws.onopen = () => { if (this.watching) this.ws.send(this.watching); this._send(); };
-    this.ws.onmessage = (e) => {
+    ws.onopen = () => {
+      if (this.ws !== ws) return;
+      this._backoff = 500;
+      if (this.watching) ws.send(this.watching);
+      this._send();
+    };
+    ws.onmessage = (e) => {
+      if (this.ws !== ws) return;
       if (this.busy) {
         const dt = (performance.now() - this._sent) / 1000;
         this.rtt = this.rtt ? 0.8 * this.rtt + 0.2 * dt : dt;
@@ -90,10 +109,52 @@ export class StateStream {
       const s = typeof e.data === 'string' ? JSON.parse(e.data) : readPicture(e.data, this.ids);
       this.tap?.(e.data, this.ids); this.onstate(s); this._send();
     };
-    this.ws.onclose = () => { this.busy = false; this._retry = setTimeout(() => this._open(), 1000); };
+    ws.onclose = (e) => {
+      if (this.ws !== ws) return;
+      this.busy = false;
+      clearTimeout(this._later);
+      if (this.closed || e.code === 4401 || e.code === 4403) return;
+      const wait = this._backoff;
+      this._backoff = Math.min(this._backoff * 2, 8000);
+      this._retry = setTimeout(() => this._open(), wait);
+    };
   }
-  reopen() { clearTimeout(this._retry); this.ws.onclose = null; this.ws.close(); this.busy = false; this._open(); }
-  request(req) { this.watching = null; this.asking = null; this.want = req; this._send(); }
+  close() {
+    this.closed = true;
+    clearTimeout(this._retry);
+    clearTimeout(this._later);
+    this.busy = false;
+    this.want = null;
+    this.asking = null;
+    this.watching = null;
+    if (this.ws) {
+      this.ws.onclose = null;
+      this.ws.close();
+      this.ws = null;
+    }
+  }
+  reopen() {
+    clearTimeout(this._retry);
+    clearTimeout(this._later);
+    this.closed = false;
+    this.busy = false;
+    this.asking = null;
+    this.watching = null;
+    this._backoff = 500;
+    if (this.ws) {
+      this.ws.onclose = null;
+      this.ws.close();
+      this.ws = null;
+    }
+    this._open();
+  }
+  request(req) {
+    this.watching = null;
+    this.asking = null;
+    clearTimeout(this._later);
+    this.want = req;
+    this._send();
+  }
   // a level's pictures, asked for ([server] pictures = "ask"): asked again the moment each lands,
   // at most 60 a second, however fast the map draws (the server says the moment: its clock's)
   ask(req) { this.watching = null; this.asking = req; this._send(); }
@@ -102,12 +163,15 @@ export class StateStream {
   watch(req) {
     const text = JSON.stringify({ ...req, binary: true });
     if (text === this.watching) return;
-    this.watching = text; this.want = null;
-    if (this.ws.readyState === 1) this.ws.send(text);
+    this.watching = text;
+    this.want = null;
+    this.asking = null;
+    clearTimeout(this._later);
+    if (this.ws?.readyState === 1) this.ws.send(text);
   }
   _send() {
     const want = this.want ?? this.asking;
-    if (this.busy || !want || this.ws.readyState !== 1) return;
+    if (this.busy || !want || this.ws?.readyState !== 1) return;
     const wait = (this._sent ?? 0) + 1000 / 60 - performance.now();
     if (this.asking && wait > 0) { clearTimeout(this._later); this._later = setTimeout(() => this._send(), wait); return; }
     this.busy = true;

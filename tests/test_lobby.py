@@ -315,3 +315,76 @@ def test_the_lobby_sets_the_picture_s_switches(server):
         la.send_json({"do": "picture", "picture": {"detection": False}})
         assert _until(lb, lambda m: m["lobbies"][0]["picture"] == {"detection": False})
         assert tracks(hb, 2) > seen
+
+
+def test_the_session_cookie_is_secure_behind_https_proxy(server):
+    """Reverse proxy setting X-Forwarded-Proto: https still marks the session cookie Secure."""
+    app, c = server
+    r = c.post("/api/signin", json={"name": "Halsey", "password": "1234"}, headers={"x-forwarded-proto": "https"})
+    assert r.status_code == 200 and "secure" in r.headers["set-cookie"].lower()
+
+
+def test_order_gate_forgets_expired_users():
+    """OrderGate._forget prunes expired _ids, _last, and _given entries."""
+    import asyncio
+    from astrum.gate import OrderGate
+
+    async def run():
+        gate = OrderGate(limit=5, span_s=0.01, repeat_s=0.01, keep_s=0.01)
+        async def ok():
+            return 1
+        assert await gate.give("transient", "oid-1", {"u": 1}, ok) == ("given", 1)
+        assert ("transient", "oid-1") in gate._ids and "transient" in gate._last and "transient" in gate._given
+        await asyncio.sleep(0.03)
+        assert await gate.give("other", "oid-2", {"u": 2}, ok) == ("given", 1)
+        assert ("transient", "oid-1") not in gate._ids and "transient" not in gate._last and "transient" not in gate._given
+    asyncio.run(run())
+
+
+def test_simhost_does_not_import_fastapi():
+    """The sim process (astrum.world + astrum.simhost) stays free of FastAPI/Starlette."""
+    import subprocess
+    import sys
+    from conftest import ROOT
+    r = subprocess.run([sys.executable, "-c", "import sys, astrum.simhost, astrum.world; assert 'fastapi' not in sys.modules"],
+                       cwd=ROOT, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_process_sim_fails_pending_calls_when_child_dies():
+    """If the sim child exits with calls in flight, ProcessSim rejects pending futures instead of hanging."""
+    import asyncio
+    from astrum.config import load_config
+    from astrum.simhost import ProcessSim
+
+    async def run():
+        sim = ProcessSim(load_config(), run_ahead=False)
+        try:
+            assert isinstance(await sim.call("levels", None), dict)
+            sim.proc.terminate()
+            sim.proc.join(timeout=5)
+            with pytest.raises(RuntimeError):
+                await asyncio.wait_for(sim.call("levels", None), timeout=2.0)
+        finally:
+            sim.close()
+    asyncio.run(run())
+
+
+def test_simhost_handles_concurrent_frames_safely(tmp_path):
+    """Concurrent frame requests on the same and different connections do not corrupt encoders or shared state."""
+    from concurrent.futures import ThreadPoolExecutor
+    from astrum.config import load_config
+    from astrum.simhost import SimHost
+    from astrum.world import World
+
+    w = World(load_config())
+    host = SimHost(w, run_ahead=False)
+    try:
+        host.level({"id": "cislunar", "do": "start", "warp": 0})
+        req = {"level": "cislunar", "system": "sol", "view": "arcvs", "player": "arcvs", "binary": True}
+        with ThreadPoolExecutor(4) as pool:
+            futs = [pool.submit(host.handle, "frame", (req, k % 2)) for k in range(24)]
+            out = [f.result() for f in futs]
+        assert all(isinstance(x, bytes) and len(x) > 100 for x in out)
+    finally:
+        host.stop()

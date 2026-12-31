@@ -107,15 +107,15 @@
     lobbySock?.close();
     lobbySock = new LobbySocket((m) => { lobbies = m.lobbies; levels = m.levels; }, (detail) => { levelNote = detail; say(detail); });
   }
-  async function signedIn(user) { you = user; levelNote = ''; stream.reopen(); openLobby(); await loadMeta(); mode = 'menu'; }
-  async function asGuest() { you = (await api.guest()).user; guest = true; stream.reopen(); await enterPreview(); }
+  async function signedIn(user) { you = user; levelNote = ''; lastReqKey = null; stream.reopen(); openLobby(); await loadMeta(); mode = 'menu'; }
+  async function asGuest() { you = (await api.guest()).user; guest = true; lastReqKey = null; stream.reopen(); await enterPreview(); }
   async function enterPreview() {
     purpose = 'play'; await loadLevels(); await enter(preview.level);
     if (mode === 'map' && def?.bodies.some((b) => b.id === preview.focus)) focusOn({ kind: 'body', id: preview.focus });
   }
   async function signOut() {
     await api.signOut().catch(() => {});
-    lobbySock?.close(); lobbySock = null; you = null; lobbies = []; guest = false; stream.reopen();
+    lobbySock?.close(); lobbySock = null; you = null; lobbies = []; guest = false; lastReqKey = null; stream.close();
     leaveFor('signin');
   }
   function lobbyAct(msg) { levelNote = ''; lobbySock?.send(msg); }
@@ -273,6 +273,7 @@
     if (orbitsT == null || Math.abs(s.t - orbitsT) > 2 * 86400) refreshOrbits();
   }
 
+  let lastReqKey = null;
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = last ? Math.min((now - last) / 1000, 0.25) : 0;
@@ -283,11 +284,17 @@
     } else if (!paused) t += dt * warpS;
     map.setClock(t);
     const lead = Math.min(0.25, 1.5 * stream.rtt + 1 / 60);
-    if (!systemId) return;
+    if (!systemId || (authOn && !you)) return;
     const ask = { level: levelId, system: systemId, player: playerId, view: side, picture: game };
-    if (levelId && mode === 'map' && pictureMode === 'ask') stream.ask({ ...ask, lead, step: 1 / 60 });
-    else if (levelId && mode === 'map') stream.watch(ask);
-    else stream.request({ system: systemId, t: t + (paused ? 0 : warpS * lead), player: playerId, picture: game });
+    if (levelId && mode === 'map' && pictureMode === 'ask') { lastReqKey = null; stream.ask({ ...ask, lead, step: 1 / 60 }); }
+    else if (levelId && mode === 'map') { lastReqKey = null; stream.watch(ask); }
+    else {
+      const req = { system: systemId, t: t + (paused ? 0 : warpS * lead), player: playerId, picture: game };
+      const key = paused ? JSON.stringify([req, version]) : null;
+      if (key && key === lastReqKey) return;
+      lastReqKey = key;
+      stream.request(req);
+    }
   }
   async function clockDo(what, extra = {}) {
     if (authOn) {
@@ -725,20 +732,23 @@
     canvas.addEventListener('dblclick', dblclick);
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('resize', () => map.resize());
-    stream = new StateStream(onstate);
+    stream = new StateStream(onstate, false);
     try {
       await loadMeta();
       await openSystem(meta.systems.find((s) => s.id === 'sol')?.id ?? meta.systems[0].id);
       await loadLevels();
       ({ auth: authOn, user: you, pictures: pictureMode = 'push', dev: devEnter = false, guest = false, preview = null } = await api.me());
       if (authOn && !you) mode = 'signin';
-      else if (guest) await enterPreview();
-      else if (authOn) openLobby();
+      else {
+        stream.open();
+        if (guest) await enterPreview();
+        else if (authOn) openLobby();
+      }
     } catch (e) { error = 'Cannot reach the server. Start it with: python serve.py'; }
     raf = requestAnimationFrame(frame);
     poll = setInterval(checkStatus, 2000);
   });
-  onDestroy(() => { cancelAnimationFrame(raf); clearInterval(poll); clearInterval(listPoll); lobbySock?.close(); map?.dispose(); });
+  onDestroy(() => { cancelAnimationFrame(raf); clearInterval(poll); clearInterval(listPoll); stream?.close(); lobbySock?.close(); map?.dispose(); });
 </script>
 
 <svelte:window on:keydown={key} on:keyup={keyUp} on:blur={() => (ranges = sensing = false)} on:pointermove={trackUI} />

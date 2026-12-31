@@ -16,7 +16,7 @@ import numpy as np
 from . import ai, picture, profiles
 from .ai import AI
 from .pictures import Pictures
-from .app import contact_dict
+from .world import SystemNotFound, contact_dict
 from .encode import ShipEncoder, pack, ship_columns
 from .profiles import STANCES
 from .switches import resolve
@@ -453,7 +453,8 @@ def halt_target(world, sc, fleet, player: str, ships: list[str], t: float, g: fl
 class SimHost:
     def __init__(self, world, run_ahead: bool = False):
         self.world = world
-        self._encoders: dict = {}                       # connection -> what it has been sent
+        self._lock = threading.Lock()                   # protects _encoders, _sides, _dismissed, _shared, clocks
+        self._encoders: dict = {}                       # connection -> (lock, ShipEncoder)
         self._sides: dict = {}                          # (scenario, fleet, data version, view) -> the side's table (Side)
         self._dismissed: dict = {}                      # (scenario, view) -> old tracks it removed: ship -> minute last seen
         self.clocks: dict[str, Clock] = {}              # level -> its game clock, once the host starts it
@@ -475,17 +476,21 @@ class SimHost:
         if kind == "level":
             return self.level(payload)
         if kind == "levels":
-            return {lid: c.as_dict() for lid, c in self.clocks.items()}
+            with self._lock:
+                return {lid: c.as_dict() for lid, c in self.clocks.items()}
         if kind in ("order", "engagement"):
             payload = self.at_clock(payload)
         if kind in ("order", "withdraw", "dismiss", "level"):
-            self._shared.clear()
+            with self._lock:
+                self._shared.clear()
         if kind == "order":
             try:
                 out = {"ok": True, "reply": give_order(self.world, payload, self._side, self.ai.overrule)}
                 return out
             except OrderRefused as e:
                 return {"ok": False, "status": e.status, "detail": e.detail}
+            except SystemNotFound as e:
+                return {"ok": False, "status": 404, "detail": str(e)}
         if kind == "withdraw":
             sc = self.world.scenarios.get(payload.get("scenario") or "")
             fleet = self.world.fleet(sc) if sc else None
@@ -504,10 +509,12 @@ class SimHost:
             sid = side.rows.get(payload.get("track") or "")
             if sid is None or payload["track"] not in side.last_k:
                 return {"ok": False}
-            side.dismissed[sid] = side.last_k[payload["track"]]
+            with self._lock:
+                side.dismissed[sid] = side.last_k[payload["track"]]
             return {"ok": True}
         if kind == "close":
-            self._encoders.pop(payload, None)
+            with self._lock:
+                self._encoders.pop(payload, None)
             return None
         if kind == "bullseye":
             player, made = payload["player"], self.world.made.get(payload["player"], {})
@@ -570,44 +577,50 @@ class SimHost:
         lv = self.world.levels.get(req.get("id") or "")
         if lv is None:
             return {"ok": False, "status": 404, "detail": f"no level {req.get('id')!r}"}
-        do, clock = req.get("do"), self.clocks.get(lv.id)
-        if do == "start":
-            if clock is None:
-                self.world.played(lv.id, "start")
-                M = self.world.minerva
-                clock = self.clocks[lv.id] = Clock(self.world.level_start(lv), lv.warp, tick_s=M.engaged_s, ticks=M.ticks,
-                                                   combat=req.get("combat", True) is not False)
-                if isinstance(req.get("warp"), (int, float)):
-                    clock.set(warp=req["warp"])
-        elif clock is None:
-            return {"ok": False, "status": 409, "detail": f"{lv.name} is not running: start it"}
-        elif do in ("run", "pause"):
-            clock.set(paused=do == "pause")
-        elif do == "warp" and isinstance(req.get("warp"), (int, float)):
-            clock.set(warp=req["warp"])
-        elif do == "tick" and req.get("tick_s") in clock.ticks:
-            clock.set(tick_s=req["tick_s"])
-        elif do == "combat" and isinstance(req.get("combat"), bool):
-            clock.set(combat=req["combat"])
-        elif do in ("restart", "stop"):
-            for sc in lv.scenarios:
-                self.world.fleets.pop(sc, None)
-                for key in [k for k in self._dismissed if k[0] == sc]:
-                    del self._dismissed[key]
-            self.world.played(lv.id, do)
-            if do == "stop":
-                del self.clocks[lv.id]
-                return {"ok": True, "clock": None}
-            clock.set(t=self.world.level_start(lv))
-        else:
-            return {"ok": False, "status": 400, "detail": "do is start, run, pause, warp (with warp), tick (with tick_s, one of the "
-                    "level's ticks), combat (with combat, true or false), restart or stop"}
-        return {"ok": True, "clock": clock.as_dict()}
+        do = req.get("do")
+        with self._lock:
+            clock = self.clocks.get(lv.id)
+            if do == "start":
+                if clock is None:
+                    self.world.played(lv.id, "start")
+                    M = self.world.minerva
+                    clock = self.clocks[lv.id] = Clock(self.world.level_start(lv), lv.warp, tick_s=M.engaged_s, ticks=M.ticks,
+                                                       combat=req.get("combat", True) is not False)
+                    if isinstance(req.get("warp"), (int, float)):
+                        clock.set(warp=req["warp"])
+            elif clock is None:
+                return {"ok": False, "status": 409, "detail": f"{lv.name} is not running: start it"}
+            elif do in ("run", "pause"):
+                clock.set(paused=do == "pause")
+            elif do == "warp" and isinstance(req.get("warp"), (int, float)):
+                clock.set(warp=req["warp"])
+            elif do == "tick" and req.get("tick_s") in clock.ticks:
+                clock.set(tick_s=req["tick_s"])
+            elif do == "combat" and isinstance(req.get("combat"), bool):
+                clock.set(combat=req["combat"])
+            elif do in ("restart", "stop"):
+                with self.world._fleet_lock:
+                    for sc in lv.scenarios:
+                        self.world.fleets.pop(sc, None)
+                        for key in [k for k in self._dismissed if k[0] == sc]:
+                            del self._dismissed[key]
+                self.world.played(lv.id, do)
+                self._shared.clear()
+                if do == "stop":
+                    del self.clocks[lv.id]
+                    return {"ok": True, "clock": None}
+                clock.set(t=self.world.level_start(lv))
+            else:
+                return {"ok": False, "status": 400, "detail": "do is start, run, pause, warp (with warp), tick (with tick_s, one of the "
+                        "level's ticks), combat (with combat, true or false), restart or stop"}
+            self._shared.clear()
+            return {"ok": True, "clock": clock.as_dict()}
 
     def clock_of(self, scenario: str | None) -> Clock | None:
         """The clock of the running level a scenario is played in, if it runs."""
         lv = self.world.level_of(scenario or "")
-        return self.clocks.get(lv.id) if lv else None
+        with self._lock:
+            return self.clocks.get(lv.id) if lv else None
 
     def at_clock(self, req: dict) -> dict:
         """A request on a running level, at its moment (what the map's clock said goes)."""
@@ -631,7 +644,9 @@ class SimHost:
         s, eph = got
         lid, clock, key = req.get("level"), None, None
         if lid is not None:
-            lv, clock = world.levels.get(lid), self.clocks.get(lid)
+            lv = world.levels.get(lid)
+            with self._lock:
+                clock = self.clocks.get(lid)
             if lv is None or clock is None or sid not in (x.id for x in lv.systems):
                 return json.dumps({"error": f"level {lid!r} is not running" if lv else f"no level {lid!r}",
                                    "system": sid, "stopped": lid})
@@ -651,38 +666,46 @@ class SimHost:
         if clock is not None:
             key = (lid, sid, side.view if side else None, req.get("player"), t, tuple(sorted(switches.items())),
                    world.version, id(fleet), fleet.book.before(t + 2e-6) if fleet is not None else 0)
-        pic = self._shared.get(key) if key is not None else None
+        with self._lock:
+            pic = self._shared.get(key) if key is not None else None
         if pic is None:
             pic = self._picture(sid, s, eph, sc, fleet, side, t, switches, req.get("player"))
             pic["fields"] = {**pic["head"], **({"clock": {"level": lid, **clock.as_dict(), "t": now}} if clock else {})}
             pic["head"] = json.dumps(pic["fields"])[:-1]
             if key is not None:
-                if len(self._shared) >= SHARED_KEPT:
-                    self._shared.pop(next(iter(self._shared)))
-                self._shared[key] = pic
-        enc = self._encoders.setdefault(conn, ShipEncoder())
+                with self._lock:
+                    if len(self._shared) >= SHARED_KEPT:
+                        self._shared.pop(next(iter(self._shared)))
+                    self._shared[key] = pic
+        with self._lock:
+            pair = self._encoders.get(conn)
+            if pair is None:
+                pair = self._encoders[conn] = (threading.Lock(), ShipEncoder())
+        enc_lock, enc = pair
         ships, full, out = {}, True, {}
         blocks = [] if req.get("binary") else None
-        if fleet is not None:
-            ships, full = enc.encode(fleet, pic["cols"], pic["names"], (sid, sc.id, world.version, id(fleet), side.view, *sorted(switches.items())),
-                                     side.alias, blocks)
-            if full or pic["tracks"] != enc.tracks:
-                out["tracks"] = enc.tracks = pic["tracks"]
-        else:
-            enc.key = None
-        if blocks is None:
-            return pic["head"] + ", " + json.dumps({"ships": ships, "full": full, **out})[1:]
-        return self._binary(pic, enc, fleet is not None, ships, full, out, blocks)
+        with enc_lock:
+            if fleet is not None:
+                ships, full = enc.encode(fleet, pic["cols"], pic["names"], (sid, sc.id, world.version, id(fleet), side.view, *sorted(switches.items())),
+                                         side.alias, blocks)
+                if full or pic["tracks"] != enc.tracks:
+                    out["tracks"] = enc.tracks = pic["tracks"]
+            else:
+                enc.key = None
+            if blocks is None:
+                return pic["head"] + ", " + json.dumps({"ships": ships, "full": full, **out})[1:]
+            return self._binary(pic, enc, fleet is not None, ships, full, out, blocks)
 
-    @staticmethod
-    def _binary(pic: dict, enc: ShipEncoder, ships_on: bool, ships: dict, full: bool, out: dict, blocks: list) -> bytes:
+    def _binary(self, pic: dict, enc: ShipEncoder, ships_on: bool, ships: dict, full: bool, out: dict, blocks: list) -> bytes:
         """The picture as its head and its numbers (encode.pack): the contacts' places and the ships'
         figures as columns, their ids only when they change."""
         if "contact_km" not in pic:
-            bare = dict(pic["fields"])
-            contacts = bare.pop("contacts")
-            pic["bare"], pic["contact_ids"] = bare, list(contacts)
-            pic["contact_km"] = np.array(list(contacts.values()), dtype=float).reshape(-1, 3)
+            with self._lock:
+                if "contact_km" not in pic:
+                    bare = dict(pic["fields"])
+                    contacts = bare.pop("contacts")
+                    pic["bare"], pic["contact_ids"] = bare, list(contacts)
+                    pic["contact_km"] = np.array(list(contacts.values()), dtype=float).reshape(-1, 3)
         head = {**pic["bare"], "ships": ships, "full": full, **out}
         if full or enc.contact_ids != pic["contact_ids"]:
             head["contact_ids"] = enc.contact_ids = pic["contact_ids"]
@@ -720,12 +743,16 @@ class SimHost:
 
     def _side(self, sc, fleet, view: str) -> Side:
         key = (sc.id, id(fleet), self.world.version, len(fleet.c.row), view)
-        got = self._sides.get(key)
-        if got is None:
+        with self._lock:
+            got = self._sides.get(key)
+            if got is not None:
+                return got
+            dismissed = self._dismissed.setdefault((sc.id, view), {})
+        built = Side(self.world, sc, fleet, view, dismissed)
+        with self._lock:
             if len(self._sides) > 32:
                 self._sides.clear()
-            got = self._sides[key] = Side(self.world, sc, fleet, view, self._dismissed.setdefault((sc.id, view), {}))
-        return got
+            return self._sides.setdefault(key, built)
 
     def _ships_at(self, fleet, t: float, own, view: str = "", friendly=None, switches: dict | None = None, knows=None):
         with fleet.lock:
@@ -764,7 +791,9 @@ class RunAhead:
     def _loop(self) -> None:
         while not self._stop:
             busy = False
-            for lid, clock in list(self.host.clocks.items()):
+            with self.host._lock:
+                clocks = list(self.host.clocks.items())
+            for lid, clock in clocks:
                 lv = self.world.levels.get(lid)
                 now = clock.now()
                 warp = 0.0 if clock.paused else clock.warp
@@ -828,7 +857,7 @@ class InlineSim:
 
 def _child(conn, config: dict, run_ahead: bool) -> None:
     from concurrent.futures import ThreadPoolExecutor
-    from .app import World
+    from .world import World
     world = World(config)
     host = SimHost(world, run_ahead)
     send = threading.Lock()
@@ -840,17 +869,27 @@ def _child(conn, config: dict, run_ahead: bool) -> None:
         except Exception as e:
             out = (rid, False, f"{type(e).__name__}: {e}")
         with send:
-            conn.send(out)
+            try:
+                conn.send(out)
+            except OSError:
+                pass
 
-    while True:
+    try:
+        while True:
+            try:
+                msg = conn.recv()
+            except (EOFError, OSError):
+                break
+            if msg is None:
+                break
+            pool.submit(answer, *msg)
+    finally:
+        pool.shutdown(wait=True)
+        host.stop()
         try:
-            msg = conn.recv()
-        except (EOFError, OSError):
-            break
-        if msg is None:
-            break
-        pool.submit(answer, *msg)
-    host.stop()
+            conn.close()
+        except OSError:
+            pass
 
 
 class ProcessSim:
@@ -864,30 +903,56 @@ class ProcessSim:
         self.proc.start()
         self._ids = itertools.count(1)
         self._waiting: dict[int, tuple] = {}
+        self._wlock = threading.Lock()
         self._send = threading.Lock()
+        self._closed = False
         self._reader = threading.Thread(target=self._read, name="sim-pipe", daemon=True)
         self._reader.start()
 
+    def _fail_all(self, reason: str) -> None:
+        with self._wlock:
+            pending = list(self._waiting.values())
+            self._waiting.clear()
+        for loop, fut in pending:
+            if not loop.is_closed():
+                loop.call_soon_threadsafe(_settle, fut, False, reason)
+
     def _read(self) -> None:
-        while True:
-            try:
-                rid, ok, out = self._conn.recv()
-            except (EOFError, OSError):
-                break
-            loop, fut = self._waiting.pop(rid, (None, None))
-            if fut is not None:
-                loop.call_soon_threadsafe(_settle, fut, ok, out)
+        try:
+            while True:
+                try:
+                    rid, ok, out = self._conn.recv()
+                except (EOFError, OSError):
+                    break
+                with self._wlock:
+                    loop, fut = self._waiting.pop(rid, (None, None))
+                if fut is not None and not loop.is_closed():
+                    loop.call_soon_threadsafe(_settle, fut, ok, out)
+        finally:
+            self._closed = True
+            self._fail_all("simulation process closed")
 
     async def call(self, kind: str, payload):
+        if self._closed:
+            raise RuntimeError("simulation process closed")
         loop = asyncio.get_running_loop()
         fut = loop.create_future()
         rid = next(self._ids)
-        self._waiting[rid] = (loop, fut)
-        with self._send:
-            self._conn.send((rid, kind, payload))
+        with self._wlock:
+            if self._closed:
+                raise RuntimeError("simulation process closed")
+            self._waiting[rid] = (loop, fut)
+        try:
+            with self._send:
+                self._conn.send((rid, kind, payload))
+        except OSError as e:
+            with self._wlock:
+                self._waiting.pop(rid, None)
+            raise RuntimeError(f"simulation pipe error: {e}") from e
         return await fut
 
     def close(self) -> None:
+        self._closed = True
         try:
             with self._send:
                 self._conn.send(None)
@@ -896,6 +961,11 @@ class ProcessSim:
         self.proc.join(timeout=5)
         if self.proc.is_alive():
             self.proc.terminate()
+        try:
+            self._conn.close()
+        except OSError:
+            pass
+        self._fail_all("simulation process closed")
 
 
 def _settle(fut, ok, out) -> None:

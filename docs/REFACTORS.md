@@ -101,6 +101,18 @@ What is left of the plan (D, E) and the tables below that were here, numbered as
 
 ## Done
 
+- **Server & client transport layer hardening** (INVA-3, 30 December): extracted `World` and pure
+  serializers into `astrum/world.py` (`SystemNotFound` handled in `astrum/app.py`) so `simhost.py`
+  and the sim child process stay free of FastAPI/Starlette; added thread-safe locking in `World`
+  (`_fleet_lock`) and `SimHost` (`_lock` for clocks/shared/sides/dismissed/encoders plus per-conn
+  encoder locks); `ProcessSim` rejects all pending futures on child exit/pipe error and shuts down
+  its worker pool cleanly; lobby `push()` broadcasts concurrently with per-socket locks and a 5 s
+  timeout instead of head-of-line blocking behind a global lock; `send_picture()` drops stale
+  in-flight frames on watch switches and logs unexpected errors; `OrderGate._forget()` prunes
+  expired `_last` and `_given` entries; proxy-aware `X-Forwarded-Proto` `Secure` cookies; client
+  `StateStream` and `LobbySocket` stop reconnecting on `4401`/`4403`, use capped exponential
+  backoff, clear timers in `close()`/`watch()`/`reopen()`, defer `/ws` until signed in, skip
+  redundant paused static frames on menus, and `encodeURIComponent` all path params.
 - **MINERVA combat AI thrashing, effective reach & disarmed benching** (INVA-2, 30 December):
   `turn-to-fire` now slews in-place via `target["turn"]` handled inside `CombatBook._stack`
   (without mutating `Classis.dir` or issuing `coast` + `face` and re-issuing `goto` every tick:

@@ -57,3 +57,12 @@ class OrderGate:
     def _forget(self, now: float) -> None:
         for k in [k for k, (t, _) in self._ids.items() if now - t > self.keep_s]:
             del self._ids[k]
+        last_ttl = max(self.repeat_s, self.keep_s)
+        for u in [u for u, (t, _, _) in self._last.items() if now - t > last_ttl]:
+            del self._last[u]
+        for u in list(self._given):
+            q = self._given[u]
+            while q and now - q[0] > self.span_s:
+                q.popleft()
+            if not q:
+                del self._given[u]
