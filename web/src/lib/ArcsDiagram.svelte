@@ -86,26 +86,30 @@
 {/if}
 
 <style>
-  .arcs { display: grid; gap: 6px; }
-  figure { margin: 0; background: color-mix(in srgb, var(--ink) 2.5%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); }
-  figcaption { padding: 5px 10px 0; font-size: 11px; color: var(--ink-2); }
-  figcaption b { color: var(--ink); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-right: 6px; }
+  .arcs { display: grid; gap: 8px; }
+  figure {
+    margin: 0; border-radius: 3px;
+    background: color-mix(in srgb, var(--void) 55%, transparent);
+    border: 1px solid var(--line);
+  }
+  figcaption { padding: 6px 10px 0; font-size: 10px; color: var(--dim); }
+  figcaption b { color: var(--ink-2); font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase; margin-right: 6px; }
   svg { display: block; width: 100%; height: auto; }
-  .axis { stroke: color-mix(in srgb, var(--ink) 12%, transparent); stroke-width: 1; }
+  .axis { stroke: var(--line); stroke-width: 1; }
   .truss { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 4 3; }
   .stern { stroke: var(--ink-2); stroke-width: 1.5; }
   .cit { fill: color-mix(in srgb, var(--ink) 85%, transparent); }
   .tick { stroke: var(--dim); }
   .lbl { fill: var(--dim); font: 10px var(--mono); }
-  .spine { fill: color-mix(in srgb, var(--fuchsia) 22%, transparent); stroke: color-mix(in srgb, var(--fuchsia) 70%, transparent); stroke-width: 0.8; }
+  .spine { fill: color-mix(in srgb, var(--fuchsia) 20%, transparent); stroke: color-mix(in srgb, var(--fuchsia) 70%, transparent); stroke-width: 0.8; }
   .spine-line { stroke: var(--fuchsia); stroke-width: 1.4; }
   .spine-t { fill: var(--fuchsia); }
   .tur-arc { fill: color-mix(in srgb, var(--cyan) 7%, transparent); stroke: color-mix(in srgb, var(--cyan) 45%, transparent); stroke-width: 0.8; stroke-dasharray: 3 3; }
   .tur { fill: var(--cyan); }
-  .opt-arc { fill: color-mix(in srgb, var(--ink) 8%, transparent); stroke: color-mix(in srgb, var(--ink) 45%, transparent); stroke-width: 0.8; }
+  .opt-arc { fill: color-mix(in srgb, var(--ink) 7%, transparent); stroke: color-mix(in srgb, var(--ink) 45%, transparent); stroke-width: 0.8; }
   .opt { fill: var(--ink); }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 11px; color: var(--ink-2); }
-  .sw { display: inline-block; width: 12px; height: 8px; margin-right: 6px; vertical-align: middle; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 10px; color: var(--ink-2); }
+  .sw { display: inline-block; width: 10px; height: 6px; margin-right: 6px; vertical-align: middle; border-radius: 1px; }
   .sw.spine { background: var(--fuchsia); }
   .sw.tur { background: var(--cyan); }
   .sw.opt { background: var(--ink); }

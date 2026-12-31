@@ -10,27 +10,54 @@
   export let onback = () => {};
 
   const TABS = [
-    { id: 'overview', label: 'Overview', icon: 'overview' },
-    { id: 'drive', label: 'Drive', icon: 'drive' },
-    { id: 'armament', label: 'Armament', icon: 'armament' },
-    { id: 'systems', label: 'Systems', icon: 'systems' },
-    { id: 'sensors', label: 'Sensors', icon: 'sensors' },
-    { id: 'lore', label: 'Lore', icon: 'lore' },
-    { id: 'open', label: 'Open', icon: 'open' },
+    { id: 'overview', label: 'Overview' },
+    { id: 'drive', label: 'Drive' },
+    { id: 'armament', label: 'Armament' },
+    { id: 'systems', label: 'Systems' },
+    { id: 'sensors', label: 'Sensors' },
+    { id: 'lore', label: 'Lore' },
+    { id: 'open', label: 'Open' },
   ];
-  let reg = null, cls = null, current = null, tier = 'rated', error = null, tab = 'overview', why = {}, mainEl;
+
+  let reg = null, cls = null, current = null, tier = 'rated', error = null, tab = 'overview', why = {};
+  let query = '', lineageFilter = 'all';
+  let mainEl, searchEl;
+
   $: if (mainEl && (tab || current)) mainEl.scrollTo(0, 0);
 
-  $: groups = reg ? group(reg) : [];
+  $: lineages = reg ? Object.entries(reg.rules.lineages).map(([id, lin]) => ({
+    id,
+    label: lin.label,
+    count: reg.classes.filter((c) => c.lineage === id).length,
+  })).filter((l) => l.count > 0) : [];
+
+  $: groups = reg ? group(reg, query, lineageFilter) : [];
   $: flat = groups.flatMap((g) => g.list);
-  function group(r) {
+  $: allClasses = reg ? group(reg, '', 'all').flatMap((g) => g.list) : [];
+
+  function group(r, qText, linId) {
+    const needle = (qText || '').trim().toLowerCase();
     const rates = [...Object.keys(r.rules.rates), null];
     const out = [];
     for (const [lid, lin] of Object.entries(r.rules.lineages)) {
+      if (linId !== 'all' && lid !== linId) continue;
       for (const rate of rates) {
-        const list = r.classes.filter((c) => c.lineage === lid && (c.rate ?? null) === rate);
-        if (list.length) out.push({ title: lin.label, first: !out.some((g) => g.lineage === lid), lineage: lid,
-                                    sub: rate ? r.rules.rates[rate].label : 'Not yet rated', list });
+        const rateLabel = rate ? r.rules.rates[rate].label : 'Not yet rated';
+        const list = r.classes.filter((c) => {
+          if (c.lineage !== lid || (c.rate ?? null) !== rate) return false;
+          if (!needle) return true;
+          const hay = [c.name, c.id, lin.label, rateLabel, ...(c.terms ?? [])].join(' ').toLowerCase();
+          return hay.includes(needle);
+        });
+        if (list.length) {
+          out.push({
+            title: lin.label,
+            first: !out.some((g) => g.lineage === lid),
+            lineage: lid,
+            sub: rateLabel,
+            list,
+          });
+        }
       }
     }
     return out;
@@ -41,6 +68,7 @@
     current = id;
     cls = await api.ship(id);
     why = {};
+    gBattery = null;
     const tiers = Object.keys(cls.aim.tiers);
     if (tiers.length && !tiers.includes(tier)) tier = tiers.includes('rated') ? 'rated' : tiers[0];
   }
@@ -48,10 +76,15 @@
   async function load() {
     try {
       reg = await api.ships();
-      if (!current || !reg.classes.some((c) => c.id === current)) await open(reg.classes.find((c) => c.id === 'papilion')?.id ?? reg.classes[0]?.id);
-      else await open(current);
+      if (!current || !reg.classes.some((c) => c.id === current)) {
+        await open(reg.classes.find((c) => c.id === 'papilion')?.id ?? reg.classes[0]?.id);
+      } else {
+        await open(current);
+      }
       error = null;
-    } catch (e) { error = 'The ship registry did not load. Is the server running?'; }
+    } catch (e) {
+      error = 'The ship registry did not load. Is the server running?';
+    }
   }
   onMount(load);
   export function refresh() { load(); }
@@ -69,11 +102,25 @@
     return { update: draw };
   }
 
-  const step = (k) => { const i = flat.findIndex((c) => c.id === current); if (flat.length) open(flat[(i + k + flat.length) % flat.length].id); };
-  const stepTab = (k) => { const i = TABS.findIndex((t) => t.id === tab); tab = TABS[(i + k + TABS.length) % TABS.length].id; };
+  const step = (k) => {
+    const list = flat.length ? flat : allClasses;
+    if (!list.length) return;
+    const i = list.findIndex((c) => c.id === current);
+    open(list[(i + k + list.length) % list.length].id);
+  };
+  const stepTab = (k) => {
+    const i = TABS.findIndex((t) => t.id === tab);
+    tab = TABS[(i + k + TABS.length) % TABS.length].id;
+  };
   function key(e) {
+    if (e.key === 'Escape') {
+      if (document.activeElement === searchEl && query) { query = ''; return; }
+      if (document.activeElement === searchEl) { searchEl.blur(); return; }
+      onback();
+      return;
+    }
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
-    if (e.key === 'Escape') onback();
+    if (e.key === '/') { e.preventDefault(); searchEl?.focus(); return; }
     if (e.key === 'ArrowDown' || e.key === 'e' || e.key === 'E') { e.preventDefault(); step(1); }
     if (e.key === 'ArrowUp' || e.key === 'q' || e.key === 'Q') { e.preventDefault(); step(-1); }
     if (e.key === 'ArrowRight') { e.preventDefault(); stepTab(1); }
@@ -86,12 +133,11 @@
   const tierLabel = (t) => reg?.rules.crew[t]?.label ?? t;
   const v = (x) => (x && x.lo != null ? (x.lo + x.hi) / 2 : null);
   const num = (x, d = 0) => (x == null || Number.isNaN(x) ? '—' : Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
-  // the Sensors tab: how far each sees a ship giving off P (reach goes as √P), a long way in AU
   const AU_KM = 149597870.7;
   const far = (km) => (km >= 0.1 * AU_KM ? `${num(km / AU_KM, km >= 10 * AU_KM ? 0 : 2)} AU` : `${num(km)} km`);
   const reachAt = (s, mw) => far(s.km * Math.sqrt(mw / s.ref_mw));
   const sweep = (s) => (s.revisit_s >= 120 ? `${num(s.revisit_s / 60)} min` : `${num(s.revisit_s)} s`);
-  const AGAINST = [['A cold hull', 0.3], ['Warm', 30], ['Burning', 30000]];
+  const AGAINST = [['Cold hull', 0.3], ['Warm', 30], ['Burning', 30000]];
   const g3 = (x) => (x && x.lo != null ? (x.lo === x.hi ? x.lo.toFixed(3) : `${x.lo.toFixed(3)}–${x.hi.toFixed(3)}`) : '—');
   const scale = (x, k) => (x && x.lo != null ? { ...x, lo: x.lo * k, hi: x.hi * k } : x);
   const loadName = (r) => `${r.load || 'hull'}, tanks ${r.tanks}`;
@@ -104,844 +150,1274 @@
   };
   const sci = (x) => (x == null ? '—' : x < 1e-3 ? x.toExponential(2).replace('e-', ' × 10⁻').replace(/(\d+)$/, (m) => [...m].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('')) : String(x));
   const toggle = (k) => (why = { ...why, [k]: !why[k] });
+  const simValue = (x, unit, digits) => (x && x.lo != null ? (digits != null ? `${num(v(x), digits)} ${unit}` : q(x, unit)) : '—');
 
   $: d = cls?.drive ?? null;
   $: called = cls ? [cls.rate_rules.label ?? '', ...cls.terms.filter((t) => t.toLowerCase() !== (cls.rate_rules.label ?? '').toLowerCase())] : [];
   $: pat = d?.pattern ?? null;
   $: heavy = d ? d.cruise?.heaviest ?? [...d.loads].sort((a, b) => (v(b.mass_t) ?? 0) - (v(a.mass_t) ?? 0))[0] ?? null : null;
   $: heavyDry = d && heavy ? d.loads.find((r) => r.load === heavy.load && r.tanks === 'dry') : null;
-
   $: lightDry = d ? [...d.loads].filter((r) => r.tanks === 'dry').sort((a, b) => (v(a.mass_t) ?? 0) - (v(b.mass_t) ?? 0))[0] ?? null : null;
   $: crew = cls ? v(pickNamed(hullRow('complement'))) : null;
-  $: attrs = cls ? [
-    { icon: 'length', label: 'Length', value: q(pickNamed(hullRow('length_m'))), unit: 'm' },
-    { icon: 'mass', label: 'Mass', value: heavy ? num(v(heavy.mass_t)) : q(pickNamed(hullRow('mass_t'))), unit: 't', sub: heavy ? 'full load' : hullRow('mass_t')?.named ? 'full' : '' },
-    { icon: 'crew', label: 'Crew', value: crew != null ? num(crew) : '—', unit: 'hands' },
-    { icon: 'shield', label: 'Citadel', value: (() => { const r = hullRow('protection_kgm2'); const x = r?.named?.citadel ?? r?.q; return x ? q(x) : '—'; })(), unit: 'kg/m²' },
+  $: openCount = cls ? cls.blanks.length + cls.findings.length : 0;
+
+  $: overviewKpis = cls ? [
+    { label: 'Thrust', value: d ? simValue(d.thrust_mn, '', 1) : '—', unit: 'MN', accent: 'violet' },
+    { label: 'Δv', value: heavy?.dv_kms ? simValue(heavy.dv_kms, '', 0) : '—', unit: 'km/s', sub: 'full load', accent: 'cyan' },
+    { label: 'Max accel', value: heavy?.accel_g ? g3(heavy.accel_g) : '—', unit: 'g', sub: 'full load', accent: 'fuchsia' },
+    { label: 'Full mass', value: heavy ? num(v(heavy.mass_t)) : q(pickNamed(hullRow('mass_t'))), unit: 't', sub: heavy ? 'tanks full' : '' },
+    { label: 'Length', value: q(pickNamed(hullRow('length_m'))), unit: 'm' },
+    { label: 'Crew', value: crew != null ? num(crew) : '—', unit: 'hands' },
+    { label: 'Citadel', value: (() => { const r = hullRow('protection_kgm2'); const x = r?.named?.citadel ?? r?.q; return x ? q(x) : '—'; })(), unit: 'kg/m²' },
   ] : [];
-  // point defence, at each range the best the canon states
+
   const pdSummary = (pd) => {
     const best = {};
     for (const p of pd) if (p.at_km != null && p.kills_per_s) best[p.at_km] = Math.max(best[p.at_km] ?? 0, v(p.kills_per_s));
-    return Object.entries(best).sort((a, b) => a[0] - b[0]).map(([km, k]) => `${num(k, k < 10 ? 1 : 0)}/s at ${num(+km)} km`).join(' · ');
+    return Object.entries(best).sort((a, b) => a[0] - b[0]).map(([km, k]) => `${num(k, k < 10 ? 1 : 0)}/s @ ${num(+km)} km`).join(' · ');
   };
   const pdDerived = (c) => {
     const sum = {};
     for (const b of c.batteries) for (const [km, k] of Object.entries(b.pd ?? {})) sum[km] = (sum[km] ?? 0) + k;
-    return Object.entries(sum).sort((a, b) => a[0] - b[0]).map(([km, k]) => `${num(k, k < 10 ? 1 : 0)}/s at ${num(+km)} km`).join(' · ');
+    return Object.entries(sum).sort((a, b) => a[0] - b[0]).map(([km, k]) => `${num(k, k < 10 ? 1 : 0)}/s @ ${num(+km)} km`).join(' · ');
   };
-  const simValue = (x, unit, digits) => (x && x.lo != null ? (digits != null ? `${num(v(x), digits)} ${unit}` : q(x, unit)) : '—');
-  $: simPrime = cls ? [
-    { icon: 'thrust', label: 'Thrust', value: d ? simValue(d.thrust_mn, 'MN', 1) : '—' },
-    { icon: 'dv', label: 'Δv', sub: 'full load', value: heavy?.dv_kms ? simValue(heavy.dv_kms, 'km/s', 0) : '—' },
-    { icon: 'accel', label: 'Most acceleration', sub: 'full load', value: heavy?.accel_g ? `${g3(heavy.accel_g)} g` : '—' },
-  ] : [];
+
   $: simGroups = cls ? [
-    { title: 'Movement', rows: d ? [
-      ['Mass, tanks dry', heavyDry ? `${num(v(heavyDry.mass_t))} t` : '—'],
-      ['Propellant', simValue(d.propellant_t, 't', 0)],
-      ['Exhaust velocity', simValue(d.exhaust_kms, 'km/s', 0)],
-      ['Most acceleration, light and dry', lightDry?.accel_g ? `${g3(lightDry.accel_g)} g` : '—'],
-      ['Cruise band', d.cruise ? `${d.cruise.band_g.lo}–${d.cruise.band_g.hi} g · ${d.cruise.reaches_top ? 'holds' : d.cruise.holds ? 'holds the floor' : 'short'}` : '—', d.cruise && !d.cruise.holds],
-    ] : [['Drive', 'not yet stated']] },
-    { title: 'Heat and signature', rows: [
-      ...(d ? [['Plume', simValue(d.jet_pw, 'PW', 2)], ['Pulse rate', simValue(d.pulse_rate_hz, 'Hz', 1)],
-               ['Hull leak, flat out', d.heat ? `${num(v(d.heat.leak_gw) * 1e3, 0)} MW` : '—']] : []),
-      ['Manes reject', d?.heat?.mane_gw ? q(d.heat.mane_gw, 'GW') : '—', d?.heat && d.heat.steady === false],
-      ['Thermal store', (() => { const r = cls.endurance.find((x) => x.key === 'thermal_store_tj'); return r ? row(r) : '—'; })()],
-      ['Armament heat, every battery firing', cls.armament_heat_mw ? `${num(cls.armament_heat_mw, 1)} MW` : '—'],
-    ] },
-    { title: 'Combat', rows: [
-      ['Aim, rated crew', cls.aim.tiers.rated ? q(cls.aim.tiers.rated, 'µrad') : '—'],
-      ['Walls, rated: citadel / silhouette', cls.walls.rated ? `${num(v(cls.walls.rated.citadel))} / ${num(v(cls.walls.rated.silhouette))} km` : '—'],
-      ['Point defence', cls.point_defence.length ? pdSummary(cls.point_defence) || '—' : pdDerived(cls) || '—'],
-    ] },
+    {
+      title: 'Mobility & Mass',
+      jump: 'drive',
+      jumpLabel: 'Drive',
+      rows: d ? [
+        ['Dry mass', heavyDry ? `${num(v(heavyDry.mass_t))} t` : '—'],
+        ['Propellant', simValue(d.propellant_t, 't', 0)],
+        ['Exhaust velocity', simValue(d.exhaust_kms, 'km/s', 0)],
+        ['Max accel (light, dry)', lightDry?.accel_g ? `${g3(lightDry.accel_g)} g` : '—'],
+        ['Cruise band', d.cruise ? `${d.cruise.band_g.lo}–${d.cruise.band_g.hi} g` : '—', d.cruise ? (d.cruise.reaches_top ? 'ok' : d.cruise.holds ? 'floor' : 'bad') : '', d.cruise ? (d.cruise.reaches_top ? 'holds' : d.cruise.holds ? 'floor' : 'short') : ''],
+      ] : [['Drive', 'not yet stated']],
+    },
+    {
+      title: 'Thermal & Signature',
+      jump: 'sensors',
+      jumpLabel: 'Sensors',
+      rows: [
+        ...(d ? [
+          ['Plume', simValue(d.jet_pw, 'PW', 2)],
+          ['Pulse rate', simValue(d.pulse_rate_hz, 'Hz', 1)],
+          ['Hull leak (flat out)', d.heat ? `${num(v(d.heat.leak_gw) * 1e3, 0)} MW` : '—'],
+        ] : []),
+        ['Manes reject', d?.heat?.mane_gw ? q(d.heat.mane_gw, 'GW') : '—', d?.heat?.mane_gw ? (d.heat.steady === false ? 'bad' : 'ok') : '', d?.heat?.mane_gw ? (d.heat.steady === false ? 'over' : 'steady') : ''],
+        ['Thermal store', (() => { const r = cls.endurance.find((x) => x.key === 'thermal_store_tj'); return r ? row(r) : '—'; })()],
+        ['Armament heat (all firing)', cls.armament_heat_mw ? `${num(cls.armament_heat_mw, 1)} MW` : '—'],
+      ],
+    },
+    {
+      title: 'Combat Envelope',
+      jump: 'armament',
+      jumpLabel: 'Armament',
+      rows: [
+        ['Aim (rated crew)', cls.aim.tiers.rated ? q(cls.aim.tiers.rated, 'µrad') : '—'],
+        ['Walls (citadel / silhouette)', cls.walls.rated ? `${num(v(cls.walls.rated.citadel))} / ${num(v(cls.walls.rated.silhouette))} km` : '—'],
+        ['Point defence', cls.point_defence.length ? pdSummary(cls.point_defence) || '—' : pdDerived(cls) || '—'],
+      ],
+    },
   ] : [];
+
+  // ---- gunnery simulator ----
   let gTarget = 'phalaena', gAspect = 'broadside', gHp = '', gBattery = null, gun = null;
-  $: gunFor = cls && reg ? { id: cls.id, target: reg.classes.some((c) => c.id === gTarget) ? gTarget : cls.id, tier, aspect: gAspect,
-                              hp: Number(gHp) > 0 ? Number(gHp) : null, battery: gBattery } : null;
+  $: gunFor = cls && reg ? {
+    id: cls.id,
+    target: reg.classes.some((c) => c.id === gTarget) ? gTarget : cls.id,
+    tier,
+    aspect: gAspect,
+    hp: Number(gHp) > 0 ? Number(gHp) : null,
+    battery: gBattery,
+  } : null;
   $: if (gunFor) loadGun(gunFor);
   async function loadGun(f) {
-    const { id, ...q } = f;
-    try { const g = await api.gunnery(id, q); if (f === gunFor) gun = g; } catch (e) { gun = null; }
+    const { id, ...params } = f;
+    try { const g = await api.gunnery(id, params); if (f === gunFor) gun = g; } catch (e) { gun = null; }
   }
   const salvosText = (n) => (n == null || n > 1e6 ? 'never' : n >= 100 ? `~${num(n, 0)}` : num(n, n >= 10 ? 0 : 1));
   const span = (s) => (s == null || s > 365 * 86400 ? '—' : s >= 5400 ? `${num(s / 3600, 1)} h` : s >= 90 ? `${num(s / 60, 0)} min` : `${num(s, 0)} s`);
   const sig = (x) => (x >= 100 ? num(x, 0) : x >= 1 ? num(x, x >= 10 ? 1 : 2) : x >= 0.001 ? num(x, 3) : x > 0 ? x.toExponential(1) : '0');
   const TAKES = { destroyed: 'destroyed', disabled: 'disabled', damaged: 'damaged' };
-  const takes = (t) => Object.entries(t ?? {}).filter(([, st]) => st).map(([k, st]) => `${k} ${TAKES[st]}`).join(' · ') || 'nothing';
+  const takeItems = (t) => Object.entries(t ?? {}).filter(([, st]) => st).map(([k, st]) => ({ k, st, label: `${k} ${TAKES[st]}` }));
 
   const engage = (b) => (b.engage?.q ? `${num(v(b.engage.q))}` : '—');
-  $: focusBat = cls?.batteries.find((b) => b.focus) ?? null;
   $: spreadOf = cls?.batteries.filter((b) => b.spread).sort((a, b) => b.focus - a.focus)[0] ?? null;
 
-  $: primary = d ? [
-    { k: 'thrust', icon: 'thrust', label: 'Thrust', value: q(d.thrust_mn, 'MN'), typed: false,
-      why: d.thrust_sized_g ? `sized to ${d.thrust_sized_g.lo} g at full load: ${d.thrust_sized_g.lo} × 9.80665 m/s² × ${num(v(heavy?.mass_t))} t`
-        : d.thrust_mn ? `typed on drives.toml [drive.${d.module_id}]${d.count > 1 ? ` × ${d.count} modules` : ''}` : 'not yet stated: give the drive thrust_mn, or the class sized_g' },
-    { k: 've', icon: 'exhaust', label: 'Exhaust velocity', value: q(d.exhaust_kms, 'km/s'), typed: d.typed.includes('exhaust_kms'),
-      why: pat ? (d.typed.includes('exhaust_kms') ? `typed on the drive; the pattern gives ${num(pat.exhaust_kms)} km/s` :
-        `ceiling ${num(pat.ceiling_kms)} km/s × √(k ${pat.k.toFixed(3)} × X ${pat.x.toFixed(4)}).  k = φ ${pat.phi} × η ${pat.eta}.  X = f(1 − c·f²)(1 + capture·n·(1 − f)) = ${pat.f} × (1 − ${pat.tamper.confinement} × ${pat.f}²) × (1 + ${pat.tamper.capture} × ${pat.n_frac} × ${(1 - pat.f).toFixed(2)})`) : 'typed on the drive' },
-    { k: 'dv', icon: 'dv', label: 'Δv, full load', value: heavy?.dv_kms ? q(heavy.dv_kms, 'km/s') : '—',
-      why: heavy?.dv_kms ? `vₑ × ln(wet ÷ dry) = ${num(v(d.exhaust_kms))} × ln(${num(v(heavy.mass_t))} ÷ ${num(v(heavyDry?.mass_t))})${d.dv_target_kms ? `; the propellant is what holds ${num(v(d.dv_target_kms))} km/s` : ''}` : 'needs propellant' },
-    { k: 'acc', icon: 'accel', label: 'Most acceleration, full load', value: heavy?.accel_g ? `${g3(heavy.accel_g)} g` : '—',
-      why: heavy?.accel_ms2 ? `thrust ÷ mass = ${num(v(d.thrust_mn), 1)} MN ÷ ${num(v(heavy.mass_t))} t = ${num(v(heavy.accel_ms2), 3)} m/s²` : '' },
-  ] : [];
-  $: other = d ? [
-    { k: 'read', label: 'Hull masses read', value: d.hull_mass === 'wet' ? 'tanks full' : 'tanks dry', why: 'what the class\'s hull.mass_t means ([drive] hull_mass)' },
-    ...(d.dv_target_kms ? [{ k: 'holds', label: 'Propellant holds', value: q(d.dv_target_kms, 'km/s'), why: 'the class\'s [drive] dv_kms, at the heaviest load' }] : []),
-    ...(pat?.rated_dv_kms ? [{ k: 'rated', label: 'Rated to', value: `${num(pat.rated_dv_kms)} km/s`, sub: d.dv_target_kms ? `on a ${num(v(d.dv_target_kms))} km/s tank` : '',
-      why: `what ${pat.mark_name} is rated to (drives.toml [mark.${pat.mark}] rated_dv_kms); the rest of the tank is reserve` }] : []),
-    { k: 'prop', label: 'Propellant, tanks full', value: q(d.propellant_t, 't'),
-      why: d.dv_target_kms ? `the tank that holds ${num(v(d.dv_target_kms))} km/s at the heaviest load: ${d.hull_mass === 'wet' ? 'M × (1 − e^(−Δv / vₑ))' : 'M × (e^(Δv / vₑ) − 1)'}` : 'typed on the class' },
-    ...(d.stores ? [
-      { k: 'fuel', label: 'Capsule fuel', value: `${num(d.stores.fuel_t)} t`, sub: Object.entries(d.stores.split_t).map(([n, t]) => `${n} ${num(t)} t`).join(' · '), why: `f ${pat.f} of the propellant; split by mass from [fuel.${pat.fuel.id}]` },
-      { k: 'tamper', label: 'Tamper', value: `${num(d.stores.tamper_t)} t`, sub: pat.tamper.name, why: 'the rest of the propellant' },
-    ] : []),
-    { k: 'flow', label: 'Mass flow, flat out', value: q(d.mass_flow_kgs, 'kg/s'), why: 'thrust ÷ exhaust velocity' },
-    { k: 'jet', label: 'Jet power', value: q(d.jet_pw, 'PW'), why: '½ × thrust × exhaust velocity: the plume, constant while she burns' },
-    { k: 'held', label: 'Full burn, held', value: d.held_burn_h ? q(scale(d.held_burn_h, 1 / 24), 'days') : '—', why: 'Δv ÷ the full-load acceleration, held by throttling as she lightens' },
-    { k: 'flat', label: 'Tanks last, flat out', value: d.full_burn_h ? q(scale(d.full_burn_h, 1 / 24), 'days') : '—', why: 'propellant ÷ mass flow, at full thrust throughout' },
-    { k: 'energy', label: 'Jet energy, whole tank', value: d.jet_energy_zj ? `${q(d.jet_energy_zj, 'ZJ')}` : '—', why: '½ × propellant × vₑ²' },
-    { k: 'rate', label: 'Ship pulse rate', value: q(d.pulse_rate_hz, 'Hz'),
-      why: d.block ? `${d.block.engines} engines × ${d.block.hz} Hz, phased: the plume stays constant` : 'typed on the drive' },
-    ...(d.block ? [
-      { k: 'eng', label: 'Per engine', value: `${num(d.block.engine_thrust_mn, 1)} MN`, bad: d.block.engine_rated_share > 1.05,
-        sub: `${num(d.block.engine_power_tw, 1)} TW${d.block.engine_rated_share ? ` · ${num(d.block.engine_rated_share * 100)}% of rated` : ''}`,
-        why: `thrust and jet power ÷ engines${pat.rated_engine_mn ? `; ${pat.mark_name} rates an engine to ${pat.rated_engine_mn} MN` : ''}` },
-      { k: 'pellet', label: 'Pellet', value: `${num(d.block.pellet_kg, 3)} kg`, why: 'mass flow ÷ ship pulse rate' },
-      { k: 'pulse', label: 'Energy per pulse', value: `${num(d.block.pulse_tj, 1)} TJ`, sub: `${num(d.block.pulse_t_tnt)} t TNT`, why: 'jet power ÷ ship pulse rate' },
-      { k: 'pulses', label: 'Pulses per engine, whole tank', value: num(d.block.pulses_per_engine), why: 'held burn × reactions per engine per second' },
-    ] : []),
-    ...(d.stores?.pbar_mg ? [
-      { k: 'pbar', label: 'Antiprotons', value: `${num(d.stores.pbar_mg, 3)} mg`, sub: `${num(d.stores.bunker_share * 100, 1)}% of the bunker`, why: `capsule fuel × ${pat.fuel.pbar_mg_per_t} mg per tonne` },
-      { k: 'burns', label: 'Burns per bunker', value: num(d.stores.burns_per_bunker, 2), why: `the ${d.stores.bunker_mg} mg standard bunker ÷ antiprotons per tank` },
-      { k: 'vol', label: 'Tank volume', value: `${num(d.stores.volume_m3)} m³`, why: `fuel at ${pat.fuel.density_tm3} t/m³, tamper at ${pat.tamper.density_tm3} t/m³` },
-    ] : []),
-    ...(d.heat ? [
-      { k: 'leak', label: 'Hull leak, flat out', value: `${num(v(d.heat.leak_gw) * 1e3, 1)} MW`, sub: `share ${sci(v(d.hull_heat_fraction))}`, why: 'jet power × the mark\'s hull heat share' },
-      ...(d.heat.mane_gw ? [
-        { k: 'mane', label: 'Mane capacity', value: q(d.heat.mane_gw, 'GW'), sub: d.heat.steady ? 'holds' : 'over', bad: !d.heat.steady, why: 'what the manes reject while she burns ([endurance] mane_gw)' },
-        { k: 'maxleak', label: 'Most hull heat share', value: sci(v(d.heat.max_fraction)), why: 'mane capacity ÷ jet power' },
-      ] : []),
-      { k: 'fills', label: 'Store full after', value: d.heat.fills_h ? q(d.heat.fills_h, 'h') : d.heat.steady ? 'never: the manes keep up' : '—',
-        why: d.heat.mane_gw ? 'thermal store ÷ (leak − mane)' : 'thermal store ÷ leak' },
-    ] : []),
+  // ---- Drive categorized telemetry ----
+  $: primaryDrive = d ? [
+    {
+      k: 'thrust', label: 'Thrust', value: q(d.thrust_mn, 'MN'), typed: false,
+      why: d.thrust_sized_g
+        ? `sized to ${d.thrust_sized_g.lo} g at full load: ${d.thrust_sized_g.lo} × 9.80665 m/s² × ${num(v(heavy?.mass_t))} t`
+        : d.thrust_mn ? `typed on drives.toml [drive.${d.module_id}]${d.count > 1 ? ` × ${d.count} modules` : ''}` : 'not yet stated: give the drive thrust_mn, or the class sized_g',
+    },
+    {
+      k: 've', label: 'Exhaust velocity', value: q(d.exhaust_kms, 'km/s'), typed: d.typed.includes('exhaust_kms'),
+      why: pat ? (d.typed.includes('exhaust_kms')
+        ? `typed on the drive; the pattern gives ${num(pat.exhaust_kms)} km/s`
+        : `ceiling ${num(pat.ceiling_kms)} km/s × √(k ${pat.k.toFixed(3)} × X ${pat.x.toFixed(4)}). k = φ ${pat.phi} × η ${pat.eta}. X = f(1 − c·f²)(1 + capture·n·(1 − f)) = ${pat.f} × (1 − ${pat.tamper.confinement} × ${pat.f}²) × (1 + ${pat.tamper.capture} × ${pat.n_frac} × ${(1 - pat.f).toFixed(2)})`)
+        : 'typed on the drive',
+    },
+    {
+      k: 'dv', label: 'Δv (full load)', value: heavy?.dv_kms ? q(heavy.dv_kms, 'km/s') : '—',
+      why: heavy?.dv_kms
+        ? `vₑ × ln(wet ÷ dry) = ${num(v(d.exhaust_kms))} × ln(${num(v(heavy.mass_t))} ÷ ${num(v(heavyDry?.mass_t))})${d.dv_target_kms ? `; propellant sized to hold ${num(v(d.dv_target_kms))} km/s` : ''}`
+        : 'needs propellant',
+    },
+    {
+      k: 'acc', label: 'Max accel (full load)', value: heavy?.accel_g ? `${g3(heavy.accel_g)} g` : '—',
+      why: heavy?.accel_ms2 ? `thrust ÷ mass = ${num(v(d.thrust_mn), 1)} MN ÷ ${num(v(heavy.mass_t))} t = ${num(v(heavy.accel_ms2), 3)} m/s²` : '',
+    },
   ] : [];
 
-  // ---- icons: one stroke family, drawn in a 24 box -----------------------------------------------
-  const ICONS = {
-    overview: 'M4 5h16v14H4zM4 9h16M9 9v10',
-    drive: 'M3 12h7l2-4 2 8 2-4h5M3 7v10',
-    armament: 'M4 20L18 6M14 4l6 6M6 14l4 4M4 4l4 4',
-    systems: 'M12 3v3M12 18v3M3 12h3M18 12h3M7 7l2 2M15 15l2 2M7 17l2-2M15 9l2-2M12 9a3 3 0 100 6 3 3 0 000-6z',
-    lore: 'M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6',
-    sensors: 'M2 12c3-5 17-5 20 0-3 5-17 5-20 0zM12 9a3 3 0 100 6 3 3 0 000-6z',
-    open: 'M12 4l9 16H3zM12 10v4M12 17v.5',
-    length: 'M3 9h18v6H3zM7 9v3M11 9v3M15 9v3M19 9v3',
-    mass: 'M8 8h8l3 12H5zM10 8a2 2 0 114 0',
-    accel: 'M4 6l6 6-6 6M12 6l6 6-6 6',
-    dv: 'M12 4l9 16H3z',
-    thrust: 'M12 3l4 8h-3v10h-2V11H8z',
-    exhaust: 'M3 12h12M11 7l5 5-5 5M18 7v10',
-    crew: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-4 4-6 8-6s7 2 8 6',
-    shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
-    heat: 'M12 3c3 4 5 6 5 10a5 5 0 01-10 0c0-2 1-3 2-5 0 2 1 3 2 3 0-3 0-5 1-8z',
-  };
+  $: driveSections = d ? [
+    {
+      title: 'Tankage & Stores',
+      items: [
+        { k: 'read', label: 'Hull masses read', value: d.hull_mass === 'wet' ? 'tanks full' : 'tanks dry', why: 'what the class\'s hull.mass_t means ([drive] hull_mass)' },
+        ...(d.dv_target_kms ? [{ k: 'holds', label: 'Propellant holds', value: q(d.dv_target_kms, 'km/s'), why: 'the class\'s [drive] dv_kms, at the heaviest load' }] : []),
+        ...(pat?.rated_dv_kms ? [{ k: 'rated', label: 'Rated to', value: `${num(pat.rated_dv_kms)} km/s`, sub: d.dv_target_kms ? `on ${num(v(d.dv_target_kms))} km/s tank` : '',
+          why: `what ${pat.mark_name} is rated to (drives.toml [mark.${pat.mark}] rated_dv_kms); the rest is reserve` }] : []),
+        { k: 'prop', label: 'Propellant (full)', value: q(d.propellant_t, 't'),
+          why: d.dv_target_kms ? `tank that holds ${num(v(d.dv_target_kms))} km/s at heaviest load: ${d.hull_mass === 'wet' ? 'M × (1 − e^(−Δv / vₑ))' : 'M × (e^(Δv / vₑ) − 1)'}` : 'typed on the class' },
+        ...(d.stores ? [
+          { k: 'fuel', label: 'Capsule fuel', value: `${num(d.stores.fuel_t)} t`, sub: Object.entries(d.stores.split_t).map(([n, t]) => `${n} ${num(t)} t`).join(' · '), why: `f ${pat.f} of propellant; split by mass from [fuel.${pat.fuel.id}]` },
+          { k: 'tamper', label: 'Tamper', value: `${num(d.stores.tamper_t)} t`, sub: pat.tamper.name, why: 'the rest of the propellant' },
+        ] : []),
+        ...(d.stores?.pbar_mg ? [
+          { k: 'pbar', label: 'Antiprotons', value: `${num(d.stores.pbar_mg, 3)} mg`, sub: `${num(d.stores.bunker_share * 100, 1)}% of bunker`, why: `capsule fuel × ${pat.fuel.pbar_mg_per_t} mg per tonne` },
+          { k: 'burns', label: 'Burns per bunker', value: num(d.stores.burns_per_bunker, 2), why: `${d.stores.bunker_mg} mg standard bunker ÷ antiprotons per tank` },
+          { k: 'vol', label: 'Tank volume', value: `${num(d.stores.volume_m3)} m³`, why: `fuel at ${pat.fuel.density_tm3} t/m³, tamper at ${pat.tamper.density_tm3} t/m³` },
+        ] : []),
+      ],
+    },
+    {
+      title: 'Burn & Energetics',
+      items: [
+        { k: 'flow', label: 'Mass flow (flat out)', value: q(d.mass_flow_kgs, 'kg/s'), why: 'thrust ÷ exhaust velocity' },
+        { k: 'jet', label: 'Jet power', value: q(d.jet_pw, 'PW'), why: '½ × thrust × exhaust velocity: the plume, constant while burning' },
+        { k: 'held', label: 'Full burn (held)', value: d.held_burn_h ? q(scale(d.held_burn_h, 1 / 24), 'days') : '—', why: 'Δv ÷ full-load acceleration, held by throttling as she lightens' },
+        { k: 'flat', label: 'Tanks last (flat out)', value: d.full_burn_h ? q(scale(d.full_burn_h, 1 / 24), 'days') : '—', why: 'propellant ÷ mass flow, at full thrust throughout' },
+        { k: 'energy', label: 'Jet energy (whole tank)', value: d.jet_energy_zj ? q(d.jet_energy_zj, 'ZJ') : '—', why: '½ × propellant × vₑ²' },
+      ],
+    },
+    ...(d.block || d.pulse_rate_hz ? [{
+      title: 'Pulse & Engine Block',
+      items: [
+        { k: 'rate', label: 'Ship pulse rate', value: q(d.pulse_rate_hz, 'Hz'),
+          why: d.block ? `${d.block.engines} engines × ${d.block.hz} Hz, phased: plume stays constant` : 'typed on the drive' },
+        ...(d.block ? [
+          { k: 'eng', label: 'Per engine', value: `${num(d.block.engine_thrust_mn, 1)} MN`, bad: d.block.engine_rated_share > 1.05,
+            sub: `${num(d.block.engine_power_tw, 1)} TW${d.block.engine_rated_share ? ` · ${num(d.block.engine_rated_share * 100)}% rated` : ''}`,
+            why: `thrust and jet power ÷ engines${pat.rated_engine_mn ? `; ${pat.mark_name} rates an engine to ${pat.rated_engine_mn} MN` : ''}` },
+          { k: 'pellet', label: 'Pellet mass', value: `${num(d.block.pellet_kg, 3)} kg`, why: 'mass flow ÷ ship pulse rate' },
+          { k: 'pulse', label: 'Energy per pulse', value: `${num(d.block.pulse_tj, 1)} TJ`, sub: `${num(d.block.pulse_t_tnt)} t TNT`, why: 'jet power ÷ ship pulse rate' },
+          { k: 'pulses', label: 'Pulses / engine (tank)', value: num(d.block.pulses_per_engine), why: 'held burn × reactions per engine per second' },
+        ] : []),
+      ],
+    }] : []),
+    ...(d.heat ? [{
+      title: 'Thermal Balance',
+      items: [
+        { k: 'leak', label: 'Hull leak (flat out)', value: `${num(v(d.heat.leak_gw) * 1e3, 1)} MW`, sub: `share ${sci(v(d.hull_heat_fraction))}`, why: 'jet power × mark\'s hull heat share' },
+        ...(d.heat.mane_gw ? [
+          { k: 'mane', label: 'Mane capacity', value: q(d.heat.mane_gw, 'GW'), sub: d.heat.steady ? 'holds' : 'over', bad: !d.heat.steady, why: 'what the manes reject while burning ([endurance] mane_gw)' },
+          { k: 'maxleak', label: 'Max hull heat share', value: sci(v(d.heat.max_fraction)), why: 'mane capacity ÷ jet power' },
+        ] : []),
+        { k: 'fills', label: 'Store full after', value: d.heat.fills_h ? q(d.heat.fills_h, 'h') : d.heat.steady ? 'never (manes keep up)' : '—',
+          why: d.heat.mane_gw ? 'thermal store ÷ (leak − mane)' : 'thermal store ÷ leak' },
+      ],
+    }] : []),
+  ] : [];
 </script>
 
 <svelte:window on:keydown={key} />
 
 <div class="reg" data-ui>
-  <header class="top">
-    <svg class="logo" viewBox="0 0 40 32" aria-hidden="true"><path d="M20 2l9 9-9 9-9-9zM6 18l7 7-7 7M34 18l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" /></svg>
+  <!-- Top tactical bar -->
+  <header class="topbar glass rise">
+    <button class="back" on:click={onback} title="Back to the menu (Esc)">◂ Menu</button>
     <div class="crumb">
-      <p><span class="sl">//</span> Ship registry <span class="sl">/</span> {#if tab !== 'overview'}{cls?.name ?? '…'} <span class="sl">/</span> {/if} <b>{TABS.find((t) => t.id === tab).label}</b></p>
-      <div class="code"><i class="bars"></i><span>{cls?.builder ?? 'Builder not stated'} · {cls?.lineage_rules?.label ?? 'CLASSIS'} · {cls?.file ?? ''}</span></div>
+      <span class="sl">//</span>
+      <span>Ship registry</span>
+      {#if cls}
+        <span class="sl">/</span>
+        <span class="lin">{cls.lineage_rules?.label ?? cls.lineage}</span>
+        <span class="sl">/</span>
+        <b>{cls.name}</b>
+      {/if}
     </div>
-    <button class="close" on:click={onback} title="Back to the menu (Esc)"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg></button>
+    <div class="meta-r">
+      {#if cls?.file}<span class="file" title="{cls.builder ?? 'Builder not stated'} · data/ships/classes/{cls.file}">{cls.file}</span>{/if}
+      <span class="keys"><kbd>/</kbd> find · <kbd>Q</kbd><kbd>E</kbd> class · <kbd>1</kbd>–<kbd>7</kbd> tab · <kbd>Esc</kbd> back</span>
+    </div>
   </header>
 
-  <aside class="roster rise">
-    {#if error}<p class="err">{error}</p>{/if}
-    {#each groups as g}
-      {#if g.first}<h3>{g.title}</h3>{/if}
-      <h4>{g.sub}</h4>
-      {#each g.list as c (c.id)}
-        <button class="ship" class:on={c.id === current} on:click={() => open(c.id)}>
-          {#if style}<canvas use:symbol={{ sym: c.symbol, size: 12, color: c.id === current ? style.palette.cyan : null }}></canvas>{/if}
-          <span class="nm">{c.name}</span>
-          <span class="tm">{c.terms.slice(0, 2).join(' · ') || '—'}</span>
-          {#if c.errors}<span class="flag ex">{c.errors}</span>{:else if c.blanks}<span class="flag" title="figures not yet stated">{c.blanks}</span>{/if}
-        </button>
-      {/each}
-    {/each}
-    <p class="keys"><kbd>Q</kbd><kbd>E</kbd> class · <kbd>1</kbd>–<kbd>7</kbd> tab · <kbd>Esc</kbd> back</p>
-  </aside>
+  <div class="workspace">
+    <!-- Left roster glass rail -->
+    <aside class="roster glass framed rise" style="--delay:40ms">
+      <div class="roster-head">
+        <p class="strip"><b>//</b>Classes<span>{flat.length}{#if reg && flat.length !== reg.classes.length} / {reg.classes.length}{/if}</span></p>
+        <div class="search-box">
+          <input bind:this={searchEl} bind:value={query} placeholder="Filter name, role, rate…" aria-label="Filter ship classes" />
+          {#if query}<button class="clr" on:click={() => (query = '')} title="Clear filter">×</button>{/if}
+        </div>
+        {#if lineages.length > 1}
+          <div class="filters">
+            <button class:on={lineageFilter === 'all'} on:click={() => (lineageFilter = 'all')}>All</button>
+            {#each lineages as l (l.id)}
+              <button class:on={lineageFilter === l.id} on:click={() => (lineageFilter = l.id)}>{l.label}</button>
+            {/each}
+          </div>
+        {/if}
+      </div>
 
-  <nav class="rail rise" style="--delay:160ms">
-    {#each TABS as t, i}
-      <button class:on={tab === t.id} on:click={() => (tab = t.id)} title="{t.label} ({i + 1})">
-        <i class="no">0{i + 1}</i>
-        <svg viewBox="0 0 24 24"><path d={ICONS[t.icon]} /></svg>
-        <span>{t.label}</span>
-        {#if t.id === 'open' && cls && (cls.blanks.length || cls.findings.length)}<b class="dot">{cls.blanks.length + cls.findings.length}</b>{/if}
-      </button>
-    {/each}
-  </nav>
+      <div class="scroll">
+        {#if error}<p class="err">{error}</p>{/if}
+        {#if !groups.length && reg}
+          <p class="empty-sm">No classes match "{query}".</p>
+        {/if}
+        {#each groups as g}
+          {#if g.first && lineageFilter === 'all'}<h3>{g.title}</h3>{/if}
+          <h4>{g.sub}</h4>
+          {#each g.list as c (c.id)}
+            <button class="ship" class:on={c.id === current} on:click={() => open(c.id)}>
+              {#if style}<canvas use:symbol={{ sym: c.symbol, size: 12, color: c.id === current ? style.palette.cyan : null }}></canvas>{/if}
+              <span class="nm">{c.name}</span>
+              <span class="tm">{c.terms.slice(0, 2).join(' · ') || '—'}</span>
+              {#if c.errors}
+                <span class="flag ex" title="{c.errors} errors">{c.errors}</span>
+              {:else if c.blanks}
+                <span class="flag" title="{c.blanks} figures not yet stated">{c.blanks}</span>
+              {/if}
+            </button>
+          {/each}
+        {/each}
+      </div>
+    </aside>
 
-  <main class="rise" style="--delay:80ms" bind:this={mainEl}>
-    {#if cls}
-      <!-- ============================== OVERVIEW ============================== -->
-      {#if tab === 'overview'}
-        <div class="ov">
-          <section class="ov-l">
-            <div class="ident">
-              <div class="sym">{#if style}<canvas use:symbol={{ sym: cls.symbol, size: 30 }}></canvas>{/if}</div>
-              <div>
+    <!-- Right dossier glass panel -->
+    <section class="dossier glass framed rise" style="--delay:80ms">
+      {#if cls}
+        <!-- Pinned dossier identity & tab strip -->
+        <div class="dossier-head">
+          <div class="ident-bar">
+            <div class="sym">{#if style}<canvas use:symbol={{ sym: cls.symbol, size: 22 }}></canvas>{/if}</div>
+            <div class="ident-txt">
+              <div class="title-row">
                 <h1>{cls.name}</h1>
+                <div class="chips">
+                  {#each called as term, i}
+                    <span class:blank={!term} class:hl={i === 0 && cls.rate}>{term || 'Not yet rated'}</span>
+                  {/each}
+                  {#if cls.prototype?.length}
+                    <span class="proto" title="Not canon: {cls.prototype.join(', ')} ({reg.rules.prototype?.file})">Prototype</span>
+                  {/if}
+                </div>
+              </div>
+              <p class="subline">
                 {#if cls.genus || cls.epithet}
-                  <p class="bin"><b>{cls.genus?.word ?? ''}</b> {cls.genus?.meaning ?? ''} <span>·</span> <b>{cls.epithet?.word ?? ''}</b> {cls.epithet?.meaning ?? ''}</p>
+                  <b>{cls.genus?.word ?? ''}</b> <i>{cls.genus?.meaning ?? ''}</i> · <b>{cls.epithet?.word ?? ''}</b> <i>{cls.epithet?.meaning ?? ''}</i>
+                {/if}
+                {#if (cls.genus || cls.epithet) && cls.builder} <span class="sep">|</span> {/if}
+                {#if cls.builder}<span>{cls.builder}</span>{/if}
+              </p>
+            </div>
+          </div>
+
+          <div class="tabs" role="tablist">
+            {#each TABS as t, i}
+              <button role="tab" aria-selected={tab === t.id} class:on={tab === t.id} on:click={() => (tab = t.id)} title="{t.label} ({i + 1})">
+                <i class="no">0{i + 1}</i>
+                <span>{t.label}</span>
+                {#if t.id === 'open' && openCount}<b class="badge" class:warn={cls.findings.some((f) => f.level === 'error')}>{openCount}</b>{/if}
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <!-- Scrollable tab body -->
+        <div class="body scroll" bind:this={mainEl}>
+          <!-- ============================== 01 OVERVIEW ============================== -->
+          {#if tab === 'overview'}
+            {#if cls.summary || cls.in_classis || cls.places.length}
+              <div class="lead-band">
+                {#if cls.summary}<p class="summary">{cls.summary}</p>{/if}
+                {#if cls.in_classis || cls.places.length}
+                  <p class="desig">
+                    {#if cls.in_classis}<span><b>{num(v(cls.in_classis))}</b> in a Classis <small>({q(cls.in_classis)})</small></span>{/if}
+                    {#if cls.in_classis && cls.places.length}<i class="dot-sep">·</i>{/if}
+                    {#if cls.places.length}<span>{cls.places.join(' · ')}</span>{/if}
+                  </p>
+                {/if}
+              </div>
+            {/if}
+
+            <!-- KPI Strip: every headline figure once -->
+            <div class="kpi-strip">
+              {#each overviewKpis as k}
+                <div class="kpi" style={k.accent ? `--ka: var(--${k.accent})` : ''}>
+                  <span class="klb">{k.label}</span>
+                  <div class="kval"><b class:blank={k.value === '—'}>{k.value}</b>{#if k.value !== '—' && k.unit}<small>{k.unit}</small>{/if}</div>
+                  {#if k.sub}<span class="ksub">{k.sub}</span>{/if}
+                </div>
+              {/each}
+            </div>
+
+            <div class="ov-grid">
+              <!-- Left: Armament + Firing Arcs + Drive summary -->
+              <div class="col">
+                {#if cls.batteries.length}
+                  <section class="panel-sec">
+                    <div class="sec-h"><span><b>//</b>Armament</span><button class="more" on:click={() => (tab = 'armament')}>Full gunnery ▸</button></div>
+                    <div class="arm-list">
+                      {#each [...cls.batteries].sort((a, b) => b.focus - a.focus) as b}
+                        <button class="arm-row" class:focus={b.focus} on:click={() => (tab = 'armament')} title={b.engage ? `engages at ${engage(b)} km: ${b.engage.how}` : 'engagement range not yet stated'}>
+                          <span class="mk">{b.mark}</span>
+                          <div class="arm-info">
+                            <span class="arm-lb">{b.label}{#if b.focus}<i class="pill f">focus</i>{/if}</span>
+                            <span class="arm-as">{b.assembly ?? b.kind}{b.count != null ? ` · × ${b.count}` : ''}</span>
+                          </div>
+                          <span class="arm-rng"><b class:blank={!b.engage}>{engage(b)}</b>{#if b.engage}<small>km</small>{/if}</span>
+                        </button>
+                      {/each}
+                    </div>
+                  </section>
+                {/if}
+
+                {#if cls.layout}
+                  <section class="panel-sec">
+                    <div class="sec-h"><span><b>//</b>Layout &amp; Firing Arcs</span><button class="more" on:click={() => (tab = 'armament')}>Armament ▸</button></div>
+                    <ArcsDiagram {cls} />
+                  </section>
+                {/if}
+
+                {#if d}
+                  <section class="panel-sec">
+                    <div class="sec-h"><span><b>//</b>Propulsion Pattern</span><button class="more" on:click={() => (tab = 'drive')}>Drive bench ▸</button></div>
+                    <div class="chips tight">
+                      <span class="hl">{pat ? `${pat.mark_name} ${pat.mark_label ?? ''}`.trim() : d.module.name}</span>
+                      {#if pat}<span>{pat.mix_name}</span>{/if}
+                      {#if pat?.block_name}<span>{pat.block_name}</span>{/if}
+                      {#if pat}<span>{pat.fuel.name.split(' ')[0]} / {pat.tamper.name}</span>{/if}
+                    </div>
+                  </section>
+                {/if}
+              </div>
+
+              <!-- Right: Categorized Simulation Telemetry -->
+              <div class="col">
+                {#each simGroups as g}
+                  <section class="panel-sec">
+                    <div class="sec-h"><span><b>//</b>{g.title}</span><button class="more" on:click={() => (tab = g.jump)}>{g.jumpLabel} ▸</button></div>
+                    <dl class="kv">
+                      {#each g.rows as [label, value, status, tag], i}
+                        <div class="kv-r" class:band={i % 2}>
+                          <dt>{label}</dt>
+                          <dd class:blank={value === '—'}>
+                            {#if tag}<i class="pill {status}">{tag}</i>{/if}
+                            <span>{value}</span>
+                          </dd>
+                        </div>
+                      {/each}
+                    </dl>
+                  </section>
+                {/each}
+              </div>
+            </div>
+
+          <!-- ============================== 02 DRIVE ============================== -->
+          {:else if tab === 'drive'}
+            {#if !d}
+              <p class="empty">No drive yet. Give the class a <code>[drive]</code> naming a module in <code>data/ships/drives.toml</code>.</p>
+            {:else}
+              <!-- Pattern strip -->
+              <div class="kpi-strip four">
+                {#if pat}
+                  <div class="kpi" style="--ka: var(--fuchsia)" title={pat.designation ?? ''}>
+                    <span class="klb">Drive pattern</span>
+                    <div class="kval"><b>{pat.mark_name}</b></div>
+                    <span class="ksub">{pat.designation ?? pat.mark_label ?? ''}</span>
+                  </div>
+                  <div class="kpi" style="--ka: var(--cyan)">
+                    <span class="klb">Stores mix</span>
+                    <div class="kval"><b>f {pat.f}</b></div>
+                    <span class="ksub">{pat.mix_name}</span>
+                  </div>
+                  {#if d.block}
+                    <div class="kpi">
+                      <span class="klb">Engine block</span>
+                      <div class="kval"><b>{d.block.engines}</b><small>@ {d.block.hz} Hz</small></div>
+                      <span class="ksub">{pat.block_name}</span>
+                    </div>
+                  {/if}
+                  <div class="kpi">
+                    <span class="klb">Reaction mass</span>
+                    <div class="kval"><b>{pat.fuel.name.split(' ')[0]}</b></div>
+                    <span class="ksub">in {pat.tamper.name.toLowerCase()}</span>
+                  </div>
+                {:else}
+                  <div class="kpi" style="--ka: var(--fuchsia)">
+                    <span class="klb">Typed drive</span>
+                    <div class="kval"><b>{d.module.name}</b></div>
+                    <span class="ksub">figures typed on drive</span>
+                  </div>
+                {/if}
+              </div>
+
+              <!-- Primary telemetry with interactive derivations -->
+              <section class="panel-sec">
+                <div class="sec-h"><span><b>//</b>Primary Output</span><span class="hint">Click ? for derivation</span></div>
+                <div class="prim-grid">
+                  {#each primaryDrive as s}
+                    <div class="prim-card">
+                      <div class="prim-top">
+                        <span class="klb">{s.label}{#if s.typed}<i class="pill c">typed</i>{/if}</span>
+                        <button class="q" class:on={why[s.k]} on:click={() => toggle(s.k)} title="How this is worked out">?</button>
+                      </div>
+                      <b class="pval" class:blank={s.value === '—'}>{s.value}</b>
+                      {#if why[s.k]}<p class="why">{s.why}</p>{/if}
+                    </div>
+                  {/each}
+                </div>
+              </section>
+
+              <!-- 4 Categorized Engineering Sub-panels -->
+              <div class="two-grid">
+                {#each driveSections as sec}
+                  <section class="panel-sec">
+                    <div class="sec-h"><span><b>//</b>{sec.title}</span></div>
+                    <div class="stat-list">
+                      {#each sec.items as s, i}
+                        <div class="stat-r" class:band={i % 2}>
+                          <span class="slb">{s.label}</span>
+                          {#if s.sub}<span class="ssub">{s.sub}</span>{/if}
+                          <b class:blank={s.value === '—'} class:bad={s.bad}>{s.value}</b>
+                          <button class="q" class:on={why[s.k]} on:click={() => toggle(s.k)} title="How this is worked out">?</button>
+                        </div>
+                        {#if why[s.k]}<p class="why">{s.why}</p>{/if}
+                      {/each}
+                    </div>
+                  </section>
+                {/each}
+              </div>
+
+              <!-- Load envelope + cruise verdict -->
+              {#if d.loads.length}
+                <section class="panel-sec">
+                  <div class="sec-h"><span><b>//</b>By Load</span></div>
+                  <table>
+                    <thead><tr><th>Load</th><th class="r">Mass</th><th class="r">Max accel</th><th class="r">m/s²</th><th class="r">Δv in tanks</th><th class="r">Per 100 km/s</th></tr></thead>
+                    <tbody>
+                      {#each d.loads as r, i}
+                        <tr class:band={i % 2} class:hl={r === heavy}>
+                          <td>{loadName(r)}</td>
+                          <td class="r">{q(r.mass_t, 't')}</td>
+                          <td class="r strong">{g3(r.accel_g)} g</td>
+                          <td class="r dim">{q(r.accel_ms2, 'm/s²')}</td>
+                          <td class="r">{r.dv_kms ? q(r.dv_kms, 'km/s') : '—'}</td>
+                          <td class="r">{r.per_100kms_t ? q(r.per_100kms_t, 't') : '—'}</td>
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                  {#if d.cruise}
+                    {@const c = d.cruise}
+                    <p class="verdict" class:ok={c.reaches_top} class:short={!c.holds}>
+                      <b>Cruise {c.band_g.lo}–{c.band_g.hi} g</b>
+                      {#if c.reaches_top}holds the whole band at her heaviest ({loadName(c.heaviest)}).
+                      {:else if c.holds}holds the floor at her heaviest ({loadName(c.heaviest)}, {g3(c.heaviest.accel_g)} g), not the top.
+                      {:else}at her heaviest ({loadName(c.heaviest)}) she makes only {g3(c.heaviest.accel_g)} g.{/if}
+                      Required thrust: {q(c.thrust_needed_mn, 'MN')}.
+                    </p>
+                  {/if}
+                </section>
+              {/if}
+
+              <!-- Mark ladder -->
+              {#if d.ladder.length}
+                <section class="panel-sec">
+                  <div class="sec-h"><span><b>//</b>Mark Ladder</span><span class="hint">A: same tank · B: tank holding {num(d.ladder_dv_kms)} km/s</span></div>
+                  <table>
+                    <thead><tr><th>Mark</th><th class="r">k</th><th class="r">Exhaust</th><th class="r">A: Δv</th><th class="r">B: propellant</th><th class="r">B: dry</th></tr></thead>
+                    <tbody>
+                      {#each d.ladder as r, i}
+                        <tr class:band={i % 2} class:cur={r.current}>
+                          <td>{#if r.current}<i class="pip"></i>{/if}<b>{r.name}</b> <span class="dim">{r.label ?? ''}</span></td>
+                          <td class="r">{r.k.toFixed(3)}</td>
+                          <td class="r">{num(r.exhaust_kms)} km/s</td>
+                          <td class="r strong">{num(r.dv_same_tank_kms)} km/s</td>
+                          <td class="r">{num(r.propellant_held_t)} t</td>
+                          <td class="r dim">{num(r.dry_held_t)} t</td>
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                  <p class="note">Refit via <code>mark</code> on <code>[drive.{d.module_id}]</code>; preview with <code>python tools/drive_bench.py {cls.id} --mark mk3</code>.</p>
+                </section>
+              {/if}
+            {/if}
+
+          <!-- ============================== 03 ARMAMENT ============================== -->
+          {:else if tab === 'armament'}
+            {#if Object.keys(cls.aim.tiers).length}
+              <section class="panel-sec">
+                <div class="sec-h">
+                  <span><b>//</b>Aim &amp; Effective Reach</span>
+                  <span class="hint">Beam fixed by ship · aim set by crew</span>
+                </div>
+                <div class="ctrl-bar">
+                  <div class="seg">
+                    {#each Object.entries(cls.aim.tiers) as [t, a]}
+                      <button class:on={t === tier} on:click={() => (tier = t)}>{tierLabel(t)} <i>{q(a, 'µrad')}</i></button>
+                    {/each}
+                  </div>
+                  {#if cls.aim.demasted}<span class="ctrl-note">de-masted <b>{q(cls.aim.demasted, 'µrad')}</b></span>{/if}
+                  {#if cls.walls[tier]}
+                    <span class="ctrl-note">walls: citadel <b>{q(cls.walls[tier].citadel, 'km')}</b> · silhouette <b>{q(cls.walls[tier].silhouette, 'km')}</b></span>
+                  {/if}
+                </div>
+                <table>
+                  <thead><tr><th>Effect</th><th class="r">Beam carries</th><th class="r">{tierLabel(tier)} crew reaches</th><th>Limited by</th></tr></thead>
+                  <tbody>
+                    {#each cls.reach as r, i}
+                      <tr class:band={i % 2}>
+                        <td>{r.label}</td>
+                        <td class="r">{r.beam === 'aim' ? 'past every wall' : q(r.beam, 'km')}</td>
+                        <td class="r strong">{q(r.by_tier[tier]?.q, 'km')}</td>
+                        <td>
+                          {#if r.by_tier[tier]?.set_by}
+                            <span class="pill" class:c={r.by_tier[tier]?.set_by === 'aim'}>{r.by_tier[tier].set_by}</span>
+                          {/if}
+                        </td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+                {#if cls.reach_from && cls.reach_from !== 'class'}<p class="note">Beam reaches rated for {cls.reach_from} at 5 nT transverse (assemblies.toml).</p>{/if}
+              </section>
+            {:else if cls.reach.length}
+              <section class="panel-sec">
+                <div class="sec-h"><span><b>//</b>Reach</span></div>
+                <dl class="kv">{#each cls.reach as r, i}<div class="kv-r" class:band={i % 2}><dt>{r.label}</dt><dd>{q(r.beam, 'km')}</dd></div>{/each}</dl>
+              </section>
+            {/if}
+
+            {#if gun?.battery}
+              <section class="panel-sec accent-cyan">
+                <div class="sec-h">
+                  <span><b>//</b>Gunnery Simulator</span>
+                  <span class="hint">{gun.battery.label} · {gun.battery.channels} ch/salvo · {num(gun.aim_urad, 2)} µrad · mean of {num(gun.draws)} salvos</span>
+                </div>
+                <div class="ctrl-bar">
+                  <label class="fld"><span>Target</span>
+                    <select bind:value={gTarget}>{#each allClasses as c}<option value={c.id}>{c.name ?? c.id}</option>{/each}</select>
+                  </label>
+                  <div class="seg">
+                    {#each [['broadside', 'Broadside'], ['bow', 'Bow on']] as [a, l]}
+                      <button class:on={gAspect === a} on:click={() => (gAspect = a)}>{l}</button>
+                    {/each}
+                  </div>
+                  <label class="fld"><span>HP (MJ)</span>
+                    <input type="number" min="1" step="500" placeholder={num(gun.hp_rate)} bind:value={gHp} />
+                  </label>
+                  {#if gun.batteries.length > 1}
+                    <div class="seg">
+                      {#each gun.batteries as b}
+                        <button class:on={gun.battery.id === b.id} on:click={() => (gBattery = b.id)}>{b.label}</button>
+                      {/each}
+                    </div>
+                  {/if}
+                </div>
+                <div class="tbl-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Range</th>
+                        <th class="r">Fluence / ch</th>
+                        <th class="r">Counted</th>
+                        <th class="r">All {gun.battery.channels} (hull / cit)</th>
+                        <th class="r">Hits (cit)</th>
+                        <th class="r">Exp / salvo</th>
+                        <th class="r">Salvos to kill</th>
+                        <th class="r">Time</th>
+                        <th>1 ch still takes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {#each gun.rows as r, i}
+                        <tr class:band={i % 2} class:hl={r.mark}>
+                          <td class="nw"><b>{num(r.km)} km</b>{#if r.mark} <i class="mk-note">{r.mark}</i>{/if}</td>
+                          <td class="r">{sig(r.fluence_mjm2)} <small class="dim">MJ/m²</small></td>
+                          <td class="r">{r.share >= 0.001 ? `${num(r.share * 100, r.share >= 0.1 ? 0 : 1)}%` : '~0'}</td>
+                          <td class="r">{sig(r.all_hull_mj)} / {sig(r.all_citadel_mj)} <small class="dim">MJ</small></td>
+                          <td class="r">{num(r.hits, 1)} <span class="dim">({num(r.citadel, 1)})</span></td>
+                          <td class="r">{sig(r.mean_mj)} <small class="dim">MJ</small></td>
+                          <td class="r strong">{salvosText(r.salvos)}</td>
+                          <td class="r">{r.salvos != null && r.salvos <= 1e6 ? span(r.time_s) : '—'}</td>
+                          <td>
+                            {#each takeItems(r.takes) as tk}
+                              <i class="pill {tk.st}">{tk.label}</i>
+                            {:else}
+                              <span class="dim">nothing</span>
+                            {/each}
+                          </td>
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                </div>
+                <p class="note">
+                  Against {gun.target === cls.id ? 'her own class' : `a ${reg.classes.find((c) => c.id === gun.target)?.name ?? gun.target}`}, {gAspect === 'broadside' ? 'broadside' : 'bow on'} ({num(gun.presented_m)} m presented), unmoving, wings spread. Hull open threshold {num(gun.open_mjm2, 1)} MJ/m²; citadel factor {num(gun.citadel_factor, 1)}×.
+                </p>
+              </section>
+            {/if}
+
+            {#if spreadOf}
+              <section class="panel-sec">
+                <div class="sec-h"><span><b>//</b>Concentrate vs. Spread</span><span class="hint">One {spreadOf.assembly}: reach per spot (km) before wall</span></div>
+                <table>
+                  <thead><tr><th>Effect</th>{#each spreadOf.spread.spots as n}<th class="r">{n} spot{n > 1 ? 's' : ''} of {spreadOf.spread.channels / n}</th>{/each}</tr></thead>
+                  <tbody>
+                    {#each spreadOf.spread.rows as r, i}
+                      <tr class:band={i % 2}><td>{r.label}</td>{#each r.km as km, j}<td class="r" class:strong={j === r.km.length - 1}>{km >= 100000 ? '>100,000' : num(km)}</td>{/each}</tr>
+                    {/each}
+                  </tbody>
+                </table>
+                <p class="note">Groups of a few land about a spot apart and gain little against hulls; concentrating the whole stack maximizes hull fluence.</p>
+              </section>
+            {/if}
+
+            {#if cls.batteries.length}
+              <section class="panel-sec">
+                <div class="sec-h"><span><b>//</b>Batteries</span><span class="hint">Engagement range first · parts.toml &amp; assemblies.toml</span></div>
+                <div class="bats">
+                  {#each [...cls.batteries].sort((a, b) => b.focus - a.focus) as b}
+                    <div class="bat" class:focus={b.focus}>
+                      <header>
+                        <span class="mk lg">{b.mark}</span>
+                        <div>
+                          <div class="bat-top"><h3>{b.label}</h3>{#if b.focus}<i class="pill f">focus</i>{/if}</div>
+                          <span class="bat-as">{b.assembly ?? b.kind}</span>
+                        </div>
+                        <div class="eng">
+                          <b class:blank={!b.engage}>{engage(b)}</b>{#if b.engage}<small>km</small>{/if}
+                          <i>{b.engage?.how ?? 'engagement range not stated'}</i>
+                        </div>
+                      </header>
+                      <dl class="kv compact">
+                        {#each b.figures as r, i}<div class="kv-r" class:band={i % 2}><dt>{r.label}</dt><dd class:blank={r.text === '—'}>{row(r)}</dd></div>{/each}
+                        {#each Object.entries(b.reach_km ?? {}) as [what, km], i}<div class="kv-r" class:band={(b.figures.length + i) % 2}><dt>{what}</dt><dd>{num(km)} km</dd></div>{/each}
+                      </dl>
+                      {#if b.fire}<p class="note">{b.fire}</p>{/if}
+                      {#if b.arrangement}<p class="note">{b.arrangement}</p>{/if}
+                      {#if b.notes}<p class="note">{b.notes}</p>{/if}
+                    </div>
+                  {/each}
+                </div>
+              </section>
+            {/if}
+
+            {#if cls.point_defence.length}
+              <section class="panel-sec">
+                <div class="sec-h"><span><b>//</b>Point Defence</span></div>
+                <table>
+                  <thead><tr><th>Bearing</th><th class="r">Range</th><th class="r">Kills / s</th></tr></thead>
+                  <tbody>
+                    {#each cls.point_defence as p, i}<tr class:band={i % 2}><td>{p.bearing}</td><td class="r">{num(p.at_km)} km</td><td class="r strong">{q(p.kills_per_s, '/s')}</td></tr>{/each}
+                  </tbody>
+                </table>
+              </section>
+            {/if}
+            {#if !cls.batteries.length && !cls.reach.length && !cls.point_defence.length}<p class="empty">No armament stated yet.</p>{/if}
+
+          <!-- ============================== 04 SYSTEMS ============================== -->
+          {:else if tab === 'systems'}
+            <div class="two-grid">
+              <section class="panel-sec">
+                <div class="sec-h"><span><b>//</b>Hull &amp; Particulars</span></div>
+                {#if cls.hull.length}
+                  <dl class="kv">
+                    {#each cls.hull as r, i}<div class="kv-r" class:band={i % 2}><dt>{r.label}</dt><dd class:blank={r.blank}>{row(r)}</dd></div>{/each}
+                  </dl>
+                {:else}<p class="empty">No particulars stated yet.</p>{/if}
+              </section>
+
+              <div class="col">
+                {#each [['Endurance', cls.endurance], ['Combat Systems', cls.combat], ['Tending & Logistics', cls.tending]] as [title, rows]}
+                  {#if rows.length}
+                    <section class="panel-sec">
+                      <div class="sec-h"><span><b>//</b>{title}</span></div>
+                      <dl class="kv">
+                        {#each rows as r, i}<div class="kv-r" class:band={i % 2}><dt>{r.label}</dt><dd class:blank={r.blank}>{row(r)}</dd></div>{/each}
+                      </dl>
+                    </section>
+                  {/if}
+                {/each}
+              </div>
+            </div>
+
+          <!-- ============================== 05 SENSORS ============================== -->
+          {:else if tab === 'sensors'}
+            {@const S = cls.sensing}
+            <section class="panel-sec">
+              <div class="sec-h"><span><b>//</b>Simulated Sensor Suite</span><span class="hint">Passive reach scales as √P · parts.toml &amp; rules.toml</span></div>
+              {#if S?.suite.length}
+                <div class="tbl-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Sensor</th>
+                        <th>Mounted as</th>
+                        <th class="r">Cones</th>
+                        <th class="r">Revisit</th>
+                        {#each AGAINST as [what, mw]}<th class="r">{what} ({mw >= 1000 ? `${num(mw / 1000)} GW` : `${mw} MW`})</th>{/each}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {#each S.suite as s, i}
+                        <tr class:band={i % 2} title={s.notes}>
+                          <td class="strong">{s.name}{#if s.active}<i class="pill c">active</i>{/if}</td>
+                          <td>{#each s.mounted as m, k}{k ? ' · ' : ''}{m.as}{s.mounted.length > 1 ? ` (${m.cones})` : ''}{/each}</td>
+                          <td class="r">{s.cones} × {num(s.cone_deg)}°</td>
+                          <td class="r">{sweep(s)}</td>
+                          {#if s.active}
+                            <td class="r" colspan="3">any hull to <b>{far(s.km)}</b> · ping emits {num(s.emit_mw)} MW{s.emit_est ? ' (est.)' : ''}</td>
+                          {:else}
+                            {#each AGAINST as [, mw]}<td class="r">{reachAt(s, mw)}</td>{/each}
+                          {/if}
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                </div>
+                {#each S.suite.filter((s) => s.notes) as s}<p class="note"><b>{s.name}</b>: {s.notes}</p>{/each}
+              {:else}<p class="empty">No sensors the simulation sweeps.</p>{/if}
+              {#if S?.unsimulated.length}
+                <p class="note">Not swept yet: {S.unsimulated.map((u) => `${u.as} (${u.name})`).join(', ')}</p>
+              {/if}
+            </section>
+
+            <div class="two-grid">
+              <section class="panel-sec">
+                <div class="sec-h"><span><b>//</b>Emission Signature</span><span class="hint">astrum/signature.py</span></div>
+                {#if S?.gives_off}
+                  <dl class="kv">
+                    <div class="kv-r"><dt>Radiators (spread)</dt><dd>{num(S.gives_off.warm_mw, 1)} MW</dd></div>
+                    <div class="kv-r band"><dt>Store emptying</dt><dd>{num(S.gives_off.store_emptying_mw, 1)} MW</dd></div>
+                    {#if S.gives_off.cold_mw != null}
+                      <div class="kv-r"><dt>Wings folded (cold)</dt><dd>{num(S.gives_off.cold_mw, 2)} MW · up to {num(S.gives_off.cold_h)} h</dd></div>
+                    {:else}
+                      <div class="kv-r"><dt>Wings</dt><dd class="dim">fixed: always radiating</dd></div>
+                    {/if}
+                    <div class="kv-r band"><dt>Plume (max, astern)</dt><dd>{d ? simValue(d.jet_pw, 'PW', 2) : '—'}</dd></div>
+                    {#each S.suite.filter((s) => s.active) as s, i}
+                      <div class="kv-r" class:band={i % 2 === 1}><dt>Active ping ({s.name})</dt><dd>{num(s.emit_mw)} MW{s.emit_est ? ' (est.)' : ''}</dd></div>
+                    {/each}
+                  </dl>
+                {:else}<p class="empty">Not yet stated.</p>{/if}
+              </section>
+
+              <div class="col">
+                <section class="panel-sec">
+                  <div class="sec-h"><span><b>//</b>Track Classification &amp; Relay</span></div>
+                  <dl class="kv">
+                    <div class="kv-r"><dt><i class="st-no">01</i> Detected</dt><dd>seen once</dd></div>
+                    <div class="kv-r band"><dt><i class="st-no">02</i> Tracked</dt><dd>seen again within {num(S.rules.hold_s / 60)} min</dd></div>
+                    <div class="kv-r"><dt><i class="st-no">03</i> Classified</dt><dd>plume {S.rules.classify}× threshold or active return; class in journal</dd></div>
+                    <div class="kv-r band"><dt><i class="st-no">04</i> Identified</dt><dd>hull &amp; rads {S.rules.identify}× threshold; friend always</dd></div>
+                    <div class="kv-r"><dt>Lost / Old track</dt><dd>missed {S.rules.lost} sweeps / {num(S.rules.hold_s / 60)} min</dd></div>
+                    <div class="kv-r band"><dt>Relay path</dt><dd>{S.relay.vigil ? `Vigil direct to flagship at ${S.relay.fast} c` : `leader at ${S.relay.slow} c (up at ${S.relay.fast} c), or Vigil`}</dd></div>
+                  </dl>
+                </section>
+                {#if cls.sensors.length}
+                  <section class="panel-sec">
+                    <div class="sec-h"><span><b>//</b>Stated in Canon Docs</span></div>
+                    <dl class="kv">
+                      {#each cls.sensors as s, i}<div class="kv-r" class:band={i % 2}><dt>{s.what}</dt><dd>{s.reach}</dd></div>{/each}
+                    </dl>
+                  </section>
                 {/if}
               </div>
             </div>
-            <div class="chips">
-              {#each called as term, i}<span class:blank={!term} class:hl={i === 0 && cls.rate}>{term || 'Not yet rated'}</span>{/each}
-              {#if cls.prototype?.length}<span class="proto" title="Not canon: {cls.prototype.join(', ')} ({reg.rules.prototype?.file})">Prototype</span>{/if}
-            </div>
-            {#if cls.summary}<p class="summary">{cls.summary}</p>{/if}
-            {#if cls.in_classis || cls.places.length}
-              <p class="desig">
-                {#if cls.in_classis}<b>{num(v(cls.in_classis))}</b> in a Classis <span>({q(cls.in_classis)})</span>{/if}
-                {#if cls.in_classis && cls.places.length}<i>·</i>{/if}
-                {cls.places.join(' · ')}
-              </p>
-            {/if}
 
-            <div class="bar"><span>Particulars</span><button on:click={() => (tab = 'systems')} title="All particulars">•••</button></div>
-            <div class="attrs">
-              {#each attrs as a}
-                <div class="attr">
-                  <svg viewBox="0 0 24 24"><path d={ICONS[a.icon]} /></svg>
-                  <span class="lb">{a.label}</span>
-                  <b class:blank={a.value === '—'}>{a.value}</b>
-                  <span class="un">{a.value === '—' ? '' : a.unit}{a.sub ? ` · ${a.sub}` : ''}</span>
-                </div>
-              {/each}
-            </div>
-
-            {#if cls.batteries.length}
-              <div class="bar"><span>Armament</span><button on:click={() => (tab = 'armament')} title="Armament">•••</button></div>
-              <div class="arms">
-                {#each cls.batteries as b}
-                  <button class="arm" class:focus={b.focus} on:click={() => (tab = 'armament')} title={b.engage ? `engages at ${engage(b)} km: ${b.engage.how}` : 'engagement range not yet stated'}>
-                    <span class="hex"><span>{b.mark}</span></span>
-                    <span class="rng"><b class:blank={!b.engage}>{engage(b)}</b>{#if b.engage}<small>km</small>{/if}</span>
-                    <span class="ct">{b.count != null ? `× ${b.count}` : '× —'}</span>
-                    <span class="lb">{b.label}</span>
-                  </button>
-                {/each}
-              </div>
-            {/if}
-            {#if cls.layout}
-              <div class="bar"><span>Layout and arcs</span><button on:click={() => (tab = 'armament')} title="Armament">•••</button></div>
-              <ArcsDiagram {cls} />
-            {/if}
-            {#if d}
-              <div class="bar"><span>Drive</span><button on:click={() => (tab = 'drive')} title="Drive">•••</button></div>
-              <div class="chips drive">
-                <span class="hl">{pat ? `${pat.mark_name} ${pat.mark_label ?? ''}` : d.module.name}</span>
-                {#if pat}<span>{pat.mix_name}</span>{/if}
-                {#if pat?.block_name}<span>{pat.block_name}</span>{/if}
-              </div>
-            {/if}
-          </section>
-
-          <section class="ov-r">
-            <h2 class="uline">Simulation</h2>
-            {#each simPrime as s}
-              <div class="prim">
-                <svg viewBox="0 0 24 24"><path d={ICONS[s.icon]} /></svg>
-                <span class="lb">{s.label}{#if s.sub}<i class="lbs">{s.sub}</i>{/if}</span>
-                <b class:blank={s.value === '—'}>{s.value}</b>
-              </div>
-            {/each}
-            {#each simGroups as g}
-              <h2 class="caps">{g.title}</h2>
-              {#each g.rows as [label, value, bad], i}
-                <div class="oth slim" class:band={i % 2}><span class="lb">{label}</span><b class:blank={value === '—'} class:bad>{value}</b></div>
-              {/each}
-            {/each}
-          </section>
-        </div>
-
-      <!-- ============================== DRIVE ============================== -->
-      {:else if tab === 'drive'}
-        {#if !d}
-          <p class="empty">No drive yet. Give the class a <code>[drive]</code> that names a module in <code>data/ships/drives.toml</code>.</p>
-        {:else}
-          <div class="st">
-            <section class="cards">
-              <h2 class="uline">Pattern</h2>
-              {#if pat}
-                <div class="card main" title={pat.designation ?? ''}><p class="tag">Drive pattern</p><p class="big">{pat.mark_name}</p><p class="ft">{pat.designation ?? pat.mark_label ?? ''}</p></div>
-                <div class="card"><p class="tag">Stores</p><p class="big">f {pat.f}</p><p class="ft">{pat.mix_name}</p></div>
-                {#if d.block}<div class="card"><p class="tag">Engines</p><p class="big">{d.block.engines} <small>@ {d.block.hz} Hz</small></p><p class="ft">{pat.block_name}</p></div>{/if}
-                <div class="card"><p class="tag">Fuel</p><p class="big">{pat.fuel.name.split(' ')[0]}</p><p class="ft">in {pat.tamper.name.toLowerCase()}</p></div>
-              {:else}
-                <div class="card main"><p class="tag">Typed drive</p><p class="big">{d.module.name}</p><p class="ft">figures typed on the drive</p></div>
-              {/if}
-            </section>
-
-            <section class="stats">
-              {#each primary as s}
-                <div class="prim">
-                  <svg viewBox="0 0 24 24"><path d={ICONS[s.icon]} /></svg>
-                  <span class="lb">{s.label}{#if s.typed}<i class="typed">typed</i>{/if}</span>
-                  <b class:blank={s.value === '—'}>{s.value}</b>
-                  <button class="q" class:on={why[s.k]} on:click={() => toggle(s.k)} title="How this is worked out">?</button>
-                </div>
-                {#if why[s.k]}<p class="why">{s.why}</p>{/if}
-              {/each}
-              <h2 class="caps">Other stats</h2>
-              {#each other as s, i}
-                <div class="oth" class:band={i % 2}>
-                  <span class="lb">{s.label}</span>
-                  <span class="sub">{s.sub ?? ''}</span>
-                  <b class:blank={s.value === '—'} class:bad={s.bad}>{s.value}</b>
-                  <button class="q" class:on={why[s.k]} on:click={() => toggle(s.k)} title="How this is worked out">?</button>
-                </div>
-                {#if why[s.k]}<p class="why">{s.why}</p>{/if}
-              {/each}
-            </section>
-          </div>
-
-          {#if d.loads.length}
-            <h2 class="caps">By load</h2>
-            <table>
-              <thead><tr><th>Load</th><th class="r">Mass</th><th class="r">Most acceleration</th><th class="r"></th><th class="r">Δv in the tanks</th><th class="r">Per 100 km/s</th></tr></thead>
-              <tbody>
-                {#each d.loads as r, i}
-                  <tr class:band={i % 2} class:hl={r === heavy}>
-                    <td>{loadName(r)}</td>
-                    <td class="r">{q(r.mass_t, 't')}</td>
-                    <td class="r strong">{g3(r.accel_g)} g</td>
-                    <td class="r dim">{q(r.accel_ms2, 'm/s²')}</td>
-                    <td class="r">{r.dv_kms ? q(r.dv_kms, 'km/s') : ''}</td>
-                    <td class="r">{r.per_100kms_t ? q(r.per_100kms_t, 't') : ''}</td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-          {/if}
-          {#if d.cruise}
-            {@const c = d.cruise}
-            <p class="verdict" class:short={!c.holds}>
-              <b>Cruise {c.band_g.lo}–{c.band_g.hi} g</b>
-              {#if c.reaches_top}holds the whole band at her heaviest ({loadName(c.heaviest)}).
-              {:else if c.holds}holds the floor at her heaviest ({loadName(c.heaviest)}, {g3(c.heaviest.accel_g)} g), not the top.
-              {:else}at her heaviest ({loadName(c.heaviest)}) she makes only {g3(c.heaviest.accel_g)} g.{/if}
-              The band there takes {q(c.thrust_needed_mn, 'MN')}.
-            </p>
-          {/if}
-
-          {#if d.ladder.length}
-            <h2 class="caps">Mark ladder <span class="sub">every mark on this hull and mix · A: the same tank · B: the tank that holds {num(d.ladder_dv_kms)} km/s</span></h2>
-            <table>
-              <thead><tr><th>Mark</th><th class="r">k</th><th class="r">Exhaust</th><th class="r">A: Δv</th><th class="r">B: propellant</th><th class="r">B: dry</th></tr></thead>
-              <tbody>
-                {#each d.ladder as r, i}
-                  <tr class:band={i % 2} class:cur={r.current}>
-                    <td>{#if r.current}<i class="pip"></i>{/if}<b>{r.name}</b> <span class="dim">{r.label ?? ''}</span></td>
-                    <td class="r">{r.k.toFixed(3)}</td>
-                    <td class="r">{num(r.exhaust_kms)} km/s</td>
-                    <td class="r strong">{num(r.dv_same_tank_kms)} km/s</td>
-                    <td class="r">{num(r.propellant_held_t)} t</td>
-                    <td class="r dim">{num(r.dry_held_t)} t</td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-            <p class="note">Refit by changing <code>mark</code> on <code>[drive.{d.module_id}]</code>; preview any mix or block with <code>python tools/drive_bench.py {cls.id} --mark mk3</code>.</p>
-          {/if}
-        {/if}
-
-      <!-- ============================== ARMAMENT ============================== -->
-      {:else if tab === 'armament'}
-        {#if Object.keys(cls.aim.tiers).length}
-          <h2 class="caps">Aim and reach <span class="sub">the beam is fixed by the ship; the aim is made by the crew</span></h2>
-          <div class="seg">
-            {#each Object.entries(cls.aim.tiers) as [t, a]}
-              <button class:on={t === tier} on:click={() => (tier = t)}>{tierLabel(t)} <i>{q(a, 'µrad')}</i></button>
-            {/each}
-            {#if cls.aim.demasted}<span class="dim">de-masted {q(cls.aim.demasted, 'µrad')}</span>{/if}
-          </div>
-          <table>
-            <thead><tr><th>Effect</th><th class="r">Beam carries</th><th class="r">{tierLabel(tier)} crew reaches</th><th>Set by</th></tr></thead>
-            <tbody>
-              {#each cls.reach as r, i}
-                <tr class:band={i % 2}>
-                  <td>{r.label}</td>
-                  <td class="r">{r.beam === 'aim' ? 'past every wall' : q(r.beam, 'km')}</td>
-                  <td class="r strong">{q(r.by_tier[tier]?.q, 'km')}</td>
-                  <td class:aim={r.by_tier[tier]?.set_by === 'aim'}>{r.by_tier[tier]?.set_by ?? ''}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-          {#if cls.reach_from && cls.reach_from !== 'class'}<p class="note">Beam reaches as rated for the {cls.reach_from}, at 5 nT transverse (assemblies.toml).</p>{/if}
-          {#if cls.walls[tier]}
-            <p class="note">Walls at {tierLabel(tier).toLowerCase()} aim: citadel {q(cls.walls[tier].citadel, 'km')}, silhouette {q(cls.walls[tier].silhouette, 'km')}. Past a wall, salvos land less often, not never.</p>
-          {/if}
-        {:else if cls.reach.length}
-          <h2 class="caps">Reach</h2>
-          <dl class="rows">{#each cls.reach as r}<dt>{r.label}</dt><dd>{q(r.beam, 'km')}</dd>{/each}</dl>
-        {/if}
-
-        {#if gun?.battery}
-          <h2 class="caps">Against a hull <span class="sub">{gun.battery.label}, {gun.battery.channels} channels a salvo at {tierLabel(tier).toLowerCase()} aim ({num(gun.aim_urad, 2)} µrad); the mean of {num(gun.draws)} of the simulation's salvos</span></h2>
-          <div class="seg gun">
-            <label>Target <select bind:value={gTarget}>{#each flat as c}<option value={c.id}>{c.name ?? c.id}</option>{/each}</select></label>
-            {#each [['broadside', 'Broadside'], ['bow', 'Bow on']] as [a, l]}<button class:on={gAspect === a} on:click={() => (gAspect = a)}>{l}</button>{/each}
-            <label>Hit points <input type="number" min="1" step="500" placeholder={num(gun.hp_rate)} bind:value={gHp} /> MJ</label>
-            {#if gun.batteries.length > 1}{#each gun.batteries as b}<button class:on={gun.battery.id === b.id} on:click={() => (gBattery = b.id)}>{b.label}</button>{/each}{/if}
-          </div>
-          <table>
-            <thead><tr><th>Range</th><th class="r">Fluence a channel, MJ/m²</th><th class="r">Share counted</th><th class="r">All {gun.battery.channels} land (hull / citadel), MJ</th>
-              <th class="r">On her a salvo (citadel)</th><th class="r">Expected a salvo, MJ</th><th class="r">Salvos to her {num(gun.hp)} MJ</th><th class="r">Time</th><th>A channel still takes</th></tr></thead>
-            <tbody>
-              {#each gun.rows as r, i}
-                <tr class:band={i % 2} class:hl={r.mark}>
-                  <td class="nw">{num(r.km)} km{#if r.mark} <i class="dim">({r.mark})</i>{/if}</td>
-                  <td class="r">{sig(r.fluence_mjm2)}</td>
-                  <td class="r">{r.share >= 0.001 ? `${num(r.share * 100, r.share >= 0.1 ? 0 : 1)}%` : '~0'}</td>
-                  <td class="r">{sig(r.all_hull_mj)} / {sig(r.all_citadel_mj)}</td>
-                  <td class="r">{num(r.hits, 1)} ({num(r.citadel, 1)})</td>
-                  <td class="r">{sig(r.mean_mj)}</td>
-                  <td class="r strong">{salvosText(r.salvos)}</td>
-                  <td class="r">{r.salvos != null && r.salvos <= 1e6 ? span(r.time_s) : '—'}</td>
-                  <td class="dim">{takes(r.takes)}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-          <p class="note">Against {gun.target === cls.id ? 'her own class' : `a ${reg.classes.find((c) => c.id === gun.target)?.name ?? gun.target}`}, {gAspect === 'broadside' ? 'broadside' : 'bow on'} ({num(gun.presented_m)} m presented), unmoving, wings spread. A channel takes off its pulse at the share of a hull opened ({num(gun.open_mjm2, 1)} MJ/m²) its fluence reaches, a citadel hit {num(gun.citadel_factor, 1)} times; past where the hull opens, a channel still takes out what it lands on.</p>
-        {/if}
-
-        {#if spreadOf}
-          <h2 class="caps">Concentrate or spread <span class="sub">one {spreadOf.assembly}: reach per spot, km, before the wall</span></h2>
-          <table>
-            <thead><tr><th>Effect</th>{#each spreadOf.spread.spots as n}<th class="r">{n} spot{n > 1 ? 's' : ''} of {spreadOf.spread.channels / n}</th>{/each}</tr></thead>
-            <tbody>
-              {#each spreadOf.spread.rows as r, i}
-                <tr class:band={i % 2}><td>{r.label}</td>{#each r.km as km, j}<td class="r" class:strong={j === r.km.length - 1}>{km >= 100000 ? '>100,000' : num(km)}</td>{/each}</tr>
-              {/each}
-            </tbody>
-          </table>
-          <p class="note">Groups of a few land about a spot apart and gain little against hulls; the whole stack on one spot concentrates. Against crews one channel already reaches past the wall.</p>
-        {/if}
-
-        {#if cls.batteries.length}
-          <h2 class="caps">Batteries <span class="sub">engagement range first; every figure from parts.toml and assemblies.toml</span></h2>
-          <div class="bats">
-            {#each [...cls.batteries].sort((a, b) => b.focus - a.focus) as b}
-              <div class="bat" class:focus={b.focus}>
-                <header>
-                  <span class="hex"><span>{b.mark}</span></span>
-                  <div><p class="tag">{b.focus ? 'Focus' : 'Battery'}</p><h3>{b.label}</h3><span>{b.assembly ?? ''}</span></div>
-                  <div class="eng"><b class:blank={!b.engage}>{engage(b)}</b>{#if b.engage}<small>km</small>{/if}<i>{b.engage?.how ?? 'engagement range not yet stated'}</i></div>
-                </header>
-                <dl class="rows small">
-                  {#each b.figures as r}<dt>{r.label}</dt><dd class:blank={r.text === '—'}>{row(r)}</dd>{/each}
-                  {#each Object.entries(b.reach_km ?? {}) as [what, km]}<dt>{what}</dt><dd>{num(km)} km</dd>{/each}
-                </dl>
-                {#if b.fire}<p class="note">{b.fire}</p>{/if}
-                {#if b.arrangement}<p class="note">{b.arrangement}</p>{/if}
-                {#if b.notes}<p class="note">{b.notes}</p>{/if}
-              </div>
-            {/each}
-          </div>
-        {/if}
-
-        {#if cls.point_defence.length}
-          <h2 class="caps">Point defence</h2>
-          <table>
-            <thead><tr><th>Bearing</th><th class="r">At</th><th class="r">Kills</th></tr></thead>
-            <tbody>
-              {#each cls.point_defence as p, i}<tr class:band={i % 2}><td>{p.bearing}</td><td class="r">{num(p.at_km)} km</td><td class="r strong">{q(p.kills_per_s, '/s')}</td></tr>{/each}
-            </tbody>
-          </table>
-        {/if}
-        {#if !cls.batteries.length && !cls.reach.length && !cls.point_defence.length}<p class="empty">No armament stated yet.</p>{/if}
-
-      <!-- ============================== SYSTEMS ============================== -->
-      {:else if tab === 'systems'}
-        <div class="two">
-          <section>
-            <h2 class="caps">Particulars</h2>
-            {#if cls.hull.length}
-              <dl class="rows">{#each cls.hull as r}<dt>{r.label}</dt><dd class:blank={r.blank}>{row(r)}</dd>{/each}</dl>
-            {:else}<p class="empty">No particulars stated yet.</p>{/if}
-          </section>
-          <section>
-            {#each [['Endurance', cls.endurance], ['Combat', cls.combat], ['Tending', cls.tending]] as [title, rows]}
-              {#if rows.length}
-                <h2 class="caps">{title}</h2>
-                <dl class="rows">{#each rows as r}<dt>{r.label}</dt><dd class:blank={r.blank}>{row(r)}</dd>{/each}</dl>
-              {/if}
-            {/each}
-          </section>
-        </div>
-
-      <!-- ============================== SENSORS ============================== -->
-      {:else if tab === 'sensors'}
-        {@const S = cls.sensing}
-        <h2 class="caps">Suite <span class="sub">as the simulation fits and sweeps it · parts.toml [sensor.*], assemblies.toml, rules.toml [detection] · reach goes as the square root of what she gives off</span></h2>
-        {#if S?.suite.length}
-          <table>
-            <thead><tr><th>Sensor</th><th>Mounted as</th><th class="r">Cones</th><th class="r">Sweep</th>
-              {#each AGAINST as [what, mw]}<th class="r">{what} · {mw >= 1000 ? `${num(mw / 1000)} GW` : `${mw} MW`}</th>{/each}</tr></thead>
-            <tbody>
-              {#each S.suite as s, i}
-                <tr class:band={i % 2} title={s.notes}>
-                  <td class="strong">{s.name}{#if s.active}<span class="act">active</span>{/if}</td>
-                  <td>{#each s.mounted as m, k}{k ? ' · ' : ''}{m.as}{s.mounted.length > 1 ? ` (${m.cones})` : ''}{/each}</td>
-                  <td class="r">{s.cones} × {num(s.cone_deg)}°</td>
-                  <td class="r">{sweep(s)}</td>
-                  {#if s.active}
-                    <td class="r" colspan="3">any hull to {far(s.km)} · each ping gives off {num(s.emit_mw)} MW{s.emit_est ? ' (est.)' : ''}</td>
-                  {:else}
-                    {#each AGAINST as [, mw]}<td class="r">{reachAt(s, mw)}</td>{/each}
+          <!-- ============================== 06 LORE ============================== -->
+          {:else if tab === 'lore'}
+            <div class="two-grid">
+              <div class="col">
+                <section class="panel-sec">
+                  <div class="sec-h"><span><b>//</b>Taxonomy &amp; Identity</span></div>
+                  <p class="prose">{cls.summary || '—'}</p>
+                  {#if cls.genus || cls.epithet}
+                    <div class="etym">
+                      {#if cls.genus}
+                        <div class="et-card">
+                          <span class="klb">Genus · the body</span>
+                          <b>{cls.genus.word}</b>
+                          <i>{cls.genus.meaning}</i>
+                        </div>
+                      {/if}
+                      {#if cls.epithet}
+                        <div class="et-card">
+                          <span class="klb">Epithet · the vocation</span>
+                          <b>{cls.epithet.word}</b>
+                          <i>{cls.epithet.meaning}</i>
+                        </div>
+                      {/if}
+                    </div>
                   {/if}
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-          {#each S.suite.filter((s) => s.notes) as s}<p class="note"><b>{s.name}</b>: {s.notes}</p>{/each}
-        {:else}<p class="empty">No sensors the simulation sweeps.</p>{/if}
-        {#if S?.unsimulated.length}
-          <p class="note">Not swept yet (their part states no cone, reach or sweep): {S.unsimulated.map((u) => `${u.as} (${u.name})`).join(', ')}</p>
-        {/if}
-        <div class="two">
-          <section>
-            <h2 class="caps">What she gives off <span class="sub">to others' passive sensors · astrum/signature.py</span></h2>
-            {#if S?.gives_off}
-              <dl class="rows">
-                <dt>Rads, spread</dt><dd>{num(S.gives_off.warm_mw, 1)} MW</dd>
-                <dt>... her store emptying</dt><dd>{num(S.gives_off.store_emptying_mw, 1)} MW</dd>
-                {#if S.gives_off.cold_mw != null}<dt>Wings folded, running cold</dt><dd>{num(S.gives_off.cold_mw, 2)} MW · up to {num(S.gives_off.cold_h)} h</dd>
-                {:else}<dt>Wings</dt><dd>fixed: always radiating</dd>{/if}
-                <dt>Her plume</dt><dd>{d ? simValue(d.jet_pw, 'PW', 2) : '—'} <span class="dimmed">at her most, seen astern</span></dd>
-                {#each S.suite.filter((s) => s.active) as s}<dt>Pinging ({s.name})</dt><dd>{num(s.emit_mw)} MW{s.emit_est ? ' (est.)' : ''}</dd>{/each}
-              </dl>
-            {:else}<p class="empty">Not yet stated.</p>{/if}
-          </section>
-          <section>
-            <h2 class="caps">How a track is made out <span class="sub">rules.toml [detection], [relay]</span></h2>
-            <dl class="rows">
-              <dt>Detected</dt><dd>seen once</dd>
-              <dt>Tracked</dt><dd>seen again within {num(S.rules.hold_s / 60)} min</dd>
-              <dt>Classified</dt><dd>her plume {S.rules.classify}× the faintest seen, or an active return; her class in the journal</dd>
-              <dt>Identified</dt><dd>her hull and rads {S.rules.identify}× the faintest seen; a friend's always</dd>
-              <dt>Lost</dt><dd>not seen in {S.rules.lost} sweeps</dd>
-              <dt>Old track</dt><dd>not seen in {num(S.rules.hold_s / 60)} min: where she was last seen</dd>
-              <dt>Her reports</dt><dd>{S.relay.vigil ? `a Vigil: straight to the flagship at ${S.relay.fast} c` : `to her leader at ${S.relay.slow} c (leaders on at ${S.relay.fast} c), or through a Vigil if sooner`}</dd>
-            </dl>
-            {#if cls.sensors.length}
-              <h2 class="caps">Stated <span class="sub">the class documents' own words</span></h2>
-              <dl class="rows">{#each cls.sensors as s}<dt>{s.what}</dt><dd>{s.reach}</dd>{/each}</dl>
-            {/if}
-          </section>
-        </div>
+                </section>
 
-      <!-- ============================== LORE ============================== -->
-      {:else if tab === 'lore'}
-        <div class="two">
-          <section>
-            <h2 class="caps">The class</h2>
-            <p class="prose">{cls.summary || '—'}</p>
-            {#if cls.genus || cls.epithet}
-              <div class="names">
-                {#if cls.genus}<div><span>Genus · the body</span><b>{cls.genus.word}</b><i>{cls.genus.meaning}</i></div>{/if}
-                {#if cls.epithet}<div><span>Epithet · the vocation</span><b>{cls.epithet.word}</b><i>{cls.epithet.meaning}</i></div>{/if}
+                <section class="panel-sec">
+                  <div class="sec-h"><span><b>//</b>Service History</span></div>
+                  <dl class="kv">
+                    {#if cls.body}<div class="kv-r"><dt>Body</dt><dd>{cls.body}</dd></div>{/if}
+                    {#if cls.places.length}<div class="kv-r band"><dt>Theaters</dt><dd>{cls.places.join(', ')}</dd></div>{/if}
+                    {#if cls.history.built_as}<div class="kv-r"><dt>Built as</dt><dd>{cls.history.built_as}</dd></div>{/if}
+                    {#if cls.history.serves_as}<div class="kv-r band"><dt>Serves as</dt><dd>{cls.history.serves_as}</dd></div>{/if}
+                    {#if cls.history.refit}<div class="kv-r"><dt>Refit</dt><dd>{cls.history.refit}</dd></div>{/if}
+                  </dl>
+                  {#each cls.history.notable ?? [] as n}<p class="note">· {n}</p>{/each}
+                </section>
               </div>
-            {/if}
-            <div class="chips terms">{#each called as term}<span class:blank={!term}>{term || 'Not yet rated'}</span>{/each}</div>
-            <dl class="rows">
-              {#if cls.body}<dt>Body</dt><dd>{cls.body}</dd>{/if}
-              {#if cls.places.length}<dt>Places</dt><dd>{cls.places.join(', ')}</dd>{/if}
-              {#if cls.history.built_as}<dt>Built as</dt><dd>{cls.history.built_as}</dd>{/if}
-              {#if cls.history.serves_as}<dt>Serves as</dt><dd>{cls.history.serves_as}</dd>{/if}
-              {#if cls.history.refit}<dt>Refit</dt><dd>{cls.history.refit}</dd>{/if}
-            </dl>
-            {#each cls.history.notable ?? [] as n}<p class="note">· {n}</p>{/each}
-          </section>
-          <section>
-            <div class="level">
-              <b>{cls.in_classis ? num(v(cls.in_classis)) : '—'}</b>
-              <div>
-                <span class="cap">In a Classis</span>
-                <span class="sub">{cls.in_classis ? q(cls.in_classis) : 'not yet stated'}{cls.in_classis?.note ? ` · ${cls.in_classis.note}` : ''}</span>
+
+              <div class="col">
+                <section class="panel-sec accent-fuchsia">
+                  <div class="sec-h"><span><b>//</b>Classis Allocation &amp; Provenance</span></div>
+                  <div class="alloc">
+                    <b>{cls.in_classis ? num(v(cls.in_classis)) : '—'}</b>
+                    <div>
+                      <span class="klb">In a Classis</span>
+                      <span class="alloc-sub">{cls.in_classis ? q(cls.in_classis) : 'not yet stated'}{cls.in_classis?.note ? ` · ${cls.in_classis.note}` : ''}</span>
+                    </div>
+                  </div>
+                  <dl class="kv">
+                    {#if cls.builder}<div class="kv-r"><dt>Builder</dt><dd>{cls.builder}</dd></div>{/if}
+                    {#if cls.old_rating}<div class="kv-r band"><dt>Old Forest rating</dt><dd class:blank={cls.old_rating === '—'}>{cls.old_rating}</dd></div>{/if}
+                    {#if cls.successor}<div class="kv-r"><dt>Succeeded by</dt><dd><button class="link" on:click={() => open(cls.successor)}>{cls.successor} ▸</button></dd></div>{/if}
+                    {#if cls.derived.successor_of}<div class="kv-r band"><dt>Successor of</dt><dd><button class="link" on:click={() => open(cls.derived.successor_of)}>{cls.derived.successor_of} ▸</button></dd></div>{/if}
+                  </dl>
+                </section>
+
+                <section class="panel-sec">
+                  <div class="sec-h"><span><b>//</b>{cls.lineage_rules.label ?? 'Lineage'}</span></div>
+                  <dl class="kv">
+                    {#if cls.lineage_rules.names}<div class="kv-r"><dt>Naming</dt><dd>{cls.lineage_rules.names}</dd></div>{/if}
+                    {#if cls.lineage_rules.order}<div class="kv-r band"><dt>Order</dt><dd>{cls.lineage_rules.order}</dd></div>{/if}
+                    {#if cls.lineage_rules.design}<div class="kv-r"><dt>Design</dt><dd>{cls.lineage_rules.design}</dd></div>{/if}
+                  </dl>
+                </section>
+
+                <section class="panel-sec">
+                  <div class="sec-h"><span><b>//</b>{cls.rate_rules.label ?? 'Rate'}</span></div>
+                  {#if cls.rate}
+                    <dl class="kv">
+                      {#if cls.rate_rules.commanded_by}<div class="kv-r"><dt>Commanded by</dt><dd>{cls.rate_rules.commanded_by}</dd></div>{/if}
+                      {#if cls.rate_rules.hands}<div class="kv-r band"><dt>Hands</dt><dd>{cls.rate_rules.hands}</dd></div>{/if}
+                      {#if cls.rate_rules.covers}<div class="kv-r"><dt>Covers</dt><dd>{cls.rate_rules.covers}</dd></div>{/if}
+                    </dl>
+                  {:else}<p class="empty">Not yet rated.</p>{/if}
+                </section>
               </div>
-              <i class="wedge"></i>
             </div>
-            <dl class="rows">
-              {#if cls.builder}<dt>Builder</dt><dd>{cls.builder}</dd>{/if}
-              {#if cls.old_rating}<dt>Old Forest rating</dt><dd class:blank={cls.old_rating === '—'}>{cls.old_rating}</dd>{/if}
-              {#if cls.successor}<dt>Succeeded by</dt><dd><button class="link" on:click={() => open(cls.successor)}>{cls.successor}</button></dd>{/if}
-              {#if cls.derived.successor_of}<dt>Successor of</dt><dd><button class="link" on:click={() => open(cls.derived.successor_of)}>{cls.derived.successor_of}</button></dd>{/if}
-            </dl>
-            <h2 class="caps">{cls.lineage_rules.label ?? 'Lineage'}</h2>
-            <dl class="rows">
-              {#if cls.lineage_rules.names}<dt>Names</dt><dd>{cls.lineage_rules.names}</dd>{/if}
-              {#if cls.lineage_rules.order}<dt>Order</dt><dd>{cls.lineage_rules.order}</dd>{/if}
-              {#if cls.lineage_rules.design}<dt>Design</dt><dd>{cls.lineage_rules.design}</dd>{/if}
-            </dl>
-            <h2 class="caps">{cls.rate_rules.label ?? 'Rate'}</h2>
-            {#if cls.rate}
-              <dl class="rows">
-                {#if cls.rate_rules.commanded_by}<dt>Commanded by</dt><dd>{cls.rate_rules.commanded_by}</dd>{/if}
-                {#if cls.rate_rules.hands}<dt>Hands</dt><dd>{cls.rate_rules.hands}</dd>{/if}
-                {#if cls.rate_rules.covers}<dt>Covers</dt><dd>{cls.rate_rules.covers}</dd>{/if}
-              </dl>
-            {:else}<p class="empty">Not yet rated.</p>{/if}
-          </section>
-        </div>
 
-      <!-- ============================== OPEN ============================== -->
-      {:else}
-        <h2 class="caps">Left for the author <span class="sub">template fields not stated, and every "—"</span></h2>
-        {#if cls.blanks.length}
-          {#each cls.blanks as b, i}<div class="oth" class:band={i % 2}><span class="lb">{b}</span><b class="blank">—</b></div>{/each}
-        {:else}<p class="empty">Nothing left open.</p>{/if}
-        {#if cls.prototype?.length}
-          <h2 class="caps">Prototype <span class="sub">not canon: {reg.rules.prototype?.file}, under her class file</span></h2>
-          {#each cls.prototype as p, i}<div class="oth" class:band={i % 2}><span class="lb">{p}</span></div>{/each}
-        {/if}
-        {#if cls.findings.length}
-          <h2 class="caps">Findings</h2>
-          {#each cls.findings as f}<p class="find {f.level}"><b>{f.level}</b> {f.where}: {f.message}</p>{/each}
-        {/if}
-        <p class="note">data/ships/classes/{cls.file} · est. marks an estimate in the class documents; ~ is about</p>
+          <!-- ============================== 07 OPEN ============================== -->
+          {:else}
+            <div class="two-grid">
+              <section class="panel-sec">
+                <div class="sec-h"><span><b>//</b>Left for the Author</span><span class="hint">{cls.blanks.length} unstated</span></div>
+                {#if cls.blanks.length}
+                  <dl class="kv">
+                    {#each cls.blanks as b, i}<div class="kv-r" class:band={i % 2}><dt>{b}</dt><dd class="blank">—</dd></div>{/each}
+                  </dl>
+                {:else}<p class="empty">Nothing left open.</p>{/if}
+              </section>
+
+              <div class="col">
+                {#if cls.prototype?.length}
+                  <section class="panel-sec accent-gold">
+                    <div class="sec-h"><span><b>//</b>Prototype Overrides</span><span class="hint">{reg.rules.prototype?.file}</span></div>
+                    <dl class="kv">
+                      {#each cls.prototype as p, i}<div class="kv-r" class:band={i % 2}><dt>{p}</dt><dd class="proto-tag">not canon</dd></div>{/each}
+                    </dl>
+                  </section>
+                {/if}
+                <section class="panel-sec">
+                  <div class="sec-h"><span><b>//</b>Validation Findings</span><span class="hint">{cls.findings.length}</span></div>
+                  {#if cls.findings.length}
+                    {#each cls.findings as f}
+                      <p class="find {f.level}"><b>{f.level}</b> <code>{f.where}</code>: {f.message}</p>
+                    {/each}
+                  {:else}<p class="empty">Zero validation findings.</p>{/if}
+                  <p class="note">Source: <code>data/ships/classes/{cls.file}</code> · <i>est.</i> marks an estimate; <i>~</i> is approximate.</p>
+                </section>
+              </div>
+            </div>
+          {/if}
+        </div>
       {/if}
-    {/if}
-  </main>
+    </section>
+  </div>
 </div>
 
 <style>
-  /* the registry speaks its own design language: neutral dark panels, one yellow, big numerals */
   .reg {
-    position: fixed; inset: 0; z-index: 25; color: var(--ink); font-family: var(--mono); font-size: 13px;
-    display: grid; grid-template-columns: 300px 1fr 88px; grid-template-rows: 68px 1fr;
-    background: var(--sheet);
-    backdrop-filter: blur(4px);
+    position: fixed; inset: 0; z-index: 25; color: var(--ink); font-family: var(--mono); font-size: 12px;
+    display: flex; flex-direction: column; gap: 12px; padding: 14px 18px 18px;
+    background: color-mix(in srgb, var(--void) 44%, transparent);
   }
   button { background: none; border: 0; color: inherit; font: inherit; padding: 0; text-align: left; }
-  code { font-family: var(--mono); font-size: 11px; color: var(--ink); }
+  code { font-family: var(--mono); font-size: 11px; color: var(--cyan); }
   .blank { color: var(--dim) !important; }
   .dim { color: var(--ink-2); }
+  .nw { white-space: nowrap; }
+  .r { text-align: right; }
 
-  /* ---- header: breadcrumb, barcode, close ---- */
-  .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 10px 22px 6px; }
-  .logo { width: 34px; height: 28px; color: var(--ink); }
-  .crumb p { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: 0.01em; }
-  .crumb b { font-weight: 600; color: var(--cyan); }
-  .sl { color: var(--ink-2); margin: 0 2px; }
-  .code { display: flex; align-items: center; gap: 8px; margin-top: 3px; font-family: var(--mono); font-size: 9px; color: var(--dim); letter-spacing: 0.1em; }
-  .bars { display: inline-block; width: 64px; height: 8px; background: repeating-linear-gradient(90deg, var(--ink-2) 0 1px, transparent 1px 3px, var(--ink-2) 3px 5px, transparent 5px 6px, var(--ink-2) 6px 7px, transparent 7px 10px); opacity: 0.7; }
-  .close { margin-left: auto; width: 40px; height: 40px; background: var(--ink); display: grid; place-items: center; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
-  .close svg { width: 22px; height: 22px; stroke: var(--void); stroke-width: 3; fill: none; }
-  .close:hover { background: var(--fuchsia); }
-  .close:hover svg { stroke: var(--ink); }
+  /* ---- top bar ---- */
+  .topbar {
+    flex: none; display: flex; align-items: center; gap: 14px; padding: 8px 14px;
+    --accent: var(--violet);
+  }
+  .back {
+    padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 3px;
+    color: var(--ink-2); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .back:hover { color: var(--ink); border-color: var(--fuchsia); background: color-mix(in srgb, var(--fuchsia) 12%, transparent); }
+  .crumb { display: flex; align-items: baseline; gap: 6px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+  .crumb .sl { color: var(--fuchsia); }
+  .crumb .lin { color: var(--ink-2); }
+  .crumb b { color: var(--ink); font-family: var(--display); font-size: 15px; font-weight: 600; letter-spacing: 0.08em; }
+  .meta-r { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+  .file { font-size: 10px; color: var(--dim); padding: 2px 7px; border: 1px solid var(--line); border-radius: 2px; }
+  .keys { color: var(--dim); font-size: 10px; }
+  kbd {
+    display: inline-block; min-width: 16px; padding: 0 4px; margin: 0 1px;
+    border: 1px solid var(--line-strong); border-radius: 2px; font-family: var(--mono); font-size: 10px;
+    text-align: center; color: var(--ink-2);
+  }
 
-  /* ---- roster ---- */
-  h2.uline, .bar span, .nm, .bat h3, .desig b { font-family: var(--display); }
-  .roster { overflow: auto; padding: 4px 10px 16px 22px; border-right: 1px solid var(--line); }
-  .roster h3 { margin: 18px 0 2px; padding-bottom: 5px; border-bottom: 2px solid var(--ink-2);
-               font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); }
-  .roster h4 { margin: 10px 0 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.04em; color: var(--ink-2); }
-  .roster h4::before { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 7px 1px 1px; background: var(--ink-2); transform: rotate(45deg); }
-  .ship { position: relative; display: grid; grid-template-columns: 30px 1fr auto; grid-template-rows: auto auto; column-gap: 9px; align-items: center;
-          width: 100%; padding: 6px 8px; margin: 2px 0; background: var(--band); border-left: 3px solid transparent; }
+  /* ---- workspace grid ---- */
+  .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 286px 1fr; gap: 14px; }
+
+  /* ---- left roster ---- */
+  .roster { display: flex; flex-direction: column; min-height: 0; --accent: var(--violet); }
+  .roster-head { flex: none; padding: 12px 14px 10px; border-bottom: 1px solid var(--line); }
+  .roster-head .strip { margin-bottom: 8px; }
+  .search-box { position: relative; display: flex; align-items: center; }
+  .search-box input {
+    width: 100%; padding: 6px 24px 6px 9px; border-radius: 3px;
+    background: color-mix(in srgb, var(--void) 60%, transparent);
+    border: 1px solid var(--line-strong); color: var(--ink); font-size: 11px;
+  }
+  .search-box input::placeholder { color: var(--dim); }
+  .search-box input:focus { outline: none; border-color: var(--cyan); }
+  .search-box .clr { position: absolute; right: 6px; color: var(--dim); font-size: 14px; padding: 0 4px; }
+  .search-box .clr:hover { color: var(--ink); }
+  .filters { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .filters button {
+    padding: 2px 7px; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+    border: 1px solid var(--line); border-radius: 2px; color: var(--dim);
+  }
+  .filters button:hover { color: var(--ink); border-color: var(--line-strong); }
+  .filters button.on {
+    color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 55%, transparent);
+    background: color-mix(in srgb, var(--cyan) 10%, transparent);
+  }
+  .scroll { flex: 1; min-height: 0; overflow: auto; }
+  .roster .scroll { padding: 8px 10px 14px 12px; }
+  .roster h3 {
+    margin: 12px 0 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line-strong);
+    font-size: 10px; font-weight: 400; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fuchsia);
+  }
+  .roster h3:first-child { margin-top: 2px; }
+  .roster h4 {
+    margin: 8px 0 3px; font-size: 10px; font-weight: 400; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--dim);
+  }
+  .ship {
+    display: grid; grid-template-columns: 28px 1fr auto; grid-template-rows: auto auto;
+    column-gap: 8px; align-items: center; width: 100%; padding: 6px 8px; margin: 2px 0;
+    border-radius: 3px; border-left: 2px solid transparent;
+    background: color-mix(in srgb, var(--ink) 2%, transparent);
+  }
   .ship canvas { grid-row: span 2; }
-  .ship:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
-  .ship.on { background: color-mix(in srgb, var(--fuchsia) 10%, transparent); border-left-color: var(--fuchsia); }
-  .ship .nm { font-weight: 600; font-size: 13px; letter-spacing: 0.02em; }
+  .ship:hover { background: color-mix(in srgb, var(--violet) 9%, transparent); }
+  .ship.on {
+    background: color-mix(in srgb, var(--cyan) 10%, transparent);
+    border-left-color: var(--cyan);
+  }
+  .ship .nm { font-family: var(--display); font-weight: 600; font-size: 14px; letter-spacing: 0.03em; color: var(--ink); }
   .ship.on .nm { color: var(--cyan); }
-  .ship .tm { grid-column: 2; font-size: 11px; color: var(--ink-2); }
-  .flag { grid-row: 1 / span 2; grid-column: 3; min-width: 18px; padding: 1px 5px; font-size: 10px; text-align: center; color: var(--ink-2); border: 1px solid var(--line); }
-  .flag.ex { color: var(--pink); border-color: var(--pink); }
-  .keys { margin: 18px 0 0; color: var(--dim); font-size: 11px; }
-  kbd { display: inline-block; min-width: 16px; padding: 0 4px; margin: 0 1px; border: 1px solid var(--dim); font-family: var(--mono); font-size: 10px; text-align: center; color: var(--ink-2); }
-  .err { color: var(--pink); }
+  .ship .tm { grid-column: 2; font-size: 10px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flag {
+    grid-row: 1 / span 2; grid-column: 3; min-width: 18px; padding: 1px 5px;
+    font-size: 10px; text-align: center; color: var(--dim); border: 1px solid var(--line); border-radius: 2px;
+  }
+  .flag.ex { color: var(--pink); border-color: color-mix(in srgb, var(--pink) 60%, transparent); }
+  .err { color: var(--pink); margin: 8px 4px; }
+  .empty-sm { color: var(--dim); font-size: 11px; margin: 14px 4px; }
 
-  /* ---- tab rail ---- */
-  .rail { grid-row: 2; grid-column: 3; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 0 8px; }
-  .rail button { position: relative; height: 70px; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); background: var(--raised-2); border: 1px solid var(--line); display: grid; place-items: center; align-content: center; gap: 4px; color: var(--ink-2); }
-  .rail button:hover { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
-  .rail button.on { background: var(--fuchsia); color: var(--ink); border-color: var(--fuchsia); }
-  .rail svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-  .rail span { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-  .rail .no { position: absolute; top: 3px; left: 5px; font-style: normal; font-family: var(--mono); font-size: 8px; opacity: 0.6; }
-  .rail .dot { position: absolute; top: 3px; right: 4px; font-size: 9px; font-weight: 700; color: var(--cyan); }
-  .rail button.on .dot { color: var(--ink); }
+  /* ---- right dossier ---- */
+  .dossier { display: flex; flex-direction: column; min-height: 0; --accent: var(--cyan); }
+  .dossier-head { flex: none; padding: 14px 20px 0; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--void) 26%, transparent); }
+  .ident-bar { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; }
+  .sym {
+    flex: none; padding: 6px 8px; border-radius: 3px;
+    background: color-mix(in srgb, var(--void) 55%, transparent);
+    border: 1px solid var(--line-strong);
+  }
+  .ident-txt { min-width: 0; flex: 1; }
+  .title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 14px; }
+  h1 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 32px; line-height: 1; letter-spacing: 0.03em; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .chips span {
+    padding: 2px 8px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+    border-radius: 2px; border: 1px solid var(--line-strong); color: var(--ink-2);
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
+  }
+  .chips span.hl {
+    color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 55%, transparent);
+    background: color-mix(in srgb, var(--cyan) 10%, transparent);
+  }
+  .chips span.proto { border-style: dashed; border-color: var(--gold); color: var(--gold); }
+  .chips.tight { gap: 6px; }
+  .subline { margin: 5px 0 0; font-size: 11px; color: var(--dim); }
+  .subline b { color: var(--ink-2); font-weight: 400; }
+  .subline i { font-style: normal; color: var(--dim); }
+  .subline .sep { margin: 0 6px; color: var(--line-strong); }
 
-  /* ---- main ---- */
-  main { grid-row: 2; grid-column: 2; overflow: auto; padding: 10px 28px 28px; }
-  h2.caps { display: flex; align-items: baseline; gap: 12px; margin: 22px 0 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); }
-  h2.caps .sub { font-size: 11px; font-weight: 400; letter-spacing: 0.02em; text-transform: none; color: var(--ink-2); }
-  h2.uline { position: relative; display: inline-block; margin: 0 0 12px; padding-bottom: 6px; font-size: 22px; font-weight: 600; border-bottom: 2px solid var(--ink); }
-  h2.uline::after { content: ''; position: absolute; left: -2px; bottom: -6px; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--void); }
-  .note { margin: 8px 0 0; color: var(--ink-2); font-size: 12px; line-height: 1.45; }
-  .empty { color: var(--ink-2); margin: 24px 0; }
-  .act { margin-left: 8px; padding: 0 5px; border: 1px solid var(--cyan); color: var(--cyan); font-size: 9px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
-  .dimmed { color: var(--ink-2); font-weight: 400; font-size: 11px; }
+  /* ---- horizontal tabs ---- */
+  .tabs { display: flex; gap: 2px; overflow-x: auto; margin-bottom: -1px; }
+  .tabs button {
+    display: flex; align-items: center; gap: 6px; padding: 8px 13px 9px;
+    border-bottom: 2px solid transparent; color: var(--dim);
+    font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap;
+  }
+  .tabs button:hover { color: var(--ink); background: color-mix(in srgb, var(--violet) 7%, transparent); }
+  .tabs button.on { color: var(--ink); border-bottom-color: var(--fuchsia); background: color-mix(in srgb, var(--fuchsia) 8%, transparent); }
+  .tabs .no { font-style: normal; font-size: 9px; color: var(--dim); }
+  .tabs button.on .no { color: var(--fuchsia); }
+  .tabs .badge {
+    padding: 0 5px; font-size: 9px; font-weight: 400; border-radius: 2px;
+    border: 1px solid var(--line-strong); color: var(--cyan);
+  }
+  .tabs .badge.warn { border-color: var(--pink); color: var(--pink); }
+
+  /* ---- scrollable body & panels ---- */
+  .body { padding: 16px 20px 26px; display: flex; flex-direction: column; gap: 14px; }
+  .lead-band { display: flex; flex-direction: column; gap: 6px; }
+  .summary { margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink-2); max-width: 78ch; }
+  .desig { margin: 0; font-size: 11px; color: var(--dim); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+  .desig b { color: var(--ink); font-family: var(--display); font-size: 15px; font-weight: 600; }
+  .desig small { color: var(--dim); font-size: 10px; }
+  .dot-sep { font-style: normal; margin: 0 6px; color: var(--line-strong); }
+
+  .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+  .kpi-strip.four { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .kpi {
+    padding: 9px 12px; border-radius: 3px;
+    background: color-mix(in srgb, var(--void) 48%, transparent);
+    border: 1px solid var(--line); border-left: 2px solid var(--ka, var(--line-strong));
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .klb { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); display: flex; align-items: center; gap: 6px; }
+  .kval { display: flex; align-items: baseline; gap: 4px; }
+  .kval b { font-family: var(--display); font-size: 24px; font-weight: 600; line-height: 1.1; color: var(--ink); }
+  .kval small { font-size: 11px; color: var(--ink-2); }
+  .ksub { font-size: 10px; color: var(--dim); }
+
+  .ov-grid { display: grid; grid-template-columns: minmax(340px, 1.05fr) minmax(320px, 1fr); gap: 14px; align-items: start; }
+  .two-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+  .panel-sec {
+    padding: 12px 14px; border-radius: 3px;
+    background: color-mix(in srgb, var(--void) 40%, transparent);
+    border: 1px solid var(--line); border-top: 1px solid var(--line-strong);
+  }
+  .panel-sec.accent-cyan { border-left: 2px solid var(--cyan); }
+  .panel-sec.accent-fuchsia { border-left: 2px solid var(--fuchsia); }
+  .panel-sec.accent-gold { border-left: 2px dashed var(--gold); }
+  .sec-h {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
+    font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2);
+  }
+  .sec-h b { color: var(--fuchsia); font-weight: 400; margin-right: 6px; }
+  .sec-h .hint { letter-spacing: 0.04em; text-transform: none; color: var(--dim); font-size: 10px; }
+  .more { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cyan); }
+  .more:hover { text-decoration: underline; }
+
+  /* ---- key-value rows ---- */
+  dl.kv { margin: 0; display: flex; flex-direction: column; }
+  .kv-r { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 5px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
+  .kv-r:last-child { border-bottom: 0; }
+  .kv-r dt { color: var(--ink-2); font-size: 11px; }
+  .kv-r dd { margin: 0; text-align: right; color: var(--ink); font-size: 12px; display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+  dl.kv.compact .kv-r { padding: 4px 8px; }
+  .band { background: var(--band); }
+
+  /* ---- pills & status tags ---- */
+  .pill {
+    display: inline-block; font-style: normal; padding: 1px 6px; border-radius: 2px;
+    font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase;
+    border: 1px solid var(--line-strong); color: var(--ink-2); margin-right: 3px;
+  }
+  .pill.f { border-color: color-mix(in srgb, var(--fuchsia) 65%, transparent); color: var(--fuchsia); background: color-mix(in srgb, var(--fuchsia) 10%, transparent); }
+  .pill.c { border-color: color-mix(in srgb, var(--cyan) 60%, transparent); color: var(--cyan); background: color-mix(in srgb, var(--cyan) 10%, transparent); }
+  .pill.ok { border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); }
+  .pill.floor { border-color: color-mix(in srgb, var(--gold) 55%, transparent); color: var(--gold); }
+  .pill.bad, .pill.destroyed { border-color: color-mix(in srgb, var(--pink) 65%, transparent); color: var(--pink); }
+  .pill.disabled { border-color: color-mix(in srgb, var(--heat) 65%, transparent); color: var(--heat); }
+  .pill.damaged { border-color: color-mix(in srgb, var(--gold) 55%, transparent); color: var(--gold); }
+
+  /* ---- overview armament list ---- */
+  .arm-list { display: flex; flex-direction: column; gap: 6px; }
+  .arm-row {
+    display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 10px;
+    width: 100%; padding: 7px 10px; border-radius: 3px;
+    background: color-mix(in srgb, var(--ink) 3%, transparent);
+    border: 1px solid var(--line); border-left: 2px solid var(--line-strong);
+  }
+  .arm-row:hover { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 6%, transparent); }
+  .arm-row.focus { border-left-color: var(--fuchsia); background: color-mix(in srgb, var(--fuchsia) 7%, transparent); }
+  .mk {
+    display: grid; place-items: center; padding: 4px 2px; border-radius: 2px;
+    font-family: var(--display); font-weight: 700; font-size: 12px; letter-spacing: 0.08em;
+    color: var(--ink); border: 1px solid var(--line-strong);
+    background: color-mix(in srgb, var(--void) 60%, transparent);
+  }
+  .mk.lg { width: 48px; height: 34px; font-size: 13px; }
+  .arm-row.focus .mk, .bat.focus .mk { border-color: var(--fuchsia); color: var(--fuchsia); }
+  .arm-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .arm-lb { font-family: var(--display); font-size: 15px; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+  .arm-as { font-size: 10px; color: var(--dim); }
+  .arm-rng { text-align: right; white-space: nowrap; }
+  .arm-rng b { font-family: var(--display); font-size: 20px; font-weight: 600; color: var(--ink); }
+  .arm-row.focus .arm-rng b { color: var(--fuchsia); }
+  .arm-rng small { margin-left: 3px; font-size: 10px; color: var(--dim); }
+
+  /* ---- drive telemetry & derivations ---- */
+  .prim-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+  .prim-card {
+    padding: 10px 12px; border-radius: 3px;
+    background: color-mix(in srgb, var(--ink) 3%, transparent);
+    border: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px;
+  }
+  .prim-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .pval { font-family: var(--display); font-size: 24px; font-weight: 600; color: var(--ink); line-height: 1.1; }
+  .stat-list { display: flex; flex-direction: column; }
+  .stat-r { display: grid; grid-template-columns: 1fr auto auto 22px; align-items: center; gap: 8px; padding: 5px 8px; }
+  .slb { color: var(--ink-2); font-size: 11px; }
+  .ssub { color: var(--dim); font-size: 10px; text-align: right; }
+  .stat-r b { font-size: 12px; font-weight: 400; color: var(--ink); text-align: right; }
+  .stat-r b.bad { color: var(--pink); }
+  .q {
+    width: 20px; height: 20px; border-radius: 2px; border: 1px solid var(--line-strong);
+    color: var(--dim); display: grid; place-items: center; font-size: 11px; justify-self: end;
+  }
+  .q:hover, .q.on { border-color: var(--cyan); color: var(--cyan); background: color-mix(in srgb, var(--cyan) 10%, transparent); }
+  .why {
+    margin: 2px 0 6px; padding: 7px 10px; border-left: 2px solid var(--cyan);
+    background: color-mix(in srgb, var(--cyan) 7%, transparent);
+    font-size: 11px; line-height: 1.45; color: var(--ink);
+  }
+  .verdict {
+    margin: 10px 0 0; padding: 8px 12px; border-radius: 2px;
+    background: var(--band); border-left: 2px solid var(--gold); color: var(--ink-2); font-size: 11px;
+  }
+  .verdict.ok { border-left-color: var(--ok); }
+  .verdict.short { border-left-color: var(--pink); }
+  .verdict b { color: var(--ink); margin-right: 6px; }
+
+  /* ---- controls & tables ---- */
+  .ctrl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 10px; }
+  .ctrl-note { font-size: 11px; color: var(--dim); }
+  .ctrl-note b { color: var(--ink); font-weight: 400; }
+  .seg { display: flex; flex-wrap: wrap; }
+  .seg button {
+    padding: 5px 11px; border: 1px solid var(--line-strong); margin-right: -1px;
+    background: color-mix(in srgb, var(--void) 50%, transparent); color: var(--ink-2); font-size: 11px;
+  }
+  .seg button:first-child { border-radius: 3px 0 0 3px; }
+  .seg button:last-child { border-radius: 0 3px 3px 0; margin-right: 0; }
+  .seg button i { font-style: normal; font-size: 10px; color: var(--dim); margin-left: 4px; }
+  .seg button:hover { color: var(--ink); }
+  .seg button.on {
+    background: color-mix(in srgb, var(--cyan) 16%, transparent);
+    border-color: var(--cyan); color: var(--cyan); position: relative; z-index: 1;
+  }
+  .seg button.on i { color: var(--ink); }
+  .fld { display: flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+  .fld select, .fld input {
+    padding: 4px 8px; border-radius: 3px;
+    background: color-mix(in srgb, var(--void) 65%, transparent);
+    border: 1px solid var(--line-strong); color: var(--ink); font: inherit; font-size: 11px; text-transform: none; letter-spacing: 0;
+  }
+  .fld input { width: 82px; }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th {
+    text-align: left; font-size: 9px; font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--dim); padding: 6px 8px; border-bottom: 1px solid var(--line-strong); white-space: nowrap;
+  }
+  td { padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+  td.strong { font-family: var(--display); font-weight: 600; font-size: 14px; color: var(--ink); }
+  tr.hl td { box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--cyan) 45%, transparent); }
+  tr.cur { background: color-mix(in srgb, var(--fuchsia) 11%, transparent); }
+  tr.cur b { color: var(--fuchsia); }
+  .pip { display: inline-block; width: 6px; height: 6px; margin-right: 7px; background: var(--fuchsia); transform: rotate(45deg); }
+  .mk-note { font-style: normal; font-size: 10px; color: var(--cyan); margin-left: 4px; }
+
+  /* ---- batteries ---- */
+  .bats { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+  .bat {
+    padding: 10px 12px; border-radius: 3px;
+    background: color-mix(in srgb, var(--ink) 2.5%, transparent);
+    border: 1px solid var(--line); border-left: 2px solid var(--line-strong);
+  }
+  .bat.focus { grid-column: 1 / -1; border-left-color: var(--fuchsia); background: color-mix(in srgb, var(--fuchsia) 5%, transparent); }
+  .bat header { display: flex; align-items: center; gap: 12px; padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .bat-top { display: flex; align-items: center; gap: 8px; }
+  .bat h3 { margin: 0; font-family: var(--display); font-size: 16px; font-weight: 600; }
+  .bat-as { font-size: 10px; color: var(--dim); }
+  .bat .eng { margin-left: auto; text-align: right; }
+  .bat .eng b { font-family: var(--display); font-size: 24px; font-weight: 600; color: var(--ink); }
+  .bat.focus .eng b { color: var(--fuchsia); }
+  .bat .eng small { margin-left: 3px; font-size: 10px; color: var(--dim); }
+  .bat .eng i { display: block; font-style: normal; font-size: 10px; color: var(--dim); }
+  .bat.focus dl.kv { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+
+  /* ---- sensors, lore, open ---- */
+  .st-no { font-style: normal; color: var(--fuchsia); font-size: 10px; margin-right: 4px; }
+  .prose { margin: 0 0 12px; font-size: 13px; line-height: 1.55; color: var(--ink-2); max-width: 66ch; }
+  .etym { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .et-card {
+    padding: 9px 11px; border-radius: 3px;
+    background: color-mix(in srgb, var(--void) 50%, transparent);
+    border: 1px solid var(--line);
+  }
+  .et-card b { display: block; font-family: var(--display); font-size: 22px; font-weight: 600; color: var(--ink); margin: 2px 0; }
+  .et-card i { font-style: normal; font-size: 11px; color: var(--ink-2); }
+  .alloc { display: flex; align-items: baseline; gap: 14px; padding: 4px 4px 12px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .alloc b { font-family: var(--display); font-size: 46px; font-weight: 600; line-height: 0.9; color: var(--fuchsia); }
+  .alloc-sub { display: block; margin-top: 3px; font-size: 11px; color: var(--ink-2); }
   .link { color: var(--cyan); }
   .link:hover { text-decoration: underline; }
-  dl.rows { display: grid; grid-template-columns: auto 1fr; margin: 0; }
-  dl.rows dt, dl.rows dd { padding: 6px 10px; border-bottom: 1px solid var(--line); }
-  dl.rows dt { color: var(--ink-2); }
-  dl.rows dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
-  dl.rows.small dt, dl.rows.small dd { padding: 4px 8px; font-size: 12px; }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th { text-align: left; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); padding: 6px 10px; border-bottom: 1px solid var(--dim); }
-  td { padding: 7px 10px; }
-  .r { text-align: right; }
-  tr.band, .band { background: var(--band); }
-  td.strong { font-weight: 600; font-size: 14px; }
-  td.aim { color: var(--cyan); }
-  tr.hl td { box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--cyan) 40%, transparent); }
-  tr.cur { background: color-mix(in srgb, var(--fuchsia) 12%, transparent); }
-  tr.cur b { color: var(--fuchsia); }
-  .pip { display: inline-block; width: 7px; height: 7px; margin-right: 8px; background: var(--fuchsia); transform: rotate(45deg); }
-
-  /* ---- overview ---- */
-  .ov { display: grid; grid-template-columns: minmax(420px, 1.05fr) minmax(340px, 1fr); gap: 36px; }
-  .ident { display: flex; gap: 16px; align-items: center; margin-top: 10px; }
-  .sym { padding: 6px; background: var(--raised-2); border: 1px solid var(--line); }
-  h1 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 38px; line-height: 1; letter-spacing: 0.01em; }
-  .bin { margin: 6px 0 0; color: var(--ink-2); font-size: 14px; }
-  .bin b { color: var(--ink); font-weight: 600; }
-  .bin span { margin: 0 6px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
-  .chips span { padding: 4px 12px; background: color-mix(in srgb, var(--ink) 8%, transparent); border: 1px solid var(--line); font-size: 13px; }
-  .chips span.hl { background: var(--cyan); color: var(--void); border-color: var(--cyan); font-weight: 600; }
-  .chips span.proto { border-style: dashed; border-color: var(--gold); color: var(--gold); }
-  .bar { display: flex; justify-content: space-between; align-items: center; margin: 20px 0 10px; padding: 6px 12px; background: color-mix(in srgb, var(--ink) 10%, transparent); border-left: 3px solid var(--ink); }
-  .bar span { font-size: 16px; font-weight: 600; }
-  .bar button { color: var(--ink-2); letter-spacing: 0.1em; }
-  .bar button:hover { color: var(--cyan); }
-  .attrs { display: grid; grid-template-columns: repeat(4, 1fr); }
-  .attr { display: grid; justify-items: center; gap: 2px; padding: 4px 6px; border-right: 1px solid var(--line); text-align: center; }
-  .attr:last-child { border-right: 0; }
-  .attr svg { width: 30px; height: 30px; fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
-  .attr .lb { color: var(--ink-2); font-size: 12px; }
-  .attr b { font-family: var(--display); font-size: 26px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  .attr .un { color: var(--ink-2); font-size: 11px; }
-  .arms { display: flex; flex-wrap: wrap; gap: 14px 18px; }
-  .arm { display: grid; justify-items: center; width: 96px; gap: 1px; }
-  .hex { display: grid; place-items: center; width: 60px; height: 54px; background: var(--ink-2);
-         clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
-  .hex span { display: grid; place-items: center; width: calc(100% - 4px); height: calc(100% - 4px); background: var(--raised-2); color: var(--ink);
-              clip-path: inherit; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: 0.06em; }
-  .arm:hover .hex { background: var(--cyan); }
-  .arm.focus .hex, .bat.focus .hex { background: var(--fuchsia); }
-  .arm.focus .hex span, .bat.focus .hex span { background: repeating-linear-gradient(-55deg, color-mix(in srgb, var(--fuchsia) 55%, transparent) 0 5px, color-mix(in srgb, var(--fuchsia) 85%, transparent) 5px 11px); color: var(--ink); }
-  .arm .rng { margin-top: 6px; }
-  .arm .rng b { font-family: var(--display); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .arm.focus .rng b { color: var(--fuchsia); }
-  .arm .rng small, .bat .eng small { margin-left: 3px; font-size: 11px; color: var(--ink-2); }
-  .arm .ct { font-size: 11px; font-weight: 600; color: var(--cyan); }
-  .arm .lb { font-size: 11px; color: var(--ink-2); text-align: center; }
-  .chips.drive { margin-top: 0; }
-  .level { position: relative; display: flex; align-items: flex-end; gap: 14px; padding: 6px 0 14px; margin-bottom: 6px; overflow: hidden; }
-  .level b { font-family: var(--display); font-size: 104px; font-weight: 700; line-height: 0.85; letter-spacing: -0.02em; }
-  .level .cap { display: block; padding: 3px 10px; background: color-mix(in srgb, var(--ink) 12%, transparent); font-size: 15px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-  .level .sub { display: block; margin-top: 4px; color: var(--ink-2); font-size: 12px; }
-  .wedge { position: absolute; right: -40px; top: -20px; width: 200px; height: 160px; background: var(--fuchsia); clip-path: polygon(40% 0, 100% 0, 100% 100%); opacity: 0.85; }
-  .summary { margin: 14px 0 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); max-width: 64ch; }
-  .ov-r h2.uline { margin-top: 10px; }
-  .lbs { margin-left: 8px; font-style: normal; font-size: 12px; color: var(--ink-2); }
-  .oth.slim { min-height: 30px; padding: 5px 14px; grid-template-columns: 1fr auto; }
-  .oth.slim .lb { font-size: 13px; color: var(--ink-2); }
-  .oth.slim b { font-size: 14px; }
-  .chips.terms { margin: 0 0 12px; }
-  .desig { margin: 10px 0 0; color: var(--ink-2); font-size: 13px; }
-  .desig b { color: var(--ink); font-size: 15px; }
-  .desig span { font-size: 11px; }
-  .desig i { font-style: normal; margin: 0 6px; }
-
-  /* ---- drive: attribute cards and stat rows ---- */
-  .st { display: grid; grid-template-columns: 330px 1fr; gap: 34px; margin-top: 10px; }
-  .cards { display: grid; align-content: start; gap: 10px; }
-  .card { position: relative; padding: 9px 14px 10px; background: var(--raised-2); border: 1px solid var(--line); overflow: hidden;
-          clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
-  .card .tag { margin: 0; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
-  .card .big { margin: 2px 0 0; font-family: var(--display); font-size: 32px; font-weight: 600; line-height: 1.05; }
-  .card .big small { font-size: 16px; font-weight: 500; color: var(--ink-2); }
-  .card .ft { margin: 0; font-size: 12px; color: var(--ink-2); }
-  .card.main, .bat.focus header { background: var(--fuchsia); color: var(--ink); border-color: var(--fuchsia); }
-  .card.main::after, .bat.focus header::after { content: ''; position: absolute; right: -10px; top: 0; bottom: 0; width: 46%; opacity: 0.28; pointer-events: none;
-                      background: repeating-linear-gradient(-55deg, var(--ink) 0 6px, transparent 6px 16px); clip-path: polygon(30% 0, 100% 0, 100% 100%, 0 100%); }
-  .card.main .tag, .card.main .ft { color: color-mix(in srgb, var(--ink) 80%, transparent); }
-  .prim { display: grid; grid-template-columns: 34px 1fr auto 28px; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 6px; background: var(--raised-2); }
-  .prim svg { width: 26px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-  .prim .lb { font-size: 17px; font-weight: 500; }
-  .prim b { font-family: var(--display); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .oth { display: grid; grid-template-columns: 1fr auto auto 28px; align-items: center; gap: 12px; padding: 7px 14px; min-height: 36px; }
-  .oth .lb { font-size: 14px; }
-  .oth .sub { color: var(--ink-2); font-size: 11px; text-align: right; }
-  .oth b { font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; }
-  .oth b.bad { color: var(--pink); }
-  .typed { margin-left: 8px; padding: 1px 6px; font-style: normal; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--void); background: var(--cyan); }
-  .q { width: 22px; height: 22px; border: 1.5px solid var(--dim); color: var(--ink-2); display: grid; place-items: center; font-size: 12px; font-weight: 700; justify-self: end;
-       clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
-  .q:hover, .q.on { border-color: var(--cyan); color: var(--cyan); }
-  .why { margin: -2px 0 8px; padding: 8px 14px 8px 16px; border-left: 2px solid var(--cyan); background: color-mix(in srgb, var(--cyan) 6%, transparent); font-family: var(--mono); font-size: 11px; line-height: 1.5; color: var(--ink); }
-  .verdict { margin: 10px 0 0; padding: 8px 12px; background: var(--band); border-left: 3px solid var(--ink-2); color: var(--ink-2); }
-  .verdict b { color: var(--ink); margin-right: 6px; }
-  .verdict.short { border-left-color: var(--pink); }
-
-  /* ---- armament, systems, lore ---- */
-  .seg { display: flex; flex-wrap: wrap; gap: 0; align-items: center; margin-bottom: 10px; }
-  .seg button { padding: 6px 14px; background: var(--raised-2); border: 1px solid var(--line); margin-right: -1px; font-weight: 600; }
-  .seg button i { font-style: normal; font-weight: 400; font-size: 11px; color: var(--ink-2); margin-left: 4px; }
-  .seg button.on { background: var(--cyan); color: var(--void); border-color: var(--cyan); }
-  .seg button.on i { color: color-mix(in srgb, var(--void) 70%, transparent); }
-  .seg .dim { margin-left: 14px; font-size: 12px; }
-  .seg.gun label { display: flex; align-items: center; gap: 6px; margin-right: 14px; font-size: 12px; color: var(--ink-2); }
-  .seg.gun select, .seg.gun input { padding: 5px 8px; background: var(--raised-2); border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 13px; }
-  .seg.gun input { width: 90px; }
-  td.nw { white-space: nowrap; }
-  .seg.gun label + button { margin-left: 0; }
-  .bats { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
-  .bat { background: var(--raised-2); border: 1px solid var(--line); clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
-  .bat.focus { grid-column: 1 / -1; border-color: var(--fuchsia); }
-  .bat header { position: relative; display: flex; gap: 14px; align-items: center; padding: 10px 14px; overflow: hidden; }
-  .bat header .tag { margin: 0; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
-  .bat.focus header .tag, .bat.focus header span, .bat.focus .eng i, .bat.focus .eng small { color: color-mix(in srgb, var(--ink) 82%, transparent); }
-  .bat .hex { width: 48px; height: 43px; }
-  .bat .hex span { font-size: 12px; }
-  .bat.focus .hex { background: var(--ink); }
-  .bat.focus .hex span { background: var(--ink); color: var(--fuchsia); }
-  .bat.focus dl.rows { grid-template-columns: auto 1fr auto 1fr; column-gap: 28px; }
-  .bat h3 { margin: 0; font-size: 16px; font-weight: 600; }
-  .bat header span { color: var(--ink-2); font-size: 12px; }
-  .bat .eng { position: relative; z-index: 1; margin-left: auto; text-align: right; }
-  .bat .eng b { font-family: var(--display); font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .bat .eng i { display: block; font-style: normal; font-size: 11px; color: var(--ink-2); }
-  .bat dl, .bat > .note { margin-left: 14px; margin-right: 14px; }
-  .bat dl { margin-top: 6px; }
-  .bat > .note:last-child { margin-bottom: 10px; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; }
-  .prose { font-size: 15px; line-height: 1.55; max-width: 64ch; margin: 0 0 14px; }
-  .names { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-bottom: 12px; }
-  .names div { padding: 10px 12px; background: var(--raised-2); }
-  .names span { display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
-  .names b { display: block; font-family: var(--display); font-size: 26px; font-weight: 600; letter-spacing: 0.04em; }
-  .names i { color: var(--ink-2); }
-  .find { margin: 6px 0 0; font-size: 12px; }
-  .find b { text-transform: uppercase; font-size: 10px; letter-spacing: 0.1em; margin-right: 6px; }
+  .proto-tag { color: var(--gold); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+  .find { margin: 6px 0; font-size: 11px; line-height: 1.45; }
+  .find b { text-transform: uppercase; font-size: 9px; letter-spacing: 0.12em; margin-right: 6px; }
   .find.error { color: var(--pink); }
   .find.warning { color: var(--warn-text); }
+  .note { margin: 8px 0 0; color: var(--dim); font-size: 11px; line-height: 1.45; }
+  .empty { color: var(--dim); margin: 12px 0; font-size: 12px; }
+
+  @media (max-width: 980px) {
+    .workspace { grid-template-columns: 230px 1fr; }
+    .ov-grid { grid-template-columns: 1fr; }
+    .keys { display: none; }
+  }
 </style>

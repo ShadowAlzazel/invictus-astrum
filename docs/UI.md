@@ -63,10 +63,13 @@ and is committed on its own.
      own ship's state once (the line under the bearing: "Stationed", "Flying"), not again as a
      heading; the headings the small label of the rest; the folds as they were, each with its
      summary when shut.
-   - *Ship registry* (done): the overview's crumb leaves out her name (the title has it; the other
-     tabs keep it); her lineage once, on the code line (not a chip); her full-load mass once, in
-     the particulars (Movement gives the dry mass); her citadel once, in the particulars (the
-     Combat list drops Protection; the Systems tab has it whole).
+   - *Ship registry* (done; Tactical Glass overhaul 30 December): floating `.glass.framed` roster
+     and dossier over the `<Backdrop />` aurora (replacing the opaque sheet, fake barcode,
+     chamfered polygons, and vertical icon rail); live roster search (`/`) and lineage filter
+     pills; pinned class header with horizontal numbered tabs (`01 Overview` .. `07 Open`);
+     single-row 7-KPI overview strip (every headline figure once); Drive's engineering stats split
+     into four categorized panels (*Tankage & Stores*, *Burn & Energetics*, *Pulse & Engine Block*,
+     *Thermal Balance*); cyan-accented Gunnery Simulator with color-coded system-damage pills.
    - *Combat profiles* (done): the crumb only names the screen; the stance once (its tab: the
      diagram's first box drops the name); the MINERVA note, the profile note and the glossary of
      conditions and actions in one fold, "How to read it", shut.
