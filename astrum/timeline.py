@@ -88,6 +88,16 @@ class Versions:
                 return out
             out[later] = self.prev[out[later]]
 
+    def at_rows(self, t: float, rows: np.ndarray) -> np.ndarray:
+        """The version each given row is on at t."""
+        rows = np.asarray(rows, dtype=np.int64)
+        out = np.where(rows < len(self.last), self.last[np.minimum(rows, len(self.last) - 1)], 0)
+        while True:
+            later = np.flatnonzero((self.since[out] > t + 1e-6) & (out > 0))
+            if not len(later):
+                return out
+            out[later] = self.prev[out[later]]
+
 
 class Timeline:
     def __init__(self, t0: float, dt: float, rows: int):

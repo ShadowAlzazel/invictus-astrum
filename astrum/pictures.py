@@ -88,20 +88,22 @@ class Pictures:
             j = fleet.c.row.get(goal["target"].get("unit")) if goal else None
             if goal and goal["target"].get("engage") and j is not None and own[j]:
                 on.setdefault(j, []).append(a)
-        pic = {k: (v.copy() if isinstance(v, np.ndarray) else v) for k, v in pic.items()}
-        true_r = pic["r"][:n].copy()
+        true_r = pic["r"][:n]
         if tracks:
+            sub = {k: pic[k][:n].copy() for k in ("r", "v", "dir", "thrust", "heat", "cold", "mode")}
             with fleet.lock:
-                seen = picture.view(fleet, pic, t, own, self.world.config["picture"], view, side.friendly, side.knows, keep="ai")
+                seen = picture.view(fleet, sub, t, own, self.world.config["picture"], view, side.friendly, side.knows, keep="ai")
             shown, ident, old, age = seen["shown"], seen["identified"], seen["old"], np.where(own, 0.0, seen["seen_s"])
+            pr, pv, pd, pt = sub["r"], sub["v"], sub["dir"], sub["thrust"]
         else:
             shown, ident, old, age = own.copy(), own.copy(), np.zeros(n, dtype=bool), np.where(own, 0.0, np.nan)
-        hide = lambda x: np.where(shown.reshape(-1, *([1] * (x.ndim - 1))), x, np.nan)
-        r = hide(pic["r"][:n])
+            pr, pv, pd, pt = true_r, pic["v"][:n], pic["dir"][:n], pic["thrust"][:n]
+        r = np.where(shown[:, None], pr, np.nan)
         for attackers in on.values():
             r[attackers] = true_r[attackers]
             age[attackers] = 0.0
             shown[attackers] = True
+        m3 = shown[:, None]
         wrecked = shown & fleet.combat.out_rows(fleet, n)
-        return SidePicture(sc, fleet, side, t, r, hide(pic["v"][:n]), hide(pic["dir"][:n]), shown & (pic["thrust"][:n] > 0),
+        return SidePicture(sc, fleet, side, t, r, np.where(m3, pv, np.nan), np.where(m3, pd, np.nan), shown & (pt > 0),
                            shown, ident, old, said, on, age, wrecked)

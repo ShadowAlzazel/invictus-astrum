@@ -84,7 +84,7 @@ the run spends. Each keeps the same answers unless it says.
 | F2 | **The run-ahead in its own process** (2): pictures read snapshots, never fly the fleet. | the hand-off F1 builds | L | Steadier fast warps (≥ 12 h/s). |
 | F5 | **Time to target, the kernel** (16): ~7 ms an answer for 20 days at 2-min steps. | owner, if steps change (answers move) | M | What is left of it. |
 | F6 | **Station keeping off the rates** (17): velocities from the Hermite derivative and the frames' rates, one moment a grid point. | | M | ~a third of station keeping; the last bits change. |
-| F7 | **Sweep targets by formation** (29): branch against branch first. | | M | The far sides' sweep (JADF at 4–5 AU). |
+| F7 | **Sweep targets by formation / branch** (done 30 December): target-branch bounding spheres plus revisit-aware per-minute sensor thresholds; TF-3 toward Sun `catch_up` `241 → 107 ms`, the same sightings. | | M | |
 | F8 | **A grid under the groups** (6). | F7 | M | Thousands of ships. |
 | F9 | **`Versions` as arrays** (done 2 December): the version before each, no lists to rebuild. | | M | |
 

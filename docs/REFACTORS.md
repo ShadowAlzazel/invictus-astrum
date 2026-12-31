@@ -101,6 +101,17 @@ What is left of the plan (D, E) and the tables below that were here, numbered as
 
 ## Done
 
+- **OrderBook, combat math, sweep branch/revisit culling, arrival-window caching** (F7, 30 December):
+  `OrderBook` queues in doubling buffers (O(1) monotonic append, separate stance/quarters indices);
+  `CombatBook._geometry` scalar fast path and monotonic log append; `salvo` `@jit` `_envelope` /
+  `_count_hits` and scalar 3D `presented`/`offset`; lazy RNG and cached hit tables in `Damage.hit`;
+  indexed repairs in `Systems.wear`; target-branch bounding spheres (F7), revisit-aware per-minute
+  sensor thresholds, inline `_interp1`, and squared-distance checks in `kernels.sweep`; exact
+  arrival-window caching in `Sweeper.arrived`, lean slicing in `Pictures.side_picture`, and
+  `Versions.at_rows` in `Fleet.past`. Same shots, sightings, and outcomes. On `EXECUTOR-X1` (30 s
+  tick, 12 h): TF-3 toward Sun `482 → 346 ms` (`catch_up` `241 → 107 ms`), LF-1 at Venus
+  `3,250 → 2,472 ms`, TF-2 (44) at Venus `11,203 → 8,023 ms` (worst hour `3,025 → 1,818 ms`, median
+  `948 → 538 ms`; `_enter` `1,227 → 195 ms`, `CombatBook.fire` `3,963 → 1,489 ms`).
 - **Fine ticks for the engaged alone** (19, `37d8456`), **timeline room and leads' rows** (27, `530dfe3`),
   **the CAPTAIN on a view, its conditions as arrays** (22, `babb7db`): the plan's C2, B and A3.
 - **The sweep across cores** (28): done and taken out again (`abdb21b`): on Windows a parallel loop

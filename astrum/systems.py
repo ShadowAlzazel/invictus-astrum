@@ -69,6 +69,7 @@ class Systems:
         self.dazzled: dict[int, list] = {}            # a row: when light dazzled her, and until when, in time order
         self.heated: dict[int, list] = {}             # a row: light on her radiators (from, until, fluence held so far), in time order
         self.worn: dict[tuple, list] = {}             # (row, kind, key): when channels reached it, in time order
+        self._repaired: dict[tuple, list] = {}        # (row, kind, key): when damage control restored it, in time order
         self.degraded: dict[tuple, Out] = {}          # (row, kind, key): damaged and still working
         self.lists = {s: [] for s in OUT}
         self.log: list[Out] = []
@@ -89,9 +90,12 @@ class Systems:
     def wear(self, i: int, kind: str, key, t: float) -> bool:
         """A channel reached it at t."""
         got = self.worn.setdefault((i, kind, key), [])
-        insort(got, t)
-        since = max((o.t for o in self.log if o.of is not None and o.row == i and o.kind == kind and o.key == key and o.t <= t),
-                    default=-math.inf)
+        if not got or t >= got[-1]:
+            got.append(t)
+        else:
+            insort(got, t)
+        rep = self._repaired.get((i, kind, key))
+        since = max((x for x in rep if x <= t), default=-math.inf) if rep else -math.inf
         return sum(1 for x in got if since < x <= t + 1e-9) >= self.care_of(i, kind).hits
 
     def take(self, fleet, i: int, kind: str, key, state: str, t: float, by: str = "") -> Out | None:
@@ -113,7 +117,10 @@ class Systems:
             self._off(fleet, i, kind, key, t)
         self._show(fleet, i, kind)
         self._disabled = None
-        insort(self.log, o, key=lambda x: x.t)
+        if not self.log or o.t >= self.log[-1].t:
+            self.log.append(o)
+        else:
+            insort(self.log, o, key=lambda x: x.t)
         self.lists[state].append(o)
         return o
 
@@ -162,7 +169,15 @@ class Systems:
                 self._on(o.row, o.kind, o.key)
             self._show(fleet, o.row, o.kind)
             r = Out(o.back, o.row, o.kind, o.key, OPERATIONAL, "damage control", of=o)
-            insort(self.log, r, key=lambda x: x.t)
+            if not self.log or r.t >= self.log[-1].t:
+                self.log.append(r)
+            else:
+                insort(self.log, r, key=lambda x: x.t)
+            rep = self._repaired.setdefault((o.row, o.kind, o.key), [])
+            if not rep or r.t >= rep[-1]:
+                rep.append(r.t)
+            else:
+                insort(rep, r.t)
             out.append(r)
         if out:
             self._disabled = None
@@ -197,7 +212,11 @@ class Systems:
 
     def dazzle(self, i: int, t: float, until: float) -> None:
         """Light held on her from t to until."""
-        insort(self.dazzled.setdefault(i, []), (t, until))
+        got = self.dazzled.setdefault(i, [])
+        if not got or (t, until) >= got[-1]:
+            got.append((t, until))
+        else:
+            insort(got, (t, until))
 
     def heat(self, i: int, t: float, until: float, F: float) -> float:
         """Light held on her radiators from t to until at fluence F."""
@@ -239,6 +258,9 @@ class Systems:
                 if rows is None or i in rows:
                     got[:] = [x for x in got if x[0] < t - 1e-9]
         for (i, *_), got in self.worn.items():
+            if rows is None or i in rows:
+                got[:] = [x for x in got if x < t - 1e-9]
+        for (i, *_), got in self._repaired.items():
             if rows is None or i in rows:
                 got[:] = [x for x in got if x < t - 1e-9]
         if not undo:

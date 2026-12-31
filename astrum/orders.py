@@ -32,6 +32,51 @@ class Given:
     retunes: str | None = None     # setg: the order it retunes (None: whichever she flies)
 
 
+class _Sorted:
+    """Event indices in time order (ties: as given), in a doubling buffer."""
+
+    def __init__(self, cap: int = 64):
+        self.n, self.cap = 0, cap
+        self._ids = np.empty(cap, dtype=np.int64)
+        self._at = np.empty(cap, dtype=float)
+        self.ids = self._ids[:0]
+        self.at = self._at[:0]
+
+    def add(self, e: int, t: float) -> None:
+        n = self.n
+        if n == self.cap:
+            self.cap *= 2
+            ids, at = np.empty(self.cap, dtype=np.int64), np.empty(self.cap, dtype=float)
+            ids[:n], at[:n] = self._ids[:n], self._at[:n]
+            self._ids, self._at = ids, at
+        if n == 0 or t >= self._at[n - 1]:
+            self._ids[n], self._at[n] = e, t
+        else:
+            k = int(np.searchsorted(self._at[:n], t, side="right"))
+            self._ids[k + 1 : n + 1] = self._ids[k:n]
+            self._at[k + 1 : n + 1] = self._at[k:n]
+            self._ids[k], self._at[k] = e, t
+        self.n = n + 1
+        self.ids, self.at = self._ids[: self.n], self._at[: self.n]
+
+    def before(self, t: float) -> int:
+        return int(np.searchsorted(self.at, t - 1e-6, side="right"))
+
+    def strike(self, events: np.ndarray) -> np.ndarray:
+        if not self.n or not len(events):
+            return np.zeros(0, dtype=np.int64)
+        mask = np.isin(self.ids, events)
+        where = np.flatnonzero(mask)
+        if len(where):
+            keep = ~mask
+            m = int(keep.sum())
+            self._ids[:m] = self.ids[keep]
+            self._at[:m] = self.at[keep]
+            self.n = m
+            self.ids, self.at = self._ids[:m], self._at[:m]
+        return where
+
+
 class OrderBook:
     COLS = {"at": ((), float, 0.0), "kind": ((), np.int8, GOTO), "ship": ((), np.int64, -1),
             "gid": ((), np.int64, -1), "slot": ((3,), float, 0.0),
@@ -44,10 +89,13 @@ class OrderBook:
         for name, (shape, dtype, fill) in self.COLS.items():
             setattr(self, name, np.full((self.cap, *shape), fill, dtype=dtype))
         self.given: list[Given] = []
-        self.queue = np.zeros(0, dtype=np.int64)       # events in time order (ties: as given)
-        self._qat = np.zeros(0)                        # their moments, for searching
-        self.pings = np.zeros(0, dtype=np.int64)       # the active and passive ones alone, the same way (who pings)
-        self._pat = np.zeros(0)
+        self._q = _Sorted(64)
+        self._p = _Sorted(16)
+        self._st = _Sorted(16)
+        self._qtr = _Sorted(16)
+        self.queue, self._qat = self._q.ids, self._q.at       # events in time order (ties: as given)
+        self.pings, self._pat = self._p.ids, self._p.at       # the active and passive ones alone (who pings)
+        self.stances = self._st.ids                           # the stance/profile orders alone
 
     def add(self, g: Given, ship: int, slot=(0.0, 0.0, 0.0), gid: int | None = None) -> int:
         """An event: g given to the ship at row `ship` (gid: g's row, if it already has one)."""
@@ -64,12 +112,16 @@ class OrderBook:
         self.n += 1
         self.at[e], self.kind[e], self.ship[e], self.gid[e], self.slot[e] = g.at, g.kind, ship, gid, slot
         self.auto[e], self.ai[e] = g.source == "auto", g.source == "ai"
-        k = int(np.searchsorted(self._qat, g.at, side="right"))
-        self.queue = np.insert(self.queue, k, e)
-        self._qat = np.insert(self._qat, k, g.at)
+        self._q.add(e, g.at)
+        self.queue, self._qat = self._q.ids, self._q.at
         if g.kind in (ACTIVE, PASSIVE):
-            k = int(np.searchsorted(self._pat, g.at, side="right"))
-            self.pings, self._pat = np.insert(self.pings, k, e), np.insert(self._pat, k, g.at)
+            self._p.add(e, g.at)
+            self.pings, self._pat = self._p.ids, self._p.at
+        elif g.kind == STANCE:
+            self._st.add(e, g.at)
+            self.stances = self._st.ids
+        elif g.kind == QUARTERS:
+            self._qtr.add(e, g.at)
         return e
 
     def of(self, e: int) -> Given:
@@ -77,19 +129,24 @@ class OrderBook:
 
     def before(self, t: float) -> int:
         """How many events come before t (a checkpoint at t has given exactly these)."""
-        return int(np.searchsorted(self._qat, t - 1e-6, side="right"))
+        return self._q.before(t)
 
     def last_of(self, kinds: tuple[int, ...], t: float) -> tuple[np.ndarray, np.ndarray]:
         """Of the events of these kinds before t, each ship's last."""
-        q = self.queue[: self.before(t)][::-1]
-        q = q[np.isin(self.kind[q], kinds)]
+        if kinds == (QUARTERS,):
+            q = self._qtr.ids[: self._qtr.before(t)][::-1]
+        elif kinds == (STANCE,):
+            q = self._st.ids[: self._st.before(t)][::-1]
+        else:
+            q = self.queue[: self.before(t)][::-1]
+            q = q[np.isin(self.kind[q], kinds)]
         ships, first = np.unique(self.ship[q], return_index=True)
         return ships, q[first]
 
     def last_set(self, ship: int, key: str, t: float) -> int:
         """Her last STANCE event before t that sets this key (stance, profile)."""
-        q = self.queue[: self.before(t)]
-        for e in q[(self.kind[q] == STANCE) & (self.ship[q] == ship)][::-1]:
+        q = self._st.ids[: self._st.before(t)]
+        for e in q[self.ship[q] == ship][::-1]:
             if key in self.of(e).target:
                 return int(e)
         return -1
@@ -115,16 +172,23 @@ class OrderBook:
 
     def strike(self, events: np.ndarray) -> np.ndarray:
         """Take events out of the queue (withdrawn)."""
-        where = np.flatnonzero(np.isin(self.queue, events))
         self.struck[events] = True
-        self.queue, self._qat = np.delete(self.queue, where), np.delete(self._qat, where)
-        gone = np.flatnonzero(np.isin(self.pings, events))
-        self.pings, self._pat = np.delete(self.pings, gone), np.delete(self._pat, gone)
+        where = self._q.strike(events)
+        self.queue, self._qat = self._q.ids, self._q.at
+        self._p.strike(events)
+        self.pings, self._pat = self._p.ids, self._p.at
+        self._st.strike(events)
+        self.stances = self._st.ids
+        self._qtr.strike(events)
         return where
 
     def pings_before(self, t: float) -> int:
         """How many active and passive events come before t (as before)."""
-        return int(np.searchsorted(self._pat, t - 1e-6, side="right"))
+        return self._p.before(t)
+
+    def stances_before(self, t: float) -> int:
+        """How many stance events come before t (as before)."""
+        return self._st.before(t)
 
     def given_since(self, t0: float, given: int, ships: np.ndarray) -> np.ndarray:
         """Of the first `given` events of the queue (those a fleet has given), the ones from t0 on

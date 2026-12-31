@@ -33,7 +33,7 @@ def test_the_culling_never_hides_what_a_sensor_sees():
             got = kernels.sweep(X["km"], X["r"], X["v"], X["dir"], X["thrust"], X["cold"], X["heat"], X["ping"], c.ve[:n],
                                 c.quiet[:n], S.emit, sig.aspect_deg, sig.aspect_share, sig.cold_share, sig.recover,
                                 side.cl_start, side.cl_rows, side.br_start, S.s_start, S.body, S.cos, S.thr, S._every,
-                                S._at, S.active, S.reach, side.tgt, thr_min, S.act_reach, S.classify, S.identify, bound,
+                                S._at, S.active, S.reach, side.tgt, side.tb_start, thr_min, S.act_reach, S.classify, S.identify, bound,
                                 *best)
             return got, [np.where(best[0] >= 0, x, 0) for x in best]
         (k1, a), (k2, b) = run(S.thr_min, True), run(np.full(n, 1e-300), False)

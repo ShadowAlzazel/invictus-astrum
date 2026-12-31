@@ -312,7 +312,7 @@ class Fleet:
         out["mode"] = np.zeros(len(rows), dtype=np.int8)
         for kk in np.unique(k):
             pick = k == kk
-            out["mode"][pick] = self.versions.mode[self.versions.at(self.t0 + kk * TIMELINE_S, n)][rows[pick]]
+            out["mode"][pick] = self.versions.mode[self.versions.at_rows(self.t0 + kk * TIMELINE_S, rows[pick])]
         r0, v0, r1, v1 = tl.r[sa, rows], tl.v[sa, rows], tl.r[sb, rows], tl.v[sb, rows]
         h = (tb - ta)[:, None]
         u = np.where(h > 1e-9, (ts[:, None] - ta[:, None]) / np.where(h > 1e-9, h, 1.0), 0.0)

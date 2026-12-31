@@ -139,9 +139,12 @@ def detection(fleet, pic: dict, t: float, own: np.ndarray, seen: dict, view_id: 
     seen["identified"][rows] = False
     seen["stage"][rows] = 0
     tau_all = fleet.t0 + got["k"] * SAMPLE_S
-    J = rows[(got["k"][rows] >= 0) & (t - tau_all[rows] <= S.hold_s)]
-    O = rows[(got["k"][rows] >= 0) & (t - tau_all[rows] > S.hold_s) & (t - tau_all[rows] <= S.hold_s + old_s)]
-    pic["r"][np.setdiff1d(rows, np.concatenate([J, O]))] = np.nan
+    rk = got["k"][rows]
+    dt_r = t - tau_all[rows]
+    in_j = (rk >= 0) & (dt_r <= S.hold_s)
+    in_o = (rk >= 0) & (dt_r > S.hold_s) & (dt_r <= S.hold_s + old_s)
+    J, O = rows[in_j], rows[in_o]
+    pic["r"][rows[~(in_j | in_o)]] = np.nan
     for X in (J, O):
         if not len(X):
             continue

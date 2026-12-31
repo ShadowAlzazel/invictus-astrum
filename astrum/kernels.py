@@ -221,8 +221,26 @@ def predict(r, v, a, t0, t_from, R0, V0, moving, knots, knot_t0, knot_dt, stando
 
 
 @jit
+def _interp1(x, xp, fp):
+    n = xp.shape[0]
+    if x <= xp[0]:
+        return fp[0]
+    if x >= xp[n - 1]:
+        return fp[n - 1]
+    lo = 0
+    hi = n - 1
+    while hi - lo > 1:
+        mid = (lo + hi) >> 1
+        if xp[mid] <= x:
+            lo = mid
+        else:
+            hi = mid
+    return fp[lo] + (fp[hi] - fp[lo]) * (x - xp[lo]) / (xp[hi] - xp[lo])
+
+
+@jit
 def _share_from(deg, aspect_deg, aspect_share):
-    best = np.interp(deg, aspect_deg, aspect_share)
+    best = _interp1(deg, aspect_deg, aspect_share)
     for x in range(aspect_deg.shape[0]):
         if aspect_deg[x] >= deg and aspect_share[x] > best:
             best = aspect_share[x]
@@ -256,12 +274,13 @@ def _axes(m, o, km, V, DIR, PING, s_start, body, every, at, active, wax, due):
 
 @jit
 def sweep(km, R, V, DIR, THRUST, COLD, HEAT, PING, ve, quiet, emit, aspect_deg, aspect_share, cold_share, recover,
-          cl_start, cl_rows, br_start, s_start, body, cosr, thr, every, at, active, reach, tgt, thr_min, act_reach,
-          classify, identify, bound, best_s, best_f, best_d, best_p, best_act, best_cls, best_ident):
+          cl_start, cl_rows, br_start, s_start, body, cosr, thr, every, at, active, reach, tgt, tb_start, thr_min,
+          act_reach, classify, identify, bound, best_s, best_f, best_d, best_p, best_act, best_cls, best_ident):
     """astrum/detect.py's sweep, compiled."""
-    T, C, S = km.shape[0], cl_start.shape[0] - 1, cosr.shape[0]
+    T, C, S, Q = km.shape[0], cl_start.shape[0] - 1, cosr.shape[0], tgt.shape[0]
+    N_obs = R.shape[1]
     for m in range(T):
-        for q in range(tgt.shape[0]):
+        for q in range(Q):
             best_s[m, q], best_f[m, q], best_act[m, q], best_cls[m, q], best_ident[m, q] = -1, -1.0, False, False, False
     share_max = 0.0
     for x in range(aspect_share.shape[0]):
@@ -269,37 +288,69 @@ def sweep(km, R, V, DIR, THRUST, COLD, HEAT, PING, ve, quiet, emit, aspect_deg, 
     cc, crad, cthr, creach = np.empty((C, 3)), np.empty(C), np.empty(C), np.empty(C)
     B = br_start.shape[0] - 1
     bc, brad, bthr, breach = np.empty((B, 3)), np.empty(B), np.empty(B), np.empty(B)
-    axes_at = np.full(R.shape[1], -1, dtype=np.int64)
+    TB = tb_start.shape[0] - 1
+    hit_b = np.empty(B, dtype=np.int64)
+    t_jet, t_base, t_pmax = np.empty(Q), np.empty(Q), np.empty(Q)
+    due_thr, due_act = np.empty(N_obs), np.empty(N_obs)
+    axes_at = np.full(N_obs, -1, dtype=np.int64)
     wax, due = np.zeros((S, 3)), np.zeros(S, dtype=np.bool_)
     near, key, gaps, sb = np.empty(C, dtype=np.int64), np.empty(C), np.empty(C), np.empty(C)
     four_pi = 4.0 * math.pi
+    inv_four_pi = 1.0 / four_pi
+    rad2deg = 180.0 / math.pi
     k = 0
     for m in range(T):
+        kmm = km[m]
         for c in range(C):
             sx = sy = sz = 0.0
             nn = 0
             for q in range(cl_start[c], cl_start[c + 1]):
                 o = cl_rows[q]
-                if R[m, o, 0] == R[m, o, 0]:
-                    sx += R[m, o, 0]
-                    sy += R[m, o, 1]
-                    sz += R[m, o, 2]
-                    nn += 1
+                if R[m, o, 0] != R[m, o, 0]:
+                    due_thr[o] = np.inf
+                    due_act[o] = 0.0
+                    continue
+                if bound:
+                    tmin_o = np.inf
+                    ra_o = 0.0
+                    po = PING[m, o]
+                    for s in range(s_start[o], s_start[o + 1]):
+                        if (kmm - at[s]) % every[s] == 0:
+                            if active[s]:
+                                if po and reach[s] > ra_o:
+                                    ra_o = reach[s]
+                            elif thr[s] < tmin_o:
+                                tmin_o = thr[s]
+                    due_thr[o] = tmin_o
+                    due_act[o] = ra_o
+                    if tmin_o == np.inf and ra_o <= 0.0:
+                        continue
+                else:
+                    due_thr[o] = thr_min[o]
+                    due_act[o] = act_reach[o] if PING[m, o] else 0.0
+                sx += R[m, o, 0]
+                sy += R[m, o, 1]
+                sz += R[m, o, 2]
+                nn += 1
             crad[c] = -1.0
             if nn == 0:
                 continue
-            cc[c, 0], cc[c, 1], cc[c, 2] = sx / nn, sy / nn, sz / nn
-            rad, tmin, ra = 0.0, np.inf, 0.0
+            ccx, ccy, ccz = sx / nn, sy / nn, sz / nn
+            cc[c, 0], cc[c, 1], cc[c, 2] = ccx, ccy, ccz
+            rad2, tmin, ra = 0.0, np.inf, 0.0
             for q in range(cl_start[c], cl_start[c + 1]):
                 o = cl_rows[q]
-                if R[m, o, 0] != R[m, o, 0]:
+                if due_thr[o] == np.inf and due_act[o] <= 0.0:
                     continue
-                dx, dy, dz = R[m, o, 0] - cc[c, 0], R[m, o, 1] - cc[c, 1], R[m, o, 2] - cc[c, 2]
-                rad = max(rad, math.sqrt(dx * dx + dy * dy + dz * dz))
-                tmin = min(tmin, thr_min[o])
-                if PING[m, o]:
-                    ra = max(ra, act_reach[o])
-            crad[c], cthr[c], creach[c] = rad, tmin, ra
+                dx, dy, dz = R[m, o, 0] - ccx, R[m, o, 1] - ccy, R[m, o, 2] - ccz
+                d2 = dx * dx + dy * dy + dz * dz
+                if d2 > rad2:
+                    rad2 = d2
+                if due_thr[o] < tmin:
+                    tmin = due_thr[o]
+                if due_act[o] > ra:
+                    ra = due_act[o]
+            crad[c], cthr[c], creach[c] = math.sqrt(rad2), tmin, ra
         for b in range(B):
             sx = sy = sz = 0.0
             nn = 0
@@ -312,114 +363,183 @@ def sweep(km, R, V, DIR, THRUST, COLD, HEAT, PING, ve, quiet, emit, aspect_deg, 
             brad[b] = -1.0
             if nn == 0:
                 continue
-            bc[b, 0], bc[b, 1], bc[b, 2] = sx / nn, sy / nn, sz / nn
+            bcx, bcy, bcz = sx / nn, sy / nn, sz / nn
+            bc[b, 0], bc[b, 1], bc[b, 2] = bcx, bcy, bcz
             rad, tmin, ra = 0.0, np.inf, 0.0
             for c in range(br_start[b], br_start[b + 1]):
                 if crad[c] < 0.0:
                     continue
-                dx, dy, dz = cc[c, 0] - bc[b, 0], cc[c, 1] - bc[b, 1], cc[c, 2] - bc[b, 2]
-                rad = max(rad, math.sqrt(dx * dx + dy * dy + dz * dz) + crad[c])
-                tmin = min(tmin, cthr[c])
-                ra = max(ra, creach[c])
+                dx, dy, dz = cc[c, 0] - bcx, cc[c, 1] - bcy, cc[c, 2] - bcz
+                r_c = math.sqrt(dx * dx + dy * dy + dz * dz) + crad[c]
+                if r_c > rad:
+                    rad = r_c
+                if cthr[c] < tmin:
+                    tmin = cthr[c]
+                if creach[c] > ra:
+                    ra = creach[c]
             brad[b], bthr[b], breach[b] = rad, tmin, ra
-        for q in range(tgt.shape[0]):
-            j = tgt[q]
-            if R[m, j, 0] != R[m, j, 0]:
+        for tb in range(TB):
+            q0, q1 = tb_start[tb], tb_start[tb + 1]
+            tsx = tsy = tsz = 0.0
+            tnn = 0
+            tpmax = 0.0
+            for q in range(q0, q1):
+                j = tgt[q]
+                if R[m, j, 0] != R[m, j, 0]:
+                    t_pmax[q] = -1.0
+                    continue
+                if COLD[m, j] > 0.5:
+                    rads = cold_share * quiet[j]
+                else:
+                    rads = quiet[j] * (1.0 + (recover if HEAT[m, j] > 0.0 else 0.0))
+                jet = 0.5 * THRUST[m, j] * ve[j] if THRUST[m, j] > 0.0 else 0.0
+                base = rads + (emit[j] if PING[m, j] else 0.0)
+                pm = base + jet * share_max
+                t_jet[q], t_base[q], t_pmax[q] = jet, base, pm
+                if pm > tpmax:
+                    tpmax = pm
+                tsx += R[m, j, 0]
+                tsy += R[m, j, 1]
+                tsz += R[m, j, 2]
+                tnn += 1
+            if tnn == 0:
                 continue
-            if COLD[m, j] > 0.5:
-                rads = cold_share * quiet[j]
-            else:
-                rads = quiet[j] * (1.0 + (recover if HEAT[m, j] > 0.0 else 0.0))
-            jet = 0.5 * THRUST[m, j] * ve[j] if THRUST[m, j] > 0.0 else 0.0
-            base = rads + emit[j] * (1.0 if PING[m, j] else 0.0)
-            pmax = base + jet * share_max
-            nc = 0
+            tcx, tcy, tcz = tsx / tnn, tsy / tnn, tsz / tnn
+            trad2 = 0.0
+            for q in range(q0, q1):
+                if t_pmax[q] < 0.0:
+                    continue
+                j = tgt[q]
+                dx, dy, dz = R[m, j, 0] - tcx, R[m, j, 1] - tcy, R[m, j, 2] - tcz
+                d2 = dx * dx + dy * dy + dz * dz
+                if d2 > trad2:
+                    trad2 = d2
+            trad = math.sqrt(trad2)
+            nb_hit = 0
             for b in range(B):
                 if brad[b] < 0.0:
                     continue
-                dx, dy, dz = R[m, j, 0] - bc[b, 0], R[m, j, 1] - bc[b, 1], R[m, j, 2] - bc[b, 2]
+                dx, dy, dz = tcx - bc[b, 0], tcy - bc[b, 1], tcz - bc[b, 2]
                 lim = breach[b]
                 if bthr[b] < np.inf:
-                    lim = max(lim, math.sqrt(pmax / (four_pi * bthr[b])))
-                if math.sqrt(dx * dx + dy * dy + dz * dz) - brad[b] > lim * (1.0 + 1e-9) + 1.0:   # (a hair over: rounding
-                    continue                        # never passes over a group that is not)
-                for c in range(br_start[b], br_start[b + 1]):
-                    if crad[c] < 0.0:
+                    plim = math.sqrt(tpmax * inv_four_pi / bthr[b])
+                    if plim > lim:
+                        lim = plim
+                allow = brad[b] + trad + lim * (1.0 + 1e-9) + 1.0
+                if dx * dx + dy * dy + dz * dz <= allow * allow:
+                    hit_b[nb_hit] = b
+                    nb_hit += 1
+            if nb_hit == 0:
+                continue
+            for q in range(q0, q1):
+                pmax = t_pmax[q]
+                if pmax < 0.0:
+                    continue
+                j = tgt[q]
+                rx, ry, rz = R[m, j, 0], R[m, j, 1], R[m, j, 2]
+                jet, base = t_jet[q], t_base[q]
+                nc = 0
+                for ib in range(nb_hit):
+                    b = hit_b[ib]
+                    dx, dy, dz = rx - bc[b, 0], ry - bc[b, 1], rz - bc[b, 2]
+                    lim = breach[b]
+                    if bthr[b] < np.inf:
+                        plim = math.sqrt(pmax * inv_four_pi / bthr[b])
+                        if plim > lim:
+                            lim = plim
+                    allow = brad[b] + lim * (1.0 + 1e-9) + 1.0
+                    if dx * dx + dy * dy + dz * dz > allow * allow:
                         continue
-                    dx, dy, dz = R[m, j, 0] - cc[c, 0], R[m, j, 1] - cc[c, 1], R[m, j, 2] - cc[c, 2]
-                    lim = creach[c]
-                    if cthr[c] < np.inf:
-                        lim = max(lim, math.sqrt(pmax / (four_pi * cthr[c])))
-                    D = math.sqrt(dx * dx + dy * dy + dz * dz)
-                    g = D - crad[c]
-                    if g > lim:
-                        continue
-                    share = share_max
-                    if bound and g > 0.0 and jet > 0.0:
-                        cs = min(max((dx * DIR[m, j, 0] + dy * DIR[m, j, 1] + dz * DIR[m, j, 2]) / D, -1.0), 1.0)
-                        share = _share_from(max(math.degrees(math.acos(cs)) - math.degrees(math.asin(min(crad[c] / D, 1.0))), 0.0),
-                                            aspect_deg, aspect_share)
-                    x = nc
-                    kk = (base + jet * share) / (four_pi * g * g) if g > 0.0 else np.inf
-                    while bound and x > 0 and key[x - 1] < kk:
-                        near[x], key[x], gaps[x], sb[x] = near[x - 1], key[x - 1], gaps[x - 1], sb[x - 1]
-                        x -= 1
-                    near[x], key[x], gaps[x], sb[x] = c, kk, g, share
-                    nc += 1
-            for x in range(nc):
-                c, g = near[x], gaps[x]
-                if bound and best_f[m, q] >= 0.0 and key[x] <= best_f[m, q] and g > 0.0:
-                    if (best_cls[m, q] or (jet * sb[x] / (four_pi * g * g) < classify * cthr[c] and creach[c] < g)) \
-                            and (best_ident[m, q] or base / (four_pi * g * g) < identify * cthr[c]):
-                        continue
-                for qq in range(cl_start[c], cl_start[c + 1]):
-                    o = cl_rows[qq]
-                    if R[m, o, 0] != R[m, o, 0]:
-                        continue
-                    dx, dy, dz = R[m, j, 0] - R[m, o, 0], R[m, j, 1] - R[m, o, 1], R[m, j, 2] - R[m, o, 2]
-                    d = math.sqrt(dx * dx + dy * dy + dz * dz)
-                    if d <= 0.0:
-                        continue
-                    lim = act_reach[o] if PING[m, o] else 0.0
-                    if thr_min[o] < np.inf:
-                        lim = max(lim, math.sqrt(pmax / (four_pi * thr_min[o])))
-                    if d > lim:
-                        continue
-                    ux, uy, uz = dx / d, dy / d, dz / d
-                    plume = 0.0
-                    if jet > 0.0:                   # toward her: (-u); off her tail (-dir): cos = u . dir
-                        cs = min(max(ux * DIR[m, j, 0] + uy * DIR[m, j, 1] + uz * DIR[m, j, 2], -1.0), 1.0)
-                        plume = jet * np.interp(math.degrees(math.acos(cs)), aspect_deg, aspect_share)
-                    p = base + plume
-                    f, pf = p / (four_pi * d * d), plume / (four_pi * d * d)
-                    if bound and best_f[m, q] >= 0.0 and f <= best_f[m, q] \
-                            and (best_cls[m, q] or (pf < classify * thr_min[o] and not (PING[m, o] and d <= act_reach[o]))) \
-                            and (best_ident[m, q] or f - pf < identify * thr_min[o]):
-                        continue
-                    if axes_at[o] != m:
-                        _axes(m, o, km, V, DIR, PING, s_start, body, every, at, active, wax, due)
-                        axes_at[o] = m
-                    for s in range(s_start[o], s_start[o + 1]):
-                        if not due[s] or ux * wax[s, 0] + uy * wax[s, 1] + uz * wax[s, 2] < cosr[s]:
+                    for c in range(br_start[b], br_start[b + 1]):
+                        if crad[c] < 0.0:
                             continue
-                        if active[s]:
-                            if d > reach[s]:
+                        dx, dy, dz = rx - cc[c, 0], ry - cc[c, 1], rz - cc[c, 2]
+                        lim = creach[c]
+                        if cthr[c] < np.inf:
+                            plim = math.sqrt(pmax * inv_four_pi / cthr[c])
+                            if plim > lim:
+                                lim = plim
+                        allow = crad[c] + lim
+                        d2 = dx * dx + dy * dy + dz * dz
+                        if d2 > allow * allow:
+                            continue
+                        D = math.sqrt(d2)
+                        g = D - crad[c]
+                        share = share_max
+                        if bound and g > 0.0 and jet > 0.0:
+                            cs = min(max((dx * DIR[m, j, 0] + dy * DIR[m, j, 1] + dz * DIR[m, j, 2]) / D, -1.0), 1.0)
+                            share = _share_from(max((math.acos(cs) - math.asin(min(crad[c] / D, 1.0))) * rad2deg, 0.0),
+                                                aspect_deg, aspect_share)
+                        x = nc
+                        kk = (base + jet * share) * inv_four_pi / (g * g) if g > 0.0 else np.inf
+                        while bound and x > 0 and key[x - 1] < kk:
+                            near[x], key[x], gaps[x], sb[x] = near[x - 1], key[x - 1], gaps[x - 1], sb[x - 1]
+                            x -= 1
+                        near[x], key[x], gaps[x], sb[x] = c, kk, g, share
+                        nc += 1
+                for x in range(nc):
+                    c, g = near[x], gaps[x]
+                    if bound and best_f[m, q] >= 0.0 and key[x] <= best_f[m, q] and g > 0.0:
+                        ig2 = inv_four_pi / (g * g)
+                        if (best_cls[m, q] or (jet * sb[x] * ig2 < classify * cthr[c] and creach[c] < g)) \
+                                and (best_ident[m, q] or base * ig2 < identify * cthr[c]):
+                            continue
+                    for qq in range(cl_start[c], cl_start[c + 1]):
+                        o = cl_rows[qq]
+                        to = due_thr[o]
+                        ao = due_act[o]
+                        if to == np.inf and ao <= 0.0:
+                            continue
+                        dx, dy, dz = rx - R[m, o, 0], ry - R[m, o, 1], rz - R[m, o, 2]
+                        d2 = dx * dx + dy * dy + dz * dz
+                        if d2 <= 0.0:
+                            continue
+                        lim = ao
+                        if to < np.inf:
+                            plim = math.sqrt(pmax * inv_four_pi / to)
+                            if plim > lim:
+                                lim = plim
+                        if d2 > lim * lim:
+                            continue
+                        d = math.sqrt(d2)
+                        inv_d = 1.0 / d
+                        ux, uy, uz = dx * inv_d, dy * inv_d, dz * inv_d
+                        plume = 0.0
+                        if jet > 0.0:                   # toward her: (-u); off her tail (-dir): cos = u . dir
+                            cs = min(max(ux * DIR[m, j, 0] + uy * DIR[m, j, 1] + uz * DIR[m, j, 2], -1.0), 1.0)
+                            plume = jet * _interp1(math.acos(cs) * rad2deg, aspect_deg, aspect_share)
+                        id2 = inv_four_pi / d2
+                        f, pf = (base + plume) * id2, plume * id2
+                        if f < to and d > ao:
+                            continue
+                        if bound and best_f[m, q] >= 0.0 and f <= best_f[m, q] \
+                                and (best_cls[m, q] or (pf < classify * to and d > ao)) \
+                                and (best_ident[m, q] or f - pf < identify * to):
+                            continue
+                        if axes_at[o] != m:
+                            _axes(m, o, km, V, DIR, PING, s_start, body, every, at, active, wax, due)
+                            axes_at[o] = m
+                        for s in range(s_start[o], s_start[o + 1]):
+                            if not due[s] or ux * wax[s, 0] + uy * wax[s, 1] + uz * wax[s, 2] < cosr[s]:
                                 continue
-                            fs, pfs = 0.0, 0.0
-                        else:
-                            if f < thr[s]:
-                                continue
-                            fs, pfs = f, pf
-                        k += 1
-                        if active[s]:
-                            best_cls[m, q] = True
-                        else:
-                            if pfs >= classify * thr[s]:
+                            if active[s]:
+                                if d > reach[s]:
+                                    continue
+                                fs, pfs = 0.0, 0.0
+                            else:
+                                if f < thr[s]:
+                                    continue
+                                fs, pfs = f, pf
+                            k += 1
+                            if active[s]:
                                 best_cls[m, q] = True
-                            if fs - pfs >= identify * thr[s]:
-                                best_ident[m, q] = True
-                        if fs > best_f[m, q]:
-                            best_s[m, q], best_f[m, q], best_d[m, q], best_p[m, q], best_act[m, q] = s, fs, d, pfs, active[s]
+                            else:
+                                if pfs >= classify * thr[s]:
+                                    best_cls[m, q] = True
+                                if fs - pfs >= identify * thr[s]:
+                                    best_ident[m, q] = True
+                            if fs > best_f[m, q]:
+                                best_s[m, q], best_f[m, q], best_d[m, q], best_p[m, q], best_act[m, q] = s, fs, d, pfs, active[s]
     return k
 
 
@@ -943,7 +1063,7 @@ def warm_up() -> None:
     sweep(np.zeros(1, dtype=np.int64), T3, T3, T3, np.zeros((1, 2)), np.zeros((1, 2)), np.zeros((1, 2)), b2, np.zeros(2),
           np.zeros(2), np.zeros(2), np.array([0.0, 180.0]), np.array([1.0, 0.0]), 0.01, 4.0, np.array([0, 1]), i1.copy(),
           np.array([0, 1]), np.array([0, 0, 0]), f3, f1, f1, np.ones(1, dtype=np.int64), i1.copy(), np.zeros(1, dtype=np.bool_),
-          f1, np.ones(1, dtype=np.int64), f1 + np.inf, f1.copy(), 4.0, 25.0, True, np.zeros((1, 1), dtype=np.int64), q1.copy(),
+          f1, np.ones(1, dtype=np.int64), np.array([0, 1]), f1 + np.inf, f1.copy(), 4.0, 25.0, True, np.zeros((1, 1), dtype=np.int64), q1.copy(),
           q1.copy(), q1.copy(), qb.copy(), qb.copy(), qb.copy())
     fold(i1, i1, i1, f1, f1, f1, f1, np.zeros(1, dtype=np.bool_), f3, np.zeros(1, dtype=np.bool_), np.zeros(1, dtype=np.bool_),
          60, i2.copy() - 1, i2.copy(), np.zeros(2), np.zeros(2), np.zeros(2), np.zeros(2), np.zeros(2, dtype=np.bool_),
@@ -960,3 +1080,6 @@ def warm_up() -> None:
            T1.copy(), T1.copy(), T1.copy(), T1.copy(), T1.copy(), T13.copy(), T1.copy(), T1.copy(), np.zeros((2, 3)),
            np.zeros((2, 3)), np.zeros(2), *(np.zeros(2) for _ in range(2)), np.zeros((2, 3)),
            *(np.zeros(2) for _ in range(5)), np.zeros((2, 3)), np.zeros(2), np.zeros(2))
+    from . import salvo
+    salvo._envelope(1e6, 1e-12, 0.025)
+    salvo._count_hits(np.zeros((1, 1, 2)), np.zeros((1, 1, 2)), 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)

@@ -67,6 +67,8 @@ class Damage:
         self.tiers_of = getattr(systems, "tiers", None) or []        # each row's (her class's), else these
         self.share = {part: {k: _num(v, 0.0) for k, v in (sh or {}).items() if k in self.tiers}
                       for part, sh in (d.get("share") or {}).items()}
+        self._land_share = None
+        self._land_table: dict = {}
         light = d.get("light") or {}
         self.dazzle_aim = _num(light.get("dazzle_aim"), 1.25)
         self.radiator_held = _num(light.get("radiator_mjm2"), 1.2)
@@ -94,47 +96,73 @@ class Damage:
         r, c, S = ev.result or {}, fleet.c, self.systems
         if j >= len(S.weapons) or self.destroyed(fleet, j):
             return {"lost_mj": 0.0, "systems": [], "destroyed": False, "disabled": False}
-        rng = np.random.default_rng(salvo.seed(fleet.scenario.id if fleet.scenario else "", c.ids[ev.ship], ev.weapon,
-                                               f"{ev.t:.3f}", c.ids[j], "harm"))
-        by, took, was = f"{c.ids[ev.ship]} {ev.weapon} @{ev.t:.0f}", [], S.disabled(j)
+        rng = None
+
+        def get_rng():
+            nonlocal rng
+            if rng is None:
+                rng = np.random.default_rng(salvo.seed(fleet.scenario.id if fleet.scenario else "", c.ids[ev.ship], ev.weapon,
+                                                       f"{ev.t:.3f}", c.ids[j], "harm"))
+            return rng
+
+        by, took, was = None, [], S.disabled(j)
         lost = 0.0
         if "hits" in r:
             F = r["fluence_mjm2"]
             lost = salvo_lost(r, self.open_mjm2, self.citadel[j])
-            for part, n in (("hull", r["hits"] - r["citadel"]), ("citadel", r["citadel"])):
-                for kind in self._lands(part, n, rng, bool(c.cold[j])):
-                    state = self.tier(kind, F, j)
-                    if state:
-                        took += self._take(fleet, j, kind, state, t, by, rng)
+            nh, nc = r["hits"] - r["citadel"], r["citadel"]
+            if nh > 0 or nc > 0:
+                cold = bool(c.cold[j])
+                for part, n in (("hull", nh), ("citadel", nc)):
+                    if n <= 0:
+                        continue
+                    for kind in self._lands(part, n, get_rng(), cold):
+                        state = self.tier(kind, F, j)
+                        if state:
+                            by = by or f"{c.ids[ev.ship]} {ev.weapon} @{ev.t:.0f}"
+                            took += self._take(fleet, j, kind, state, t, by, get_rng())
         elif "held_mjm2" in r:
             lost = r["energy_mj"] * min(1.0, r["hull_mjm2"] / self.open_mjm2)
             fx = r.get("effects", ())
             if ("dazzle" in fx or "ir-window" in fx) and S.sensors[j]:     # blind while it is held (§6.7.3, §6.7.4)
                 S.dazzle(j, t, t + float(r["dwell_s"]))
             if "window-cracked" in fx and S.sensors[j]:
-                took += self._take(fleet, j, "sensor", DAMAGED, t, by, rng)
+                by = by or f"{c.ids[ev.ship]} {ev.weapon} @{ev.t:.0f}"
+                took += self._take(fleet, j, "sensor", DAMAGED, t, by, get_rng())
             elif not c.cold[j] and S.radiators[j]:
                 held = S.heat(j, t, t + float(r["dwell_s"]), r["held_mjm2"])
                 state = self.tier("radiator", held, j) if held >= self.radiator_held else None
                 if state:
-                    took += self._take(fleet, j, "radiator", state, t, by, rng)
+                    by = by or f"{c.ids[ev.ship]} {ev.weapon} @{ev.t:.0f}"
+                    took += self._take(fleet, j, "radiator", state, t, by, get_rng())
                     S.cooled(j, t)
         if lost > 0:
             c.damage[j] += lost
         destroyed = self.destroyed(fleet, j)
         disabled = not destroyed and not was and S.disabled(j)
         if destroyed or disabled:
+            by = by or f"{c.ids[ev.ship]} {ev.weapon} @{ev.t:.0f}"
             took += S.take_all(fleet, j, DESTROYED if destroyed else DISABLED, t, by)
         return {"lost_mj": lost, "systems": [(o.kind, _name(o), o.state) for o in took], "destroyed": destroyed,
                 "disabled": disabled}
 
     def _lands(self, part: str, n: int, rng, cold: bool) -> list[str]:
-        share = {k: v for k, v in self.share.get(part, {}).items() if not (cold and k == "radiator")}
-        if n <= 0 or not share:
+        if self._land_share is not self.share:
+            self._land_share = self.share
+            self._land_table = {}
+            for pt, sh_all in self.share.items():
+                for c in (False, True):
+                    sh = {k: v for k, v in sh_all.items() if not (c and k == "radiator")}
+                    if sh:
+                        p = np.array(list(sh.values()), dtype=float)
+                        self._land_table[(pt, c)] = (tuple(sh), np.append(p, max(0.0, 1.0 - p.sum())))
+        entry = self._land_table.get((part, cold))
+        if n <= 0 or entry is None:
             return []
-        kinds, p = list(share), np.array(list(share.values()))
-        got = rng.choice(len(kinds) + 1, size=int(n), p=np.append(p, max(0.0, 1.0 - p.sum())))
-        return [kinds[g] for g in got if g < len(kinds)]
+        kinds, probs = entry
+        k = len(kinds)
+        got = rng.choice(k + 1, size=int(n), p=probs)
+        return [kinds[g] for g in got.tolist() if g < k]
 
     def _take(self, fleet, j: int, kind: str, state: str, t: float, by: str, rng) -> list:
         ops = self.systems.operational(j, kind)

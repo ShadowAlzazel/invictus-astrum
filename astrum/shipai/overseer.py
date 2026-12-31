@@ -92,8 +92,7 @@ class Overseer:
         """Every ship's ReadyStance, profile, the frame her stance was ordered in, the readiness her
         stance sets, and what takes her into combat at it, at t (kept until a stance is ordered,
         or a profile changed)."""
-        q = B.queue[: B.before(t + 2e-6)]
-        st = q[B.kind[q] == STANCE]
+        st = B.stances[: B.stances_before(t + 2e-6)]
         key = (st.tobytes(), id(self.world.profiles_made))
         if self._stood[0] == key:
             return self._stood[1]

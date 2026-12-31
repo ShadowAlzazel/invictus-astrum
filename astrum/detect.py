@@ -249,7 +249,11 @@ class SideSweep:
         self.view, self.own, self.hold = view, own, hold
         self.reads: dict = {}                             # what each of its pictures read of each ship for her sighting, by reader:
                                                           # the AI's and the map's, at their own moments (picture.Readings)
-        self.tgt = np.flatnonzero(~own & (c.kind[:n] == 0)).astype(np.int64)
+        tbranches: dict = {}                              # targets by their branch too: branch-vs-branch cull (F7)
+        for j in np.flatnonzero(~own & (c.kind[:n] == 0)).tolist():
+            tbranches.setdefault(_branch(contacts, c.ids[j]), []).append(j)
+        self.tgt = np.array([j for js in tbranches.values() for j in js], dtype=np.int64)
+        self.tb_start = np.cumsum([0] + [len(js) for js in tbranches.values()]).astype(np.int64)
         groups: dict = {}
         for o in np.flatnonzero(own).tolist():
             groups.setdefault(getattr(contacts.get(c.ids[o]), "formation", None) or c.ids[o], []).append(o)
@@ -267,6 +271,7 @@ class SideSweep:
         self.snaps: dict[int, dict] = {-1: _empty(n)}     # minute -> the summary as of it
         self._kept: dict[int, dict] = {}                  # summaries asked for, kept a while
         self._window = (None, None)                       # ((lo, m), its sightings): the hold's, for reports on their way
+        self._arrived = None                              # (k, t_lo, t_hi, got): arrived(t) stands while t in [t_lo, t_hi)
 
     def sightings(self, lo: int, hi: int) -> tuple | None:
         """The sightings of minutes lo..hi, in order (None: none)."""
@@ -327,6 +332,7 @@ class SideSweep:
                 self.snaps[snap] = _copy(self.head)
             m = end + 1
         self.frontier = b                                 # (summaries kept of earlier minutes stand)
+        self._arrived = None
 
     def forget(self, k0: int) -> None:
         """Every minute from k0 on to be swept again (it is flown again)."""
@@ -346,6 +352,7 @@ class SideSweep:
         self.snaps = {x: v for x, v in self.snaps.items() if x < k0}
         self._kept.clear()
         self._window = (None, None)
+        self._arrived = None
         self.frontier = -1                                # (so summary folds from the whole one before)
         self.head = _copy(self.summary(k0 - 1))
         self.frontier = k0 - 1
@@ -434,8 +441,8 @@ class Sweeper:
                 np.empty((T, Q), dtype=np.bool_), np.empty((T, Q), dtype=np.bool_), np.empty((T, Q), dtype=np.bool_))
         kernels.sweep(X["km"], X["r"], X["v"], X["dir"], X["thrust"], X["cold"], X["heat"], X["ping"], c.ve[:n], c.quiet[:n],
                       S.emit, sig.aspect_deg, sig.aspect_share, sig.cold_share, sig.recover, side.cl_start, side.cl_rows,
-                      side.br_start, S.s_start, S.body, S.cos, S.thr, S._every, S._at, S.active, S.reach, side.tgt, S.thr_min,
-                      S.act_reach, S.classify, S.identify, True, *best)
+                      side.br_start, S.s_start, S.body, S.cos, S.thr, S._every, S._at, S.active, S.reach, side.tgt,
+                      side.tb_start, S.thr_min, S.act_reach, S.classify, S.identify, True, *best)
         if S.idx is not None:
             best[0][best[0] >= 0] = S.idx[best[0][best[0] >= 0]]
         cols = kernels.sightings(a, X["ts"], X["r"], X["v"], *best, side.tgt, f.sensors.row, C, *relay(f, side.view, side.own).tree)
@@ -456,20 +463,34 @@ class Sweeper:
         k = int(np.floor((t - self.fleet.t0) / SAMPLE_S + 1e-9))
         side = self.side(view, own)
         self.catch_up(k)
+        cached = side._arrived
+        if cached is not None and cached[0] == k and cached[1] <= t < cached[2]:
+            return cached[3]
         now = side.summary(k)
+        next_k_t = self.fleet.t0 + (k + 1) * SAMPLE_S
         late = (now["k"] >= 0) & (now["arrive"] > t)
         if not late.any():
+            if t < next_k_t:
+                side._arrived = (k, t, next_k_t, now)
             return now
         got = _copy(now)
         lo = max(0, k - side.hold)
         src = np.full(len(late), lo - 1)
         h = side.window(lo, k)
+        next_arr = float(now["arrive"][late].min())
         if h is not None:
-            ok = late[h[1]] & (h[6] <= t)
+            in_late = late[h[1]]
+            ok = in_late & (h[6] <= t)
             np.maximum.at(src, h[1][ok], h[0][ok])
+            pending = in_late & (h[6] > t)
+            if pending.any():
+                next_arr = min(next_arr, float(h[6][pending].min()))
         for m in np.unique(src[late]):
             back, rows = side.summary(int(m)) if m >= 0 else _empty(len(late)), late & (src == m)
             for name in got:
                 got[name][rows] = back[name][rows]
         got["k"][late & (got["arrive"] > t)] = -1
+        chi = min(next_k_t, next_arr)
+        if t < chi:
+            side._arrived = (k, t, chi, got)
         return got

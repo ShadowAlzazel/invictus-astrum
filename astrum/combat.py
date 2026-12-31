@@ -241,7 +241,7 @@ class CombatBook:
             getattr(self, resolve)(fleet, ev, w, tg)
         elif w.kind != ENERGY:
             self.launch(fleet, ev, w, tg)
-        self._add(ev)
+        self._add(ev, w)
         self.changed()
         if ev.what == "fired" and ev.result is not None:
             for k in targets:
@@ -250,29 +250,51 @@ class CombatBook:
 
     def _geometry(self, fleet, i: int, j: int, t: float):
         c = fleet.c
+        ti, tj = float(c.t[i]), float(c.t[j])
+        if ti <= t + 1e-6 and tj <= t + 1e-6:
+            dti, dtj = t - ti, t - tj
+            ri, rj, vi, vj = c.r[i], c.r[j], c.v[i], c.v[j]
+            dx = float(rj[0]) + float(vj[0]) * dtj - (float(ri[0]) + float(vi[0]) * dti)
+            dy = float(rj[1]) + float(vj[1]) * dtj - (float(ri[1]) + float(vi[1]) * dti)
+            dz = float(rj[2]) + float(vj[2]) * dtj - (float(ri[2]) + float(vi[2]) * dti)
+            d = math.sqrt(dx * dx + dy * dy + dz * dz)
+            light = d / C
+            at = (dx + (float(vj[0]) - float(vi[0])) * light,
+                  dy + (float(vj[1]) - float(vi[1])) * light,
+                  dz + (float(vj[2]) - float(vi[2])) * light)
+            di, dj = c.dir[i], c.dir[j]
+            hull_dir = ((float(di[0]), float(di[1]), float(di[2])),
+                        (float(dj[0]), float(dj[1]), float(dj[2])))
+            return at, light, hull_dir, (float(c.cold[i]), float(c.cold[j]))
         r = np.array([c.r[k] + c.v[k] * (t - c.t[k]) for k in (i, j)])
         v, hull_dir, cold = c.v[[i, j]].astype(float), c.dir[[i, j]].astype(float), c.cold[[i, j]].astype(float)
-        ahead = np.array([c.t[i], c.t[j]]) > t + 1e-6
+        ahead = np.array([ti, tj]) > t + 1e-6
         if ahead.any():
             was = fleet.past(np.array([t, t]), np.array([i, j]))
             for a, name in ((r, "r"), (v, "v"), (hull_dir, "dir"), (cold, "cold")):
                 a[ahead] = was[name][ahead]
         d = float(np.linalg.norm(r[1] - r[0]))
-        return r[1] - r[0] + (v[1] - v[0]) * (d / C), d / C, hull_dir, cold
+        at = r[1] - r[0] + (v[1] - v[0]) * (d / C)
+        return (float(at[0]), float(at[1]), float(at[2])), d / C, (
+            (float(hull_dir[0, 0]), float(hull_dir[0, 1]), float(hull_dir[0, 2])),
+            (float(hull_dir[1, 0]), float(hull_dir[1, 1]), float(hull_dir[1, 2])),
+        ), (float(cold[0]), float(cold[1]))
 
     def _stack(self, fleet, ev: Event, w: Weapon, tg: dict) -> None:
         at, light, hull_dir, cold = self._geometry(fleet, ev.ship, ev.targets[0], ev.t)
         ev.lands = ev.t + light
-        if np.linalg.norm(at) > 0:
-            aim = np.asarray(tg.get("dir") or at / np.linalg.norm(at), dtype=float)
-            ev.result = self._salvo(fleet, ev.ship, ev.targets[0], w, ev.t, at, aim, hull_dir, cold, ev.salvos)
+        d = math.sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2])
+        if d > 0.0:
+            raw_aim = tg.get("dir")
+            aim = (float(raw_aim[0]), float(raw_aim[1]), float(raw_aim[2])) if raw_aim else (at[0] / d, at[1] / d, at[2] / d)
+            ev.result = self._salvo(fleet, ev.ship, ev.targets[0], w, ev.t, at, d, aim, hull_dir, cold, ev.salvos)
             ev.what = "out of arc" if ev.result is None else "fired"
 
     def _optic(self, fleet, ev: Event, w: Weapon, tg: dict) -> None:
         at, light, _, _ = self._geometry(fleet, ev.ship, ev.targets[0], ev.t)
         ev.lands = ev.t + light
         aim = self.aim[ev.ship] * self.harm.aim_factor(ev.ship, ev.t)
-        ev.result = optics.dwell(w.optic, float(np.linalg.norm(at)), aim, float(tg.get("dwell_s", 10.0)), self.optics)
+        ev.result = optics.dwell(w.optic, math.sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]), aim, float(tg.get("dwell_s", 10.0)), self.optics)
 
     def launch(self, fleet, ev: Event, w: Weapon, tg: dict) -> None:
         """A projectile away: logged as launched. To come: a kinetic round flown as a coasting row
@@ -281,37 +303,59 @@ class CombatBook:
         when the damage function is handed it."""
         ev.what = "launched"
 
-    def _salvo(self, fleet, i: int, j: int, w: Weapon, t: float, at: np.ndarray, aim: np.ndarray, hull_dir, cold,
+    def _salvo(self, fleet, i: int, j: int, w: Weapon, t: float, at: tuple, d: float, aim: tuple, hull_dir, cold,
                salvos: int = 1) -> dict | None:
-        spine = np.asarray(hull_dir[0], dtype=float)
-        if not np.isfinite(spine).all() or np.linalg.norm(spine) < 0.5:
+        sx, sy, sz = hull_dir[0]
+        if not (math.isfinite(sx) and math.isfinite(sy) and math.isfinite(sz)):
             return None
-        aim = aim / max(np.linalg.norm(aim), 1e-12)
-        if float(np.dot(spine / np.linalg.norm(spine), aim)) < np.cos(np.radians(w.stack.trim_deg)):
+        sn = math.sqrt(sx * sx + sy * sy + sz * sz)
+        if sn < 0.5:
+            return None
+        ax, ay, az = aim
+        an = max(math.sqrt(ax * ax + ay * ay + az * az), 1e-12)
+        ax, ay, az = ax / an, ay / an, az / an
+        if (sx * ax + sy * ay + sz * az) / sn < math.cos(math.radians(w.stack.trim_deg)):
             return None
         hull = self.hulls[j] if j < len(self.hulls) else None
         if hull is None:
             return None
-        d = float(np.linalg.norm(at))
-        los, axis = at / d, np.nan_to_num(np.asarray(hull_dir[1], dtype=float))
+        los = (at[0] / d, at[1] / d, at[2] / d)
+        tx, ty, tz = hull_dir[1]
+        axis = (tx if math.isfinite(tx) else 0.0, ty if math.isfinite(ty) else 0.0, tz if math.isfinite(tz) else 0.0)
         sizes = salvo.presented(hull, axis, los, bool(cold[1] > 0.5), self.size_k)
         rng = np.random.default_rng(salvo.seed(fleet.scenario.id if fleet.scenario else "", fleet.c.ids[i], w.id, f"{t:.3f}"))
-        return salvo.fire(w.stack, w.salvo_channels, d, self.aim[i] * self.harm.aim_factor(i, t), sizes, self.rules, rng, salvo.offset(at, aim, axis, los),
-                          salvos)
+        return salvo.fire(w.stack, w.salvo_channels, d, self.aim[i] * self.harm.aim_factor(i, t), sizes, self.rules, rng,
+                          salvo.offset(at, (ax, ay, az), axis, los), salvos)
 
-    def _add(self, ev: Event) -> None:
-        insort(self.log, ev, key=_t)
-        insort(self._mine.setdefault(ev.ship, []), ev, key=_t)
-        insort(self._shots.setdefault((ev.ship, ev.weapon), []), (ev.t, self._last_of(ev)))
+    def _add(self, ev: Event, w: Weapon | None = None) -> None:
+        if not self.log or ev.t >= self.log[-1].t:
+            self.log.append(ev)
+        else:
+            insort(self.log, ev, key=_t)
+        mine = self._mine.setdefault(ev.ship, [])
+        if not mine or ev.t >= mine[-1].t:
+            mine.append(ev)
+        else:
+            insort(mine, ev, key=_t)
+        shots = self._shots.setdefault((ev.ship, ev.weapon), [])
+        pair = (ev.t, self._last_of(ev, w))
+        if not shots or ev.t >= shots[-1][0]:
+            shots.append(pair)
+        else:
+            insort(shots, pair)
 
-    def _last_of(self, ev: Event) -> float:
-        w = self.weapon(ev.ship, ev.weapon)
+    def _last_of(self, ev: Event, w: Weapon | None = None) -> float:
+        w = w if w is not None else self.weapon(ev.ship, ev.weapon)
         return ev.t + (ev.salvos - 1) * ((w.interval_s or 0.0) if w is not None else 0.0)
 
     def last_salvo(self, i: int, wid: str, t: float) -> float:
         """When her battery last fired before t (out of arc too: it was fired; a merged tick's
         salvos: its last), else -inf."""
-        times = self._shots.get((i, wid), ())
+        times = self._shots.get((i, wid))
+        if not times:
+            return -np.inf
+        if times[-1][0] < t - 1e-9:
+            return times[-1][1]
         k = bisect_left(times, t - 1e-9, key=lambda x: x[0])
         return times[k - 1][1] if k else -np.inf
 
