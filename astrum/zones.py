@@ -80,6 +80,28 @@ def magnetopause(system: StellarSystem, positions: dict[str, np.ndarray], b: Bod
     return ref * (2 * b.magnetic.b_eq ** 2 / (k.MU0 * p)) ** (1 / 6)
 
 
+def magnetopauses(system: StellarSystem, positions: dict[str, np.ndarray]) -> dict[str, float]:
+    """Every magnetised body's stand-off distance (m), with star positions read once."""
+    stars = [(s.wind_pressure_1au * k.AU * k.AU, positions[s.id]) for s in system.stars()]
+    if not stars:
+        return {}
+    out: dict[str, float] = {}
+    for b in system:
+        if b.magnetic is None:
+            continue
+        x = positions[b.id]
+        p = 0.0
+        for coeff, sp in stars:
+            dx, dy, dz = float(x[0] - sp[0]), float(x[1] - sp[1]), float(x[2] - sp[2])
+            r2 = dx * dx + dy * dy + dz * dz
+            if r2 > 0.0:
+                p += coeff / r2
+        if p > 0.0:
+            ref = b.radius_eq or b.radius
+            out[b.id] = ref * (2.0 * b.magnetic.b_eq ** 2 / (k.MU0 * p)) ** (1.0 / 6.0)
+    return out
+
+
 def all_zones(system: StellarSystem) -> dict[str, BodyZones]:
     return {b.id: body_zones(system, b) for b in system}
 

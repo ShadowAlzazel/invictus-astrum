@@ -36,7 +36,7 @@ class _Sorted:
     """Event indices in time order (ties: as given), in a doubling buffer."""
 
     def __init__(self, cap: int = 64):
-        self.n, self.cap = 0, cap
+        self.n, self.cap, self.ver = 0, cap, 0
         self._ids = np.empty(cap, dtype=np.int64)
         self._at = np.empty(cap, dtype=float)
         self.ids = self._ids[:0]
@@ -61,6 +61,7 @@ class _Sorted:
             self._at[k + 1 : n + 1] = self._at[k:n]
             self._ids[k], self._at[k] = e, t
         self.n = n + 1
+        self.ver += 1
         self.ids, self.at = self._ids[: self.n], self._at[: self.n]
 
     def before(self, t: float) -> int:
@@ -77,6 +78,7 @@ class _Sorted:
             self._ids[:m] = self.ids[keep]
             self._at[:m] = self.at[keep]
             self.n = m
+            self.ver += 1
             self.ids, self.at = self._ids[:m], self._at[:m]
         return where
 
@@ -97,6 +99,7 @@ class OrderBook:
         self._p = _Sorted(16)
         self._st = _Sorted(16)
         self._qtr = _Sorted(16)
+        self._w = _Sorted(16)
         self.queue, self._qat = self._q.ids, self._q.at       # events in time order (ties: as given)
         self.pings, self._pat = self._p.ids, self._p.at       # the active and passive ones alone (who pings)
         self.stances = self._st.ids                           # the stance/profile orders alone
@@ -126,6 +129,8 @@ class OrderBook:
             self.stances = self._st.ids
         elif g.kind == QUARTERS:
             self._qtr.add(e, g.at)
+        elif g.kind in (COLD, WARM):
+            self._w.add(e, g.at)
         return e
 
     def of(self, e: int) -> Given:
@@ -184,6 +189,7 @@ class OrderBook:
         self._st.strike(events)
         self.stances = self._st.ids
         self._qtr.strike(events)
+        self._w.strike(events)
         return where
 
     def pings_before(self, t: float) -> int:

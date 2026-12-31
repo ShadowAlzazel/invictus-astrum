@@ -27,7 +27,7 @@ from .frames import to_aer
 from .level import Clock
 from .sim import BLOCK_S, STANDOFF_BODY_R, Order
 from .timescale import iso
-from .zones import magnetopause
+from .zones import magnetopauses
 
 KM = 1e-3
 FRAME_BUDGET_S = 0.05         # wall time a picture may spend getting the fleet there; past it, the picture lags
@@ -126,6 +126,23 @@ class Side:
         out = {cid: p for cid, p in contacts.items() if cid in self.units}
         out.update((t_, contacts[self.rows[t_]]) for t_ in tracks if self.rows[t_] in contacts)
         return out
+
+    def place_arrays(self, ids: list[str], X: np.ndarray, tracks: dict) -> tuple[list[str], np.ndarray]:
+        """Same selection and order as place(), directly as (contact_ids, contact_km n×3)."""
+        if not ids:
+            return [], np.zeros((0, 3))
+        idx = [k for k, cid in enumerate(ids) if cid in self.units]
+        out_ids = [ids[k] for k in idx]
+        if tracks:
+            pos = {cid: k for k, cid in enumerate(ids)}
+            for t_ in tracks:
+                k = pos.get(self.rows[t_])
+                if k is not None:
+                    out_ids.append(t_)
+                    idx.append(k)
+        if not idx:
+            return [], np.zeros((0, 3))
+        return out_ids, np.round(np.asarray(X, dtype=float)[idx] * KM, 3)
 
     def told(self, ship: dict) -> dict:
         """A ship's figures as the side may read them."""
@@ -670,8 +687,8 @@ class SimHost:
             pic = self._shared.get(key) if key is not None else None
         if pic is None:
             pic = self._picture(sid, s, eph, sc, fleet, side, t, switches, req.get("player"))
-            pic["fields"] = {**pic["head"], **({"clock": {"level": lid, **clock.as_dict(), "t": now}} if clock else {})}
-            pic["head"] = json.dumps(pic["fields"])[:-1]
+            if clock:
+                pic["bare"] = {**pic["bare"], "clock": {"level": lid, **clock.as_dict(), "t": now}}
             if key is not None:
                 with self._lock:
                     if len(self._shared) >= SHARED_KEPT:
@@ -693,19 +710,18 @@ class SimHost:
             else:
                 enc.key = None
             if blocks is None:
-                return pic["head"] + ", " + json.dumps({"ships": ships, "full": full, **out})[1:]
+                head_json = pic.get("head")
+                if head_json is None:
+                    contacts = dict(zip(pic["contact_ids"], pic["contact_km"].tolist()))
+                    head_json = json.dumps({**pic["bare"], "contacts": contacts})[:-1]
+                    with self._lock:
+                        pic["head"] = head_json
+                return head_json + ", " + json.dumps({"ships": ships, "full": full, **out})[1:]
             return self._binary(pic, enc, fleet is not None, ships, full, out, blocks)
 
     def _binary(self, pic: dict, enc: ShipEncoder, ships_on: bool, ships: dict, full: bool, out: dict, blocks: list) -> bytes:
         """The picture as its head and its numbers (encode.pack): the contacts' places and the ships'
         figures as columns, their ids only when they change."""
-        if "contact_km" not in pic:
-            with self._lock:
-                if "contact_km" not in pic:
-                    bare = dict(pic["fields"])
-                    contacts = bare.pop("contacts")
-                    pic["bare"], pic["contact_ids"] = bare, list(contacts)
-                    pic["contact_km"] = np.array(list(contacts.values()), dtype=float).reshape(-1, 3)
         head = {**pic["bare"], "ships": ships, "full": full, **out}
         if full or enc.contact_ids != pic["contact_ids"]:
             head["contact_ids"] = enc.contact_ids = pic["contact_ids"]
@@ -721,25 +737,34 @@ class SimHost:
             names, tracks = side.picture(seen)
         table = world.table(sid)
         states = table.states(t) if hasattr(table, "states") else None
-        pos = {k: p for k, (p, _) in states.items()} if states else table.positions(t)
+        if states:
+            b_ids = list(states)
+            b_pos = np.array([p for p, _ in states.values()])
+            b_vel = np.array([v for _, v in states.values()])
+            pos = dict(zip(b_ids, b_pos))
+            bodies = dict(zip(b_ids, np.round(b_pos * KM, 3).tolist()))
+            bodies_kms = dict(zip(b_ids, np.round(b_vel * KM, 6).tolist()))
+        else:
+            pos = table.positions(t)
+            bodies = _km_all(list(pos), np.array(list(pos.values())))
+            bodies_kms = None
         bulls = world.resolved(sid, player, pos)
-        contacts = {}
+        contact_ids, contact_km = [], np.zeros((0, 3))
         if fleet is not None:
             # units are placed from their scenario's own bullseyes, whoever is watching;
             # ships stand where the simulation has flown them (as the view is shown them), formations follow;
             # the side is sent its own table's, and its tracks', and nothing else
-            placed = world.resolved(sid, sc.player, pos)
-            contacts = side.place(_km_all(*plan(sc).arrays(placed, pos, flown)), tracks)
-        head = {
+            placed = bulls if player == sc.player else world.resolved(sid, sc.player, pos)
+            contact_ids, contact_km = side.place_arrays(*plan(sc).arrays(placed, pos, flown), tracks)
+        bare = {
             "t": t, "utc": iso(t), "behind_s": asked - t, "system": sid,
             "version": world.version, "source": eph.source(t),
-            "bodies": _km_all(list(pos), np.array(list(pos.values()))),
-            **({"bodies_kms": {k: np.round(v * KM, 6).tolist() for k, (_, v) in states.items()}} if states else {}),
+            "bodies": bodies,
+            **({"bodies_kms": bodies_kms} if bodies_kms is not None else {}),
             "bullseyes": {bid: {"origin": _km(r.origin), "axes": r.axes.T.tolist()} for bid, r in bulls.items()},
-            "contacts": contacts,
-            "magnetopause_km": {b.id: round(m * KM, 1) for b in s if (m := magnetopause(s, pos, b))},
+            "magnetopause_km": {bid: round(m * KM, 1) for bid, m in magnetopauses(s, pos).items()},
         }
-        return {"head": head, "cols": cols, "names": names, "tracks": tracks}
+        return {"bare": bare, "contact_ids": contact_ids, "contact_km": contact_km, "cols": cols, "names": names, "tracks": tracks}
 
     def _side(self, sc, fleet, view: str) -> Side:
         key = (sc.id, id(fleet), self.world.version, len(fleet.c.row), view)

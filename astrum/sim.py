@@ -250,6 +250,8 @@ class Fleet:
         self._fine: set[int] = set()                        # the rows it ticks finely (the engaged, and whom they engage)
         self._ahead, self._piece_end = None, -math.inf
         self._stations_ahead = False                        # ... station ships among them
+        self._ping_cache: tuple = (None, None)
+        self._qtr_cache: tuple = (None, None)
 
     # ---- the timeline: what the map reads ----------------------------------------------------
     def keep_timeline(self) -> Timeline:
@@ -287,10 +289,13 @@ class Fleet:
         return pic
 
     def _wings_between(self, pic: dict, t: float) -> None:
-        tl, B, c = self.timeline, self.book, self.c
+        B = self.book
+        if not B._w.n:
+            return
+        tl, c = self.timeline, self.c
         ta = tl.time(min(max(math.floor(tl.k_of(t) + 1e-9), tl.lo), tl.hi))
-        ev = B.queue[B.before(ta):B.before(t + 2e-6)]
-        for e in ev[np.isin(B.kind[ev], (COLD, WARM))]:
+        ev = B._w.ids[B._w.before(ta):B._w.before(t + 2e-6)]
+        for e in ev:
             i = int(B.ship[e])
             pic["cold"][i] = 1.0 if B.kind[e] == COLD and c.coldt[i] > 0 else 0.0
 
@@ -331,19 +336,33 @@ class Fleet:
 
     def pinging(self, t: float) -> np.ndarray:
         """Which rows sweep their active sensors at t."""
-        out = np.zeros(len(self.c.row), dtype=bool)
-        B = self.book
-        q = B.pings[: B.pings_before(t)][::-1]
-        ships, first = np.unique(B.ship[q], return_index=True)
-        out[ships] = B.kind[q[first]] == ACTIVE
-        return out
+        B, n = self.book, len(self.c.row)
+        k = B.pings_before(t)
+        key = (B._p.ver, k, n)
+        if self._ping_cache[0] == key:
+            return self._ping_cache[1].copy()
+        out = np.zeros(n, dtype=bool)
+        if k:
+            q = B.pings[:k][::-1]
+            ships, first = np.unique(B.ship[q], return_index=True)
+            out[ships] = B.kind[q[first]] == ACTIVE
+        self._ping_cache = (key, out)
+        return out.copy()
 
     def quarters_at(self, t: float) -> np.ndarray:
         """Each row's quarters at t: as her last quarters order before it says (none: watching)."""
-        out = np.full(len(self.c.row), combat.WATCH, dtype=np.int8)
-        ships, last = self.book.last_of((QUARTERS,), t)
-        out[ships] = [quarters_level(self.book.of(e)) for e in last]
-        return out
+        B, n = self.book, len(self.c.row)
+        k = B._qtr.before(t)
+        key = (B._qtr.ver, k, n)
+        if self._qtr_cache[0] == key:
+            return self._qtr_cache[1].copy()
+        out = np.full(n, combat.WATCH, dtype=np.int8)
+        if k:
+            q = B._qtr.ids[:k][::-1]
+            ships, first = np.unique(B.ship[q], return_index=True)
+            out[ships] = [quarters_level(B.of(e)) for e in q[first]]
+        self._qtr_cache = (key, out)
+        return out.copy()
 
     def pinging_many(self, ts: np.ndarray) -> np.ndarray:
         """pinging at many moments at once (ascending) -> len(ts) x rows."""

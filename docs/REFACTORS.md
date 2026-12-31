@@ -101,6 +101,19 @@ What is left of the plan (D, E) and the tables below that were here, numbered as
 
 ## Done
 
+- **Map frame, timeline & encoder pipeline speedup** (INVA-4, 30 December): compiled `Timeline.at`
+  Hermite interpolation + version lookup (`kernels.timeline_at`: `Fleet.picture` `0.34 → 0.04 ms`,
+  ~9× faster) and `ship_columns` math + `sig6` (`kernels.ship_figures`, `kernels.sig6_flat`:
+  `0.39 → 0.14 ms`, ~2.8× faster); added `_Sorted.ver` and `_w` (wings index) in `astrum/orders.py`
+  with version-keyed `Fleet.quarters_at` and `Fleet.pinging` caches; added `zones.magnetopauses`
+  (`0.058 → 0.011 ms`); vectorized `bodies_kms`, skipped duplicate `world.resolved` when
+  `player == sc.player`, and replaced eager JSON head serialization and `contacts` dict↔ndarray
+  round-trips with lazy `pic["head"]` + `Side.place_arrays` in `astrum/simhost.py`; optimized
+  `ShipEncoder` diffing (`_diff`), lazy changed-row `_values`, and zero-change `_columns` fast
+  paths. On `EXECUTOR-X1` (`tools/bench_tactical.py` & solo frame bench): JSON delta frame
+  `2.82–3.0 → 1.7–2.1 ms` (p99 `5.6 → 3.4 ms`, `18.3% → 12.4%` core at 60 fps), binary WebSocket
+  frame `2.66 → 1.34 ms` (p99 `7.02 → 1.84 ms`, ~2.0× median / 3.8× p99), with bit-exact wire
+  parity (`tests/test_wire.py`, `154.7 / 37.5 KiB`).
 - **Server & client transport layer hardening** (INVA-3, 30 December): extracted `World` and pure
   serializers into `astrum/world.py` (`SystemNotFound` handled in `astrum/app.py`) so `simhost.py`
   and the sim child process stay free of FastAPI/Starlette; added thread-safe locking in `World`

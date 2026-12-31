@@ -1046,6 +1046,233 @@ def fly(rows, T0, T1, base, steer_only,
             ns += smp_dt
 
 
+@jit
+def _sig6_val(v):
+    if math.isfinite(v):
+        if v == 0.0:
+            return 0.0
+        mag = math.floor(math.log10(abs(v)))
+        scale = 10.0 ** (5.0 - mag)
+        return round(v * scale) / scale
+    return v
+
+
+@jit
+def sig6_flat(x):
+    """Six significant figures, element-for-element (encode.sig6)."""
+    n = x.shape[0]
+    out = np.empty(n)
+    for i in range(n):
+        out[i] = _sig6_val(x[i])
+    return out
+
+
+@jit
+def ship_figures(n, t, g0, free_mode, dry, pmax, fmax, ve, store, quiet, coldt,
+                 prop, dvs, thrust, heat, cold, rad_w, quarters,
+                 v, r, lead, mode, aim_in, off, arrive, eta1, rng_in, gg, clos,
+                 has_seen, seen_s, sig_w, relay_s):
+    """encode.ship_columns hot math + sig6, in one compiled pass."""
+    S = np.empty((17, n))
+    G = np.empty((4, n))
+    vel = np.empty((n, 3))
+    aim = np.empty((n, 3))
+    burning = np.empty(n, dtype=np.bool_)
+    eta_flown = np.empty(n, dtype=np.bool_)
+    cold_out = np.empty(n)
+    for i in range(n):
+        d = dry[i]
+        p = prop[i]
+        m = d + p
+        fm = fmax[i]
+        vei = ve[i]
+        th = thrust[i]
+        drive = (fm > 0.0) and (vei > 0.0)
+        pm = pmax[i]
+        st = store[i]
+        qt = quiet[i]
+        ht = heat[i]
+        ct = coldt[i]
+
+        S[0, i] = _sig6_val(m / 1e3)
+        S[1, i] = _sig6_val(d / 1e3)
+        S[2, i] = _sig6_val(p / 1e3)
+        S[3, i] = _sig6_val(p / pm if pm > 0.0 else 0.0)
+        S[4, i] = _sig6_val((vei * math.log(m / d) if drive else 0.0) / 1e3)
+        S[5, i] = _sig6_val(dvs[i] / 1e3)
+        S[6, i] = _sig6_val((fm / m if drive else 0.0) / g0)
+        S[7, i] = _sig6_val(th / m / g0)
+        S[8, i] = _sig6_val(th / 1e6)
+        S[9, i] = _sig6_val(0.5 * th * vei / 1e15)
+        S[10, i] = _sig6_val(rad_w[i] / 1e6)
+        S[11, i] = _sig6_val(ht / st if st > 0.0 else math.nan)
+        S[12, i] = _sig6_val((st - ht) / (qt if qt > 0.0 else 1.0) / 3600.0 if ct > 0.0 else math.nan)
+        if has_seen:
+            S[13, i] = _sig6_val(seen_s[i])
+            S[14, i] = _sig6_val(sig_w[i])
+            S[15, i] = _sig6_val(relay_s[i])
+        else:
+            S[13, i] = math.nan
+            S[14, i] = math.nan
+            S[15, i] = math.nan
+        S[16, i] = _sig6_val(float(quarters[i]))
+
+        burning[i] = th > 0.0
+        cold_out[i] = (1.0 if cold[i] > 0.5 else 0.0) if ct > 0.0 else math.nan
+        vel[i, 0] = _sig6_val(v[i, 0] / 1e3)
+        vel[i, 1] = _sig6_val(v[i, 1] / 1e3)
+        vel[i, 2] = _sig6_val(v[i, 2] / 1e3)
+
+        li = lead[i]
+        alive = (li >= 0) and (mode[li] == free_mode)
+        src = li if alive else i
+        if alive:
+            ax = aim_in[src, 0] + off[i, 0]
+            ay = aim_in[src, 1] + off[i, 1]
+            az = aim_in[src, 2] + off[i, 2]
+            aim[i, 0], aim[i, 1], aim[i, 2] = ax, ay, az
+            dx, dy, dz = ax - r[i, 0], ay - r[i, 1], az - r[i, 2]
+            rn = math.sqrt(dx * dx + dy * dy + dz * dz)
+        else:
+            aim[i, 0], aim[i, 1], aim[i, 2] = aim_in[i, 0], aim_in[i, 1], aim_in[i, 2]
+            rn = rng_in[i]
+        ar = arrive[src]
+        fin_ar = math.isfinite(ar)
+        eta_flown[i] = fin_ar
+        eta = ar - t if (fin_ar and ar > t) else eta1[src]
+        G[0, i] = _sig6_val(gg[src])
+        G[1, i] = _sig6_val(eta)
+        G[2, i] = _sig6_val(rn / 1e3)
+        G[3, i] = _sig6_val(clos[src] / 1e3)
+    return S, G, vel, aim, burning, eta_flown, cold_out
+
+
+@jit
+def timeline_at(n, t, ta, tb, x, has_next, v_last, v_since, v_prev, v_nxt, v_ts, v_r, v_v, v_prop, v_dvs,
+                rA, rB, vA, vB, propA, propB, dvsA, dvsB, heatA, heatB, coldA, dirA, dirB,
+                aimA, aimB, thrA, thrB, rngA, rngB, closA, closB, etaA, etaB, arrA, arrB):
+    """Timeline.at, compiled: Hermite positions/velocities, version lookup, and order-field mixing."""
+    out_r = np.empty((n, 3))
+    out_v = np.empty((n, 3))
+    out_prop = np.empty(n)
+    out_dvs = np.empty(n)
+    out_heat = np.empty(n)
+    out_cold = np.empty(n)
+    out_dir = np.empty((n, 3))
+    out_aim = np.empty((n, 3))
+    out_thr = np.empty(n)
+    out_rng = np.empty(n)
+    out_clos = np.empty(n)
+    out_eta = np.empty(n)
+    out_arr = np.empty(n)
+    vt = np.empty(n, dtype=np.int64)
+    n_last = v_last.shape[0]
+    ta_cut = ta - 1e-3 + 1e-6
+    tb_cut = tb - 1e-3 + 1e-6
+    t_cut = t + 1e-6
+    for i in range(n):
+        v0i = v_last[i] if i < n_last else 0
+        vbi = v0i
+        while vbi > 0 and v_since[vbi] > tb_cut:
+            vbi = v_prev[vbi]
+        vti = v0i
+        while vti > 0 and v_since[vti] > t_cut:
+            vti = v_prev[vti]
+        vai = vti
+        while vai > 0 and v_since[vai] > ta_cut:
+            vai = v_prev[vai]
+        vt[i] = vti
+
+        t0 = ta
+        t1 = tb
+        r0x, r0y, r0z = rA[i, 0], rA[i, 1], rA[i, 2]
+        r1x, r1y, r1z = rB[i, 0], rB[i, 1], rB[i, 2]
+        v0x, v0y, v0z = vA[i, 0], vA[i, 1], vA[i, 2]
+        v1x, v1y, v1z = vB[i, 0], vB[i, 1], vB[i, 2]
+        p0, p1 = propA[i], propB[i]
+        d0, d1 = dvsA[i], dvsB[i]
+
+        for step in range(2):
+            w = vti if step == 0 else v_nxt[vti]
+            ts = v_ts[w]
+            if ts >= t0 - 1e-6 and ts <= t_cut:
+                t0 = ts
+                r0x, r0y, r0z = v_r[w, 0], v_r[w, 1], v_r[w, 2]
+                v0x, v0y, v0z = v_v[w, 0], v_v[w, 1], v_v[w, 2]
+                p0, d0 = v_prop[w], v_dvs[w]
+            if ts > t_cut and ts < t1:
+                t1 = ts
+                r1x, r1y, r1z = v_r[w, 0], v_r[w, 1], v_r[w, 2]
+                v1x, v1y, v1z = v_v[w, 0], v_v[w, 1], v_v[w, 2]
+                p1, d1 = v_prop[w], v_dvs[w]
+
+        h = t1 - t0
+        if h > 1e-9:
+            u = (t - t0) / h
+            u2 = u * u
+            u3 = u2 * u
+            h00 = 2.0 * u3 - 3.0 * u2 + 1.0
+            h10 = (u3 - 2.0 * u2 + u) * h
+            h01 = 3.0 * u2 - 2.0 * u3
+            h11 = (u3 - u2) * h
+            out_r[i, 0] = h00 * r0x + h10 * v0x + h01 * r1x + h11 * v1x
+            out_r[i, 1] = h00 * r0y + h10 * v0y + h01 * r1y + h11 * v1y
+            out_r[i, 2] = h00 * r0z + h10 * v0z + h01 * r1z + h11 * v1z
+            dr = (6.0 * u2 - 6.0 * u) / h
+            dv0 = 3.0 * u2 - 4.0 * u + 1.0
+            dv1 = 3.0 * u2 - 2.0 * u
+            out_v[i, 0] = dr * (r0x - r1x) + dv0 * v0x + dv1 * v1x
+            out_v[i, 1] = dr * (r0y - r1y) + dv0 * v0y + dv1 * v1y
+            out_v[i, 2] = dr * (r0z - r1z) + dv0 * v0z + dv1 * v1z
+            out_prop[i] = p0 + (p1 - p0) * u
+            out_dvs[i] = d0 + (d1 - d0) * u
+        else:
+            out_r[i, 0], out_r[i, 1], out_r[i, 2] = r0x, r0y, r0z
+            out_v[i, 0], out_v[i, 1], out_v[i, 2] = v0x, v0y, v0z
+            out_prop[i] = p0
+            out_dvs[i] = d0
+
+        out_heat[i] = heatA[i] + (heatB[i] - heatA[i]) * x
+        out_cold[i] = coldA[i]
+        dx = dirA[i, 0] + (dirB[i, 0] - dirA[i, 0]) * x
+        dy = dirA[i, 1] + (dirB[i, 1] - dirA[i, 1]) * x
+        dz = dirA[i, 2] + (dirB[i, 2] - dirA[i, 2]) * x
+        dn = math.sqrt(dx * dx + dy * dy + dz * dz)
+        if dn > 0.0:
+            out_dir[i, 0], out_dir[i, 1], out_dir[i, 2] = dx / dn, dy / dn, dz / dn
+        else:
+            out_dir[i, 0], out_dir[i, 1], out_dir[i, 2] = dirA[i, 0], dirA[i, 1], dirA[i, 2]
+
+        same = (vai == vti) and (vbi == vti)
+        side = (vbi == vti) and has_next
+        if same:
+            out_aim[i, 0] = aimA[i, 0] + (aimB[i, 0] - aimA[i, 0]) * x
+            out_aim[i, 1] = aimA[i, 1] + (aimB[i, 1] - aimA[i, 1]) * x
+            out_aim[i, 2] = aimA[i, 2] + (aimB[i, 2] - aimA[i, 2]) * x
+            out_thr[i] = thrA[i]
+            out_rng[i] = rngA[i] + (rngB[i] - rngA[i]) * x
+            out_clos[i] = closA[i] + (closB[i] - closA[i]) * x
+            ea, eb = etaA[i], etaB[i]
+            out_eta[i] = ea + (eb - ea) * x if (math.isfinite(ea) and math.isfinite(eb)) else eb
+            out_arr[i] = arrA[i]
+        elif side:
+            out_aim[i, 0], out_aim[i, 1], out_aim[i, 2] = aimB[i, 0], aimB[i, 1], aimB[i, 2]
+            out_thr[i] = thrB[i]
+            out_rng[i] = rngB[i]
+            out_clos[i] = closB[i]
+            out_eta[i] = etaB[i]
+            out_arr[i] = arrB[i]
+        else:
+            out_aim[i, 0], out_aim[i, 1], out_aim[i, 2] = aimA[i, 0], aimA[i, 1], aimA[i, 2]
+            out_thr[i] = thrA[i]
+            out_rng[i] = rngA[i]
+            out_clos[i] = closA[i]
+            out_eta[i] = etaA[i]
+            out_arr[i] = arrA[i]
+    return (out_r, out_v, out_prop, out_dvs, out_heat, out_cold, out_dir,
+            out_aim, out_thr, out_rng, out_clos, out_eta, out_arr, vt)
+
+
 def warm_up() -> None:
     """Compile (or load from the cache) every kernel now, so the first order does not wait."""
     if not HAVE_NUMBA:
@@ -1083,3 +1310,11 @@ def warm_up() -> None:
     from . import salvo
     salvo._envelope(1e6, 1e-12, 0.025)
     salvo._count_hits(np.zeros((1, 1, 2)), np.zeros((1, 1, 2)), 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)
+    sig6_flat(np.ones(2))
+    ship_figures(1, 0.0, 9.80665, 1, one, one, one, one, one, one, one,
+                 f1, f1, f1, f1, f1, f1, np.zeros(1, dtype=np.int8),
+                 f3, f3, i1, np.zeros(1, dtype=np.int8), f3, f3, f1, f1, f1, f1, f1,
+                 False, f1, f1, f1)
+    timeline_at(1, 0.0, 0.0, 60.0, 0.0, True, i1, f1, i1, i1, f1, f3, f3, f1, f1,
+                f3, f3, f3, f3, f1, f1, f1, f1, f1, f1, f1, f3, f3,
+                f3, f3, f1, f1, f1, f1, f1, f1, f1, f1, f1, f1)

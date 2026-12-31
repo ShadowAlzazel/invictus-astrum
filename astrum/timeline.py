@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 
+from . import kernels
 from .classis import DEAD
 
 MAX_SAMPLES = 2048                     # a minute apart: a day and a half, back and ahead
@@ -169,8 +170,24 @@ class Timeline:
         ka = min(max(math.floor(self.k_of(t) + 1e-9), self.lo), self.hi)
         kb = min(ka + 1, self.hi)
         ta, tb = self.time(ka), self.time(kb)
-        A = {name: getattr(self, name)[self.slot(ka), :n] for name in FIELDS}
-        B = {name: getattr(self, name)[self.slot(kb), :n] for name in FIELDS}
+        sa, sb = self.slot(ka), self.slot(kb)
+        x = (t - ta) / self.dt if kb > ka else 0.0
+        if kernels.HAVE_NUMBA:
+            got = kernels.timeline_at(
+                n, float(t), float(ta), float(tb), float(x), kb > ka,
+                V.last, V.since, V.prev, V.nxt, V.ts, V.r, V.v, V.prop, V.dvs,
+                self.r[sa, :n], self.r[sb, :n], self.v[sa, :n], self.v[sb, :n],
+                self.prop[sa, :n], self.prop[sb, :n], self.dvs[sa, :n], self.dvs[sb, :n],
+                self.heat[sa, :n], self.heat[sb, :n], self.cold[sa, :n],
+                self.dir[sa, :n], self.dir[sb, :n], self.aim[sa, :n], self.aim[sb, :n],
+                self.thrust[sa, :n], self.thrust[sb, :n], self.rng[sa, :n], self.rng[sb, :n],
+                self.clos[sa, :n], self.clos[sb, :n], self.eta1[sa, :n], self.eta1[sb, :n],
+                self.arrive[sa, :n], self.arrive[sb, :n],
+            )
+            keys = ("r", "v", "prop", "dvs", "heat", "cold", "dir", "aim", "thrust", "rng", "clos", "eta1", "arrive")
+            return dict(zip(keys, got[:-1])), got[-1]
+        A = {name: getattr(self, name)[sa, :n] for name in FIELDS}
+        B = {name: getattr(self, name)[sb, :n] for name in FIELDS}
         vt, va, vb = V.at(t, n), V.at(ta - 1e-3, n), V.at(tb - 1e-3, n)
         # the known states either side of t: the samples, or nearer, where she was as a version began
         t0, t1 = np.full(n, ta), np.full(n, tb)
@@ -197,9 +214,8 @@ class Timeline:
             "dvs": e0["dvs"] + (e1["dvs"] - e0["dvs"]) * u,
         }
         # where her hull points and her store: drawn straight between the samples
-        x = (t - ta) / self.dt if kb > ka else 0.0
         out["heat"] = A["heat"] + (B["heat"] - A["heat"]) * x
-        out["cold"] = A["cold"]
+        out["cold"] = A["cold"].copy()
         d = A["dir"] + (B["dir"] - A["dir"]) * x
         with np.errstate(invalid="ignore", divide="ignore"):
             n_ = np.linalg.norm(d, axis=1, keepdims=True)
