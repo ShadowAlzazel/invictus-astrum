@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
+import math
 
 import numpy as np
 
@@ -28,10 +29,47 @@ class SidePicture:
     fired_on: dict = field(default_factory=dict)    # own row -> the rows flying an engage order on her
     age: np.ndarray | None = None                   # how old what is shown of each is (s; own: 0)
     wrecked: np.ndarray | None = None               # shown, and out of the fight: destroyed or disabled (known for it)
+    _reck: dict = field(default_factory=dict, repr=False)
+
+    @cached_property
+    def _bodies(self) -> dict:
+        return self.fleet._bodies(self.t)
 
     def reckoned(self, j: int) -> np.ndarray:
-        """Where she is now, as the side reckons it."""
-        return self.now[j]
+        """Where she is now, as the side reckons it (ballistic: r + v*dt + 0.5*g(r)*dt^2)."""
+        got = self._reck.get(j)
+        if got is not None:
+            return got
+        r0 = self.r[j]
+        age = 0.0 if self.age is None or not math.isfinite(float(self.age[j])) else float(self.age[j])
+        if age <= 0.0 or not np.isfinite(r0).all():
+            out = r0
+        else:
+            v0 = self.v0[j]
+            ox = float(r0[0]) + float(v0[0]) * age
+            oy = float(r0[1]) + float(v0[1]) * age
+            oz = float(r0[2]) + float(v0[2]) * age
+            fl = self.fleet
+            if fl is not None and getattr(fl, "_pulls", None):
+                bodies = self._bodies
+                gx = gy = gz = 0.0
+                rx, ry, rz = float(r0[0]), float(r0[1]), float(r0[2])
+                for b, gm in zip(fl._pulls, fl._gms):
+                    bp = bodies[b.id]
+                    dx, dy, dz = rx - float(bp[0]), ry - float(bp[1]), rz - float(bp[2])
+                    r2 = dx * dx + dy * dy + dz * dz
+                    if r2 > 0.0:
+                        f = float(gm) / (r2 * math.sqrt(r2))
+                        gx -= f * dx
+                        gy -= f * dy
+                        gz -= f * dz
+                h = 0.5 * age * age
+                ox += gx * h
+                oy += gy * h
+                oz += gz * h
+            out = np.array([ox, oy, oz])
+        self._reck[j] = out
+        return out
 
     @cached_property
     def now(self) -> np.ndarray:

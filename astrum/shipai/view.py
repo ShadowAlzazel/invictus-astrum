@@ -74,3 +74,9 @@ class View:
 
     def bodies(self, t: float) -> dict:
         return self._f._bodies(t)
+
+    def next_weapon_back(self, i: int, t: float) -> float:
+        """Earliest moment damage control restores a weapon on row i (inf if none)."""
+        S = self._f.combat.systems
+        return min((o.back for s in ("damaged", "disabled") for o in S.lists[s]
+                    if o.row == i and o.kind == "weapon" and o.back > t), default=float("inf"))

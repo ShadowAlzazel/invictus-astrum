@@ -110,8 +110,8 @@ flies, K's (data/minerva.toml attack_destroy): the fight over, it finishes what 
 first whose condition holds; a node may wait first. A commander's profile flies a shared one's
 map with its own targets and ranges. Shared: **Standing orders** (the root: close to station at her
 spinal battery's envelope, fire it once a cycle, hold; target lost, hold and wait, then exit; with
-turn-to-fire: a stack off her bow while she burns, her drive is cut for the shot, she faces and fires,
-and her station or hold burns her on the next tick), **Reckless Ahead** (Standing orders without
+turn-to-fire: a stack off her bow while she burns slews onto the target for the shot without
+dropping her course), **Reckless Ahead** (Standing orders without
 turn-to-fire: off the bow under burn, the stack is held), **Artillery orders** (close, and hold off as
 soon as she is within her spine's farthest rated reach, firing it, turning to fire, with her light
 where it reaches: an AESHNA's or PHALAENA's 49,800 km, a PAPILION's 100,000; past where it opens a
@@ -211,7 +211,7 @@ carries channels, hits, citadel hits, range, miss, one channel's spot and fluenc
 function is handed it and does nothing. The draw is seeded by the shot, so a re-fly lands it the
 same. A battery fires again once cycled: stacks together, their cycle; alternating, the cycle over
 their count. The CAPTAIN turns her spine on the target before she fires; while she burns off it,
-she holds her fire, or with turn-to-fire cuts her drive for the shot and burns on the next tick. A salvo costs 54 µs; at a longer battle tick a fire order fires the tick's cycles (six
+she holds her fire, or with turn-to-fire slews onto the target for the shot without dropping her course. A salvo costs 54 µs; at a longer battle tick a fire order fires the tick's cycles (six
 for a PAPILION's alternating stacks in a minute), each salvo its own aim error, in one draw.
 
 The ship registry's Armament tab reads this table off the server for any class's stack against any
@@ -368,8 +368,8 @@ The owner's to give (each also in `docs/OPEN-ITEMS.md`, with the answers given):
   the data and not yet read: the shooter's spread and the silhouette's shares (the rules' stand),
   the crew tiers' detection threshold and morale.
 - The wreck rule (blind and no radiators is out) with a heated window counting as blind.
-- An attack-move flies one of two profiles. Standing orders (keep station): turn-to-fire, the drive
-  cut for a shot off the aim and her burn taken up again the next tick (Reckless Ahead: the stack held
+- An attack-move flies one of two profiles. Standing orders (keep station): turn-to-fire, slewing
+  onto the target for a shot off the aim without dropping her course (Reckless Ahead: the stack held
   while she burns off it). Ballistic orders (pass on by): her focus
   battery decides. A stack, she keeps the heading and fires it only inside its trim. Anything else,
   she fires that, and falls back to the spine, facing it only when she is not burning. A node says it

@@ -42,17 +42,21 @@ class _Sorted:
         self.ids = self._ids[:0]
         self.at = self._at[:0]
 
-    def add(self, e: int, t: float) -> None:
+    def add(self, e: int, t: float, before: np.ndarray | None = None) -> None:
         n = self.n
         if n == self.cap:
             self.cap *= 2
             ids, at = np.empty(self.cap, dtype=np.int64), np.empty(self.cap, dtype=float)
             ids[:n], at[:n] = self._ids[:n], self._at[:n]
             self._ids, self._at = ids, at
-        if n == 0 or t >= self._at[n - 1]:
+        if n == 0 or t > self._at[n - 1] or (t == self._at[n - 1] and (before is None or not before[self._ids[n - 1]])):
             self._ids[n], self._at[n] = e, t
         else:
             k = int(np.searchsorted(self._at[:n], t, side="right"))
+            if before is not None:
+                lo = int(np.searchsorted(self._at[:n], t, side="left"))
+                while k > lo and before[self._ids[k - 1]]:
+                    k -= 1
             self._ids[k + 1 : n + 1] = self._ids[k:n]
             self._at[k + 1 : n + 1] = self._at[k:n]
             self._ids[k], self._at[k] = e, t
@@ -112,7 +116,7 @@ class OrderBook:
         self.n += 1
         self.at[e], self.kind[e], self.ship[e], self.gid[e], self.slot[e] = g.at, g.kind, ship, gid, slot
         self.auto[e], self.ai[e] = g.source == "auto", g.source == "ai"
-        self._q.add(e, g.at)
+        self._q.add(e, g.at, self.ai if g.source == "auto" else None)
         self.queue, self._qat = self._q.ids, self._q.at
         if g.kind in (ACTIVE, PASSIVE):
             self._p.add(e, g.at)

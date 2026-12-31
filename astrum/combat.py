@@ -35,6 +35,7 @@ class Weapon:
     together: bool = True               # its stacks fire at once (else one at a time, in turn)
     optic: optics.Optic | None = None   # an optical battery's: its apertures
     far_km: float | None = None         # a stack's farthest rated reach (TELVM §3.7: what one spot still does there)
+    eff_km: float | None = None         # farthest simulated damage reach (excludes unimplemented crew effects)
 
     @property
     def interval_s(self) -> float | None:
@@ -50,6 +51,13 @@ class Weapon:
         if self.optic is not None:
             return self.optic.dazzle_km or self.engage_km
         return self.far_km or self.engage_km
+
+    @property
+    def effective_km(self) -> float | None:
+        """How far the battery deals simulated hull or system damage."""
+        if self.optic is not None:
+            return self.optic.dazzle_km or self.engage_km
+        return self.eff_km or self.far_km or self.engage_km
 
     @property
     def salvo_channels(self) -> int:
@@ -92,11 +100,13 @@ def weapons_of(sc) -> list[Weapon]:
         elif b.get("kind") == "dome" and f.get("count") and f.get("full_phase_aperture_m"):
             op = optics.Optic(int(f["count"]), float(f["full_phase_aperture_m"]), float(f["output_mw"]) / int(f["count"]),
                               f.get("dazzle_km"))
+        reach = (f.get("reach") or {}) if st else {}
+        far = max((float(v) for v in reach.values() if isinstance(v, (int, float))), default=None) if st else None
+        eff = max((float(v) for rk, v in reach.items() if rk not in ("crew", "crew-kill") and isinstance(v, (int, float))), default=None) if st else None
         out.append(Weapon(n, str(raw.get("id") or n), raw.get("label") or str(raw.get("id") or n), kind,
                           int(b.get("count") or 1), float(q.hi) if q is not None and q.hi else None, b.get("kind", ""),
                           bool(b.get("focus")), st, int(raw.get("count") or 1) if st else 1, raw.get("firing", "together") != "alternate",
-                          op, max((float(v) for v in (f.get("reach") or {}).values() if isinstance(v, (int, float))), default=None)
-                          if st else None))
+                          op, far, eff))
     return out
 
 
@@ -287,6 +297,8 @@ class CombatBook:
         if d > 0.0:
             raw_aim = tg.get("dir")
             aim = (float(raw_aim[0]), float(raw_aim[1]), float(raw_aim[2])) if raw_aim else (at[0] / d, at[1] / d, at[2] / d)
+            if tg.get("turn"):
+                hull_dir = (aim, hull_dir[1])
             ev.result = self._salvo(fleet, ev.ship, ev.targets[0], w, ev.t, at, d, aim, hull_dir, cold, ev.salvos)
             ev.what = "out of arc" if ev.result is None else "fired"
 

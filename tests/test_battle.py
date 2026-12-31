@@ -43,7 +43,7 @@ def test_a_flotilla_sent_at_the_venus_raiders_fights_them(tmp_path, tick):
     sides = {("tf2" if C.ids[e.ship].startswith("tf2") else "raider", e.weapon) for e in log if e.what == "fired"}
     assert {("tf2", "spinal"), ("tf2", "optical"), ("raider", "optical")} <= sides
     assert _down(fleet, RAIDERS)
-    assert any(o.row in {C.row[s] for s in ours} for st in S.lists for o in S.lists[st]) or _down(fleet, RAIDERS) == set(RAIDERS)
+    assert any(o.row in {C.row[s] for s in ours} for o in S.log) or _down(fleet, RAIDERS) == set(RAIDERS)
     k_now = fleet.sweeper.flown_minute()
     for s in _down(fleet, RAIDERS) | _down(fleet, ours):
         j = C.row[s]
@@ -88,7 +88,7 @@ def test_destroy_orders_finish_what_the_fight_left(tmp_path):
     assert r.status_code == 200 and all(s["goal"]["target"].get("destroy") for s in r.json()["ships"].values())
     ov = c.app.state.sim.host.ai.overseer(world.scenarios["sol-demo"], fleet)
     assert ov.profile(fleet.c.row[ours[0]], {"attack": True, "destroy": True}, None).id == world.minerva.attack_destroy == "destroy"
-    fleet.reach(T + 12 * 3600)
+    fleet.reach(T + 14 * 3600)
     assert dead().all()
 
 
@@ -240,7 +240,7 @@ def test_only_the_engaged_are_ticked_finely(tmp_path, monkeypatch):
                                       "target": {"body": "jupiter"}}).status_code == 200
     C, log = fleet.c, fleet.combat.log
     while not any(e.what == "fired" for e in log):
-        fleet.reach(fleet.t + 3600)
+        fleet.reach(fleet.t + 600)
     far = C.row["tf3-es-1"]
     pieces, real = {"far": 0, "ours": 0}, sim.Fleet._fly
 

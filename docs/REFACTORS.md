@@ -101,6 +101,23 @@ What is left of the plan (D, E) and the tables below that were here, numbered as
 
 ## Done
 
+- **MINERVA combat AI thrashing, effective reach & disarmed benching** (INVA-2, 30 December):
+  `turn-to-fire` now slews in-place via `target["turn"]` handled inside `CombatBook._stack`
+  (without mutating `Classis.dir` or issuing `coast` + `face` and re-issuing `goto` every tick:
+  LF-1 battle `coast` `828 → 0`, `face` `852 → 3`, `goto` `1,042 → 191`, total AI orders
+  `6,782 → 1,117`); `Weapon.effective_km` excludes unimplemented `crew`/`crew-kill` effects from AI
+  firing/pacing so stacks open fire inside simulated system-damage reach (`38,500` / `18,600 km`,
+  keeping canon `reach_km`); disarmed ships (`not weapons[i]`) are benched instead of entering
+  combat, ticking at 30 s, or blocking `pick = "spread"` targets, waking on block boundaries when
+  damage control restores a battery (`View.next_weapon_back`); `SidePicture.reckoned` adds
+  ballistic gravity (`0.5 * g(r) * age²`), fixing ~50–1,400 m relay-delay aiming misses on
+  free-falling targets near gravity wells; `OrderBook._q.add` keeps re-derived
+  `auto` orders before `ai` orders at equal timestamps for bit-exact checkpoint replays; lazy scalar
+  `_holds`, scalar `_fire`, `1.02×` pace margin, and candidate-filtered `Overseer._look`. On
+  `EXECUTOR-X1` (30 s tick, 12 h): LF-1 battle `2,472 → 852 ms` (`3,250 ms` before INVA-1, **3.81×**
+  overall; 0 ARCVS losses, 9/10 raiders disabled by +71 h); TF-2 (44) `8,023 → 2,836 ms`
+  (`11,203 ms` before INVA-1: **3.95×** overall; median hour `948 → 69.9 ms`, worst hour
+  `3,025 → 860.9 ms` including map pictures).
 - **OrderBook, combat math, sweep branch/revisit culling, arrival-window caching** (F7, 30 December):
   `OrderBook` queues in doubling buffers (O(1) monotonic append, separate stance/quarters indices);
   `CombatBook._geometry` scalar fast path and monotonic log append; `salvo` `@jit` `_envelope` /

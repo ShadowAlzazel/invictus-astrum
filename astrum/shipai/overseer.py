@@ -194,23 +194,33 @@ class Overseer:
         stance, prof, _, ready, enter = self.standing(B, t)
         k = int(np.floor((t - self.t0) / self.minerva.block_s + 1e-9))
         n = len(self.view)
-        targeted = set()
-        for g in np.flatnonzero(fv.goal[:n] & (fv.order[:n] >= 0)):
-            tg = B.of(int(fv.order[g])).target
-            u = fv.row.get(tg.get("unit")) if tg.get("engage") else None
-            if u is not None and u < n and self.view[u] != self.view[g]:
-                targeted.add(self.view[u])
         eng, mov = np.zeros(n, dtype=bool), np.zeros(n, dtype=bool)
-        eng[list(self.engaged)] = True
-        mov[[i for i in moving if i < n]] = True
+        if self.engaged:
+            eng[list(self.engaged)] = True
+        if moving:
+            mov[[i for i in moving if i < n]] = True
         due = eng & (t >= self.due - 1e-6)
         rest = self.ships & ~eng
         enter = np.where(mov, self.minerva.stances["aggressive"].enter, enter)
         if not self.combat:
             enter = np.full(n, "never", dtype=object)
-        hit = np.array([v in targeted for v in self.sides])[self.vcode]
+        fired_on_mask = rest & (enter == "fired-on")
+        if fired_on_mask.any():
+            targeted = set()
+            for g in np.flatnonzero(fv.goal[:n] & (fv.order[:n] >= 0)):
+                tg = B.of(int(fv.order[g])).target
+                u = fv.row.get(tg.get("unit")) if tg.get("engage") else None
+                if u is not None and u < n and self.view[u] != self.view[g]:
+                    targeted.add(self.view[u])
+            hit = np.array([v in targeted for v in self.sides])[self.vcode]
+            fired_hit = fired_on_mask & hit
+        else:
+            fired_hit = np.zeros(n, dtype=bool)
         fresh = np.array([k > self.looked.get(v, -1) for v in self.sides])[self.vcode]
-        touch = due | (rest & (((self.readied != ready) | mov) | ((enter == "fired-on") & hit)))
+        woke = [i for i in self.benched if i < n and fresh[i] and fv.weapons[i] and not fv.wreck[i]]
+        if woke:
+            due[woke] = True
+        touch = due | (rest & ((self.readied != ready) | mov)) | fired_hit
         out: dict[str, bool] = {}
         for i in np.flatnonzero(touch):
             v = self.view[i]
@@ -256,10 +266,12 @@ class Overseer:
         near = set(near[1].tolist()) if block and near[0] == k else set()
         n = len(self.readied)
         mine = np.flatnonzero(side.own[:n] & self.ships)
-        visit = (self.engaged | set(sp.fired_on) | near | self._moving[1]
-                 | set(mine[self.readied[mine] != ready[mine]].tolist()))
         wreck, weapons = fv.wreck, fv.weapons
+        woke = {i for i in self.benched if block and i < n and weapons[i] and not wreck[i]}
+        visit = (self.engaged | woke | set(sp.fired_on) | near | self._moving[1]
+                 | set(mine[self.readied[mine] != ready[mine]].tolist()))
         able = lambda i: fv.fmax[i] > 0 or bool(weapons[i])
+        armed = lambda i: bool(weapons[i])
         rows = []
         for i in sorted(i for i in visit if i < n and side.own[i] and self.ships[i]):
             if fv.mode[i] == DEAD or not able(i) or wreck[i]:
@@ -283,7 +295,7 @@ class Overseer:
                     m.move(t, node=READY, target=-1, back=None, post=None)
                 elif rs.enter == "never" or not self.combat:
                     out += cp.exit(sp, rs, prof[i], goal)
-                elif t >= self.due[i] - 1e-6:
+                elif armed(i) and (t >= self.due[i] - 1e-6 or i in woke):
                     held = (m.at.back, m.at.post)
                     got = cp.step(sp, rs, prof[i], goal)
                     if not m.engaged and rs.enter == "seen":
@@ -293,7 +305,7 @@ class Overseer:
                         out += got
                     self.due[i] = self._on_tick(t + cp.pace(sp, prof[i]))
                 continue
-            if plain or rs.enter == "never" or not self.combat:
+            if plain or rs.enter == "never" or not self.combat or not armed(i):
                 continue
             if rs.enter == "fired-on":
                 reach = self.reach_m(i, rs.id, prof[i])
@@ -317,7 +329,7 @@ class Overseer:
             if cp is None or cp.m.history[-1].node == READY:
                 self.engaged.discard(i)
                 self.benched.discard(i)
-            elif able(i) and not wreck[i]:
+            elif able(i) and armed(i) and not wreck[i]:
                 self.engaged.add(i)
                 self.benched.discard(i)
             else:
@@ -329,7 +341,7 @@ class Overseer:
 
     def _look(self, sp, items: list, prof: list, frame: list) -> list:
         side = sp.side
-        I = np.array([i for i, *_ in items])
+        I = np.array([i for i, *_ in items], dtype=np.int64)
         seen = sp.shown & ~sp.old & ~side.own
         live = seen & ~sp.wrecked
         hostile = live & sp.identified & side.hostile
@@ -341,28 +353,38 @@ class Overseer:
         if S.any():
             wreck = seen & sp.wrecked & ~self.fv.destroyed[: len(seen)]
             near[S] |= ((wreck & sp.identified & side.hostile)[None] & H[S]) | ((wreck & ~sp.identified)[None] & U[S])
-        D = np.linalg.norm(sp.r[None] - sp.r[I][:, None], axis=2)
-        reach = np.array([self.reach_m(it[0], it[1].id, prof[it[0]]) for it in items])
-        near &= D <= reach[:, None]
         skip = [j for j in self.passed_over.get(side.view, ()) if self.fv.disarmed[j]]
         if skip:
             near[np.ix_(~S, skip)] = False
-        on = np.zeros(near.shape[1])
+        cand = np.flatnonzero(near.any(axis=0))
+        if not len(cand):
+            return []
+        near_c = near[:, cand]
+        D = np.linalg.norm(sp.r[cand][None] - sp.r[I][:, None], axis=2)
+        reach = np.array([self.reach_m(it[0], it[1].id, prof[it[0]]) for it in items])
+        near_c &= D <= reach[:, None]
+        if not near_c.any():
+            return []
+        on = np.zeros(len(cand))
+        cand_pos = {int(j): idx for idx, j in enumerate(cand.tolist())}
         for k in self.engaged:
             j = self.captains[k].m.at.target
-            if self.view[k] == side.view and 0 <= j < len(on):
-                on[j] += 1
+            if self.view[k] == side.view and j in cand_pos:
+                on[cand_pos[j]] += 1
         out = []
-        for a in np.argsort([D[a][near[a]].min() if near[a].any() else np.inf for a in range(len(items))], kind="stable"):
+        for a in np.argsort([D[a][near_c[a]].min() if near_c[a].any() else np.inf for a in range(len(items))], kind="stable"):
             i, rs, goal, *held = items[a]
             cp = self.captains[i]
             if cp.m.at.left:
-                near[a, list(cp.m.at.left)] = False
-            if near[a].any():
-                c = np.flatnonzero(near[a])
+                for lj in cp.m.at.left:
+                    if lj in cand_pos:
+                        near_c[a, cand_pos[lj]] = False
+            if near_c[a].any():
+                c = np.flatnonzero(near_c[a])
                 key = D[a][c] if prof[i].pick == "nearest" else on[c] * 1e30 + D[a][c]
-                j = int(c[np.argmin(key)])
-                on[j] += 1
+                ci = int(c[np.argmin(key)])
+                on[ci] += 1
+                j = int(cand[ci])
                 out += cp.enter(sp, j, goal, frame[i], prof[i], rs, *held)
                 self.due[i] = self._on_tick(sp.t + cp.pace(sp, prof[i]))
         return out

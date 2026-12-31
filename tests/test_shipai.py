@@ -55,13 +55,14 @@ def _ghost(tmp_path, map):
 
 def test_the_spinal_loop_closes_firing_and_passes_a_silenced_target_over(tmp_path):
     """The root's map: she closes to station at her spinal battery's envelope, firing at every tick
-    within its reach (turn-to-fire: her drive cut for a shot off her bow, burning on again the
-    next tick), her optics held on the target within their dazzle range (each shot a
+    within its effective reach (turn-to-fire: she slews onto the target for the shot without
+    dropping her course), her optics held on the target within their dazzle range (each shot a
     WeaponEngageOrder in the book, resolved by the combat book)."""
     fleet, cap, i, j, path, shots = _ghost(tmp_path, "root")
     assert path == ["ready", "close", "ready"]
-    kinds = [k for _, k in sorted({(o[0], o[2]) for o in _ai(fleet, ("coast", "goto")) if o[1] == "tf3-es-1"})]
-    assert "coast" in kinds and kinds[kinds.index("coast") + 1] == "goto"
+    B = fleet.book
+    turned = [e for e in B.queue if B.ship[e] == i and B.of(e).target.get("turn")]
+    assert turned and not _ai(fleet, ("coast",))
     light = [e for e in shots if e.weapon != "spinal"]
     assert fleet.combat.weapon(i, "spinal").reach_km == 49800
     assert {e.weapon for e in light} == {"domes", "strips"} and max(e.result["range_km"] for e in light) <= 40000
@@ -217,3 +218,22 @@ def test_a_stack_off_the_aim_follows_the_node_and_her_focus():
     assert do(coasting) == ["goto", "fire"]
     keeping = Node("keep", "Keep", ("fire",), weapon="focus")
     assert do(keeping) == ["fire"]
+
+
+def test_reckoned_includes_gravity_over_relay_age():
+    """Ballistic dead-reckoning includes 0.5*g*age^2 so relayed tracks near a gravity well stay on target."""
+    from types import SimpleNamespace
+    from astrum.pictures import SidePicture
+
+    r0 = np.array([[1.08e11, 0.0, 0.0]])             # ~Venus orbit (0.72 AU)
+    v0 = np.array([[0.0, 35000.0, 0.0]])
+    gm = 1.3271244e20                                # Sun GM
+    age = 120.0
+    fl = SimpleNamespace(_pulls=[SimpleNamespace(id="sun")], _gms=np.array([gm]), _bodies=lambda t: {"sun": np.zeros(3)})
+    sp = SidePicture(None, fl, None, 0.0, r0, v0, np.zeros((1, 3)), np.array([False]),
+                     np.array([True]), np.array([True]), np.array([False]), age=np.array([age]))
+    got = sp.reckoned(0)
+    expected_dx = -0.5 * (gm / (1.08e11 ** 2)) * age * age
+    assert got[0] - r0[0, 0] == pytest.approx(expected_dx, abs=1e-3)
+    assert abs(expected_dx) > 70.0                   # ~82 m shift that linear r + v*age missed
+    assert got[1] == pytest.approx(v0[0, 1] * age, rel=1e-9)

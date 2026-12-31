@@ -18,7 +18,10 @@ _n = itertools.count()
 
 
 def _d(a, b) -> float:
-    return float(np.linalg.norm(a - b))
+    dx = float(a[0]) - float(b[0])
+    dy = float(a[1]) - float(b[1])
+    dz = float(a[2]) - float(b[2])
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
 
 
 class Captain:
@@ -53,11 +56,12 @@ class Captain:
         if got is None or got[0] is not ws or got[1] is not eng:
             def reach(n) -> float:
                 w = self.weapon(n.weapon)
-                far = max(self.envelope_m(w), w.reach_km * 1e3 if "fire" in n.do and w is not None and w.reach_km else 0.0)
+                rk = w.effective_km if w is not None else None
+                far = max(self.envelope_m(w), rk * 1e3 if "fire" in n.do and rk else 0.0)
                 if "spine" in n.do:
-                    spine = next((x for x in ws if x.stack is not None and x.reach_km), None)
+                    spine = next((x for x in ws if x.stack is not None and x.effective_km), None)
                     if spine is not None:
-                        far = max(far, spine.reach_km * 1e3)
+                        far = max(far, spine.effective_km * 1e3)
                 return far
             got = self._far[id(prof)] = (ws, eng, max(reach(n) for n in eng.nodes.values()))
         return got[2]
@@ -72,16 +76,22 @@ class Captain:
         node = o.world.engagement(prof).nodes.get(m.at.node)
         if not m.engaged or node is None:
             return M.block_s
+        if not self.fv.weapons[i]:                           # silenced: wait until a weapon repairs (at most a block)
+            wait = self.fv.next_weapon_back(i, sp.t) - sp.t
+            return min(max(wait, o.tick_s), M.block_s)
         if node.wait_s > 0 and sp.t - m.at.since < node.wait_s:
             return min(max(node.wait_s - (sp.t - m.at.since), o.tick_s), M.block_s)
         if j < 0 or not sp.shown[j] or sp.old[j]:
             return o.tick_s
-        r = sp.reckoned(j) - sp.r[i]
-        d = float(np.linalg.norm(r))
+        rj, ri = sp.reckoned(j), sp.r[i]
+        rx, ry, rz = float(rj[0]) - float(ri[0]), float(rj[1]) - float(ri[1]), float(rj[2]) - float(ri[2])
+        d = math.sqrt(rx * rx + ry * ry + rz * rz)
         env = self._farthest(prof)
-        if d <= 1.2 * env:
+        if d <= 1.02 * env:
             return o.tick_s
-        closing = -float(r @ (sp.v0[j] - sp.v[i])) / max(d, 1.0)
+        vj, vi = sp.v0[j], sp.v[i]
+        closing = -(rx * (float(vj[0]) - float(vi[0])) + ry * (float(vj[1]) - float(vi[1]))
+                    + rz * (float(vj[2]) - float(vi[2]))) / max(d, 1.0)
         return min(max(0.25 * (d - env) / max(closing, 1.0), o.tick_s), M.block_s)
 
     # ---- in combat ---------------------------------------------------------------------------------
@@ -117,6 +127,8 @@ class Captain:
             return self._do(sp, eng.nodes[eng.start], rs, goal)
         if "answer-fire" in node.do:
             self._answer(sp)
+        if sp.t - m.at.since < max(node.wait_s, 1e-6):
+            return []
         holds = self._holds(sp, node, rs, prof)
         go = m.next(sp.t, node, holds)
         if go is None:
@@ -146,21 +158,56 @@ class Captain:
         gone = j < 0 or not sp.shown[j] or bool(sp.old[j])
         d, opening = math.inf, False
         if not gone:
-            r = sp.reckoned(j) - sp.r[i]
-            d = float(np.linalg.norm(r))
-            v = sp.v0[j] - sp.v[i]
-            opening = float(r @ v) > 0
+            rj, ri = sp.reckoned(j), sp.r[i]
+            rx, ry, rz = float(rj[0]) - float(ri[0]), float(rj[1]) - float(ri[1]), float(rj[2]) - float(ri[2])
+            d = math.sqrt(rx * rx + ry * ry + rz * rz)
+            vj, vi = sp.v0[j], sp.v[i]
+            opening = (rx * (float(vj[0]) - float(vi[0])) + ry * (float(vj[1]) - float(vi[1]))
+                       + rz * (float(vj[2]) - float(vi[2]))) > 0.0
             if not opening and not m.at.closing:
                 m.note(closing=True)
-        w = self.weapon(node.weapon)
-        env = self.envelope_m(w)
-        dead = j >= 0 and bool(fv.dead[j])
-        disarmed, destroyed = j >= 0 and bool(fv.disarmed[j]), j >= 0 and bool(fv.destroyed[j])
-        reach = w.reach_km * 1e3 if w is not None and w.reach_km else env
-        table = {"always": True, "far": not gone and d > env, "in-envelope": not gone and d <= env, "in-reach": not gone and d <= reach,
-                 "lost": gone or d > self.o.reach_m(i, rs.id, prof), "gone": gone, "alive": not dead, "disarmed": disarmed, "disabled": dead, "destroyed": destroyed,
-                 "passed": m.at.closing and opening, "focus-stack": self._focus_stack(), "fired-on": bool(sp.fired_on.get(i))}
-        return table.__getitem__
+        w = env = None
+
+        def get_env() -> tuple:
+            nonlocal w, env
+            if env is None:
+                w = self.weapon(node.weapon)
+                env = self.envelope_m(w)
+            return w, env
+
+        def check(c: str) -> bool:
+            if c == "always":
+                return True
+            if c == "gone":
+                return gone
+            if c == "disarmed":
+                return j >= 0 and bool(fv.disarmed[j])
+            if c == "disabled":
+                return j >= 0 and bool(fv.dead[j])
+            if c == "alive":
+                return not (j >= 0 and bool(fv.dead[j]))
+            if c == "destroyed":
+                return j >= 0 and bool(fv.destroyed[j])
+            if c == "lost":
+                return gone or d > self.o.reach_m(i, rs.id, prof)
+            if c == "in-envelope":
+                return not gone and d <= get_env()[1]
+            if c == "far":
+                return not gone and d > get_env()[1]
+            if c == "in-reach":
+                if gone:
+                    return False
+                bw, benv = get_env()
+                return d <= (bw.effective_km * 1e3 if bw is not None and bw.effective_km else benv)
+            if c == "passed":
+                return m.at.closing and opening
+            if c == "focus-stack":
+                return self._focus_stack()
+            if c == "fired-on":
+                return bool(sp.fired_on.get(i))
+            raise KeyError(c)
+
+        return check
 
     def _do(self, sp, node, rs, goal) -> list:
         fv, t, i = self.fv, sp.t, self.i
@@ -206,44 +253,53 @@ class Captain:
         w = self.weapon("focus")
         return w is not None and w.stack is not None
 
-    def _bow_off(self, sp, j: int, w) -> bool:
+    def _bow_off_dir(self, sp, ux: float, uy: float, uz: float, w) -> bool:
         if w is None or w.stack is None:
             return False
-        u = sp.reckoned(j) - sp.r[self.i]
-        u = u / max(float(np.linalg.norm(u)), 1.0)
-        return float(sp.dir0[self.i] @ u) < math.cos(math.radians(w.stack.trim_deg))
+        di = sp.dir0[self.i]
+        return (float(di[0]) * ux + float(di[1]) * uy + float(di[2]) * uz) < math.cos(math.radians(w.stack.trim_deg))
 
     def _fire(self, sp, j: int, w, who: str, node) -> list:
         fv, t, i, m = self.fv, sp.t, self.i, self.m
         sid, tick = fv.ids[i], self.o.tick_s
-        u = sp.reckoned(j) - sp.r[i]
-        d = float(np.linalg.norm(u))
-        u = u / max(d, 1.0)
+        rj, ri = sp.reckoned(j), sp.r[i]
+        dx, dy, dz = float(rj[0]) - float(ri[0]), float(rj[1]) - float(ri[1]), float(rj[2]) - float(ri[2])
+        d = math.sqrt(dx * dx + dy * dy + dz * dz)
+        inv = 1.0 / max(d, 1.0)
+        ux, uy, uz = dx * inv, dy * inv, dz * inv
+        ws_i = fv.weapons[i]
+
         def in_reach(x) -> bool:
-            return x is not None and (not x.reach_km or d <= x.reach_km * 1e3)
+            return x is not None and (not x.effective_km or d <= x.effective_km * 1e3)
+
         chosen = [w] if in_reach(w) else []
         if "spine" in node.do:
-            spine = next((x for x in fv.weapons[i] if x.stack is not None and x not in chosen), None)
+            spine = next((x for x in ws_i if x.stack is not None and x not in chosen), None)
             if in_reach(spine):
                 chosen.append(spine)
-        ws = chosen + [x for x in fv.weapons[i] if x.optic is not None and x not in chosen and x.reach_km and d <= x.reach_km * 1e3]
+        ws = chosen + [x for x in ws_i if x.optic is not None and x not in chosen and x.effective_km and d <= x.effective_km * 1e3]
+        if not ws:
+            return []
         fired, out, keep, turn = dict(m.fired()), [], "hold-heading" in node.do, "turn-to-fire" in node.do
+        u_list = [ux, uy, uz]
+        burning = bool(sp.burning[i])
+        tgt_id = fv.ids[j]
         for x in ws:
             every = tick if x.optic is not None else x.interval_s or self.o.minerva.cycle_s
+            off = x.stack is not None and self._bow_off_dir(sp, ux, uy, uz, x)
+            if off and (keep or (burning and not turn)):
+                continue
             if t - fired.get(x.id, -math.inf) < every - 1e-6:
                 continue
             extra, k = ({"dwell_s": tick}, 1) if x.optic is not None else ({}, max(1, int(tick / every + 1e-9)))
-            off = x.stack is not None and self._bow_off(sp, j, x)
-            if off and (keep or sp.burning[i] and not turn):
-                continue
-            if off and sp.burning[i]:
-                out.append(self._order(sp, {"label": f"cut the drive to fire on the {who}"}, 0.0, kind="coast"))
-            if off:
-                out.append(Order(sid, t, "face", target={"dir": u.tolist(), "label": f"spine on the {who}"}, source="ai",
-                                 order_id=self._oid(t), by=sid))
             if x.stack is not None:
                 extra = {"salvos": k} if k > 1 else {}
-            out.append(Order(sid, t, "fire", target={"weapon": x.id, "dir": u.tolist(), "targets": [fv.ids[j]],
+            if off and burning:
+                extra["turn"] = True
+            elif off:
+                out.append(Order(sid, t, "face", target={"dir": u_list, "label": f"spine on the {who}"}, source="ai",
+                                 order_id=self._oid(t), by=sid))
+            out.append(Order(sid, t, "fire", target={"weapon": x.id, "dir": u_list, "targets": [tgt_id],
                                                      "label": f"fire {x.label} at the {who}", **extra},
                              source="ai", order_id=self._oid(t, "fire"), by=sid))
             fired[x.id] = t + (k - 1) * every
