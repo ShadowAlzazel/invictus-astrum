@@ -221,3 +221,49 @@ What is left of the plan (D, E) and the tables below that were here, numbered as
 - **1, 3, 9, 11, 14. The sensor sweeper** (`detect.Sweeper`): every side swept every minute as the
   fleet is flown, off the timeline's samples, many minutes in one compiled call; each side's summaries
   as runs of sightings and a whole one every hour; forgotten from a minute an order flies again.
+
+## Why the speedups worked (architecture notes)
+
+Across INVA-1 through INVA-6 the underlying orbital, radiative, and salvo physics barely changed,
+yet battle times dropped ~5.9× (LF-1 `3,250 → 550 ms`), worst-hour TF-2 dropped ~4.4×
+(`3,025 → 683.6 ms`), binary map frames dropped 2.0× median / 3.8× p99 (`2.66 / 7.02 → 1.34 / 1.84 ms`),
+and 2,000-ship sweeps sped up 44.4× (`796 → 17.9 ms`, bit-exact). The gains came from six
+computer-architecture and algorithmic levers rather than approximations:
+
+1. **Small-array NumPy dispatch vs. fused compiled loops (memory & cache).** At `n ≈ 164` ships,
+   NumPy is dispatch- and allocation-bound rather than arithmetic-bound: every `np.where`, `np.log`,
+   or arithmetic operator crosses the Python→C boundary (~1–3 µs) and allocates a fresh heap buffer,
+   evicting L1 cache. Fusing 25–40 per-frame NumPy ops into single `@njit(nogil=True)` passes
+   (`timeline_at`, `timeline_past`, `ship_figures`, `sig6_flat`) keeps per-ship values in CPU
+   registers, walks memory once, and drops the GIL (`Fleet.picture` `0.34 → 0.04 ms`, `ship_columns`
+   `0.39 → 0.14 ms`).
+2. **Algorithmic complexity ($O(N^2) \to O(N)$, $O(W) \to O(1)$).**
+   - *Exact physical broadphase (F7 + F8):* Passive flux obeys $\Phi \le P_{\max} / (4\pi r^2)$,
+     so hierarchical branch spheres and an adaptive 3D cell grid (`16×16×4` ecliptic / `8×8×8` 3D)
+     cull >95% of observer–target pairs in $O(1)$ per target without losing a single sighting.
+   - *Incremental folding:* `SideSweep.summary(m)` folds 1 minute onto `_kept[m - 1]` instead of
+     re-folding up to 59 minutes from the last hourly snapshot (`SNAP_MIN`).
+   - *Version stamps & direct indexing:* Monotonic `_Sorted.ver` counters replace `tobytes()`
+     hashing and linear order-book scans (`quarters_at`, `pinging`, `standing`), and direct `scope`
+     indexing replaces `np.isin(np.arange(n), scope)` in `_settle`/`_bingo`/`_combat_step`.
+3. **Eliminating serialization round-trips and unused copies.** Live binary map frames previously
+   converted `contact_km` (`ndarray → round → list → dict`), ran `json.dumps()` on all 236 contacts,
+   discarded that JSON, and converted the dict back to an `ndarray` for `encode.pack()`. Keeping raw
+   arrays and materializing JSON lazily removes the entire round-trip on binary streams. Likewise,
+   `ShipEncoder` converts only changed rows to Python lists on JSON deltas, and `side_picture` copies
+   only the 4 kinematic fields the AI actually reads.
+4. **Stopping state-machine work amplification.** Before INVA-2, `turn-to-fire` emitted
+   `coast + face + fire` followed by a fresh `goto` on the next tick (`6,782 → 1,117` AI orders),
+   each `goto` churning `Versions`, target tracks, and ETA predictions. Before INVA-5, a readiness
+   mismatch (`0 != 2`) on attack-moves caused `Overseer.decide` to visit all 44 TF-2 ships every
+   30 s (~28,000 no-op visits). Fixing those invariants stopped the AI from manufacturing work.
+5. **Amortizing constant per-event overhead.** Same-timestamp `FIRE` orders share kinematics
+   (`CombatBook.fire_batch`, C1), and precomputing cumulative probabilities for
+   `np.searchsorted(cdf, rng.random(n), side="right")` matches `rng.choice(..., p=probs)` bit-for-bit
+   at ~5.6× the speed by skipping per-call probability validation and CDF allocation.
+6. **Tail-latency & GIL/lock decoupling (F2).** Perceived browser smoothness depends on p99 jitter.
+   Waking `RunAhead` immediately on orders/clock edits (instead of sleeping up to 100 ms), having
+   live-level map frames read timeline snapshots without calling `fleet.reach`, and running
+   `ship_columns` outside `fleet.lock` cut lock hold times to ~0.1 ms and p99 binary frames from
+   `7.02 → 1.84 ms`.
+
