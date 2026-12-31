@@ -115,7 +115,7 @@ class Captain:
         eng = self.o.world.engagement(prof)
         post = held[1] if held is not None else self._home(sp, frame)
         self.m.move(sp.t, node=eng.start, target=j, back=back, post=post, closing=False)
-        return self._do(sp, eng.nodes[eng.start], rs, goal)
+        return self.wings(sp) + self._do(sp, eng.nodes[eng.start], rs, goal)
 
     def step(self, sp, rs, prof, goal) -> list:
         """Her engagement moved on a step."""
@@ -124,22 +124,44 @@ class Captain:
         node = eng.nodes.get(m.at.node)
         if node is None:
             m.move(sp.t, node=eng.start)
-            return self._do(sp, eng.nodes[eng.start], rs, goal)
+            return self.wings(sp) + self._do(sp, eng.nodes[eng.start], rs, goal)
         if "answer-fire" in node.do:
             self._answer(sp)
+        w_out = self.wings(sp)
         if sp.t - m.at.since < max(node.wait_s, 1e-6):
-            return []
+            return w_out
         holds = self._holds(sp, node, rs, prof)
         go = m.next(sp.t, node, holds)
         if go is None:
-            return []
+            return w_out
         if go == EXIT:
             j = m.at.target
             if j >= 0 and holds("disarmed") and not holds("disabled"):
                 self.o.pass_over(self.i, j, sp.t)
-            return self.exit(sp, rs, prof, goal, passed=holds("passed"))
+            return w_out + self.exit(sp, rs, prof, goal, passed=holds("passed"))
         m.move(sp.t, node=go)
-        return self._do(sp, eng.nodes[go], rs, goal)
+        return w_out + self._do(sp, eng.nodes[go], rs, goal)
+
+    def wings(self, sp, exiting: bool = False) -> list:
+        """Fold wings onto the thermal store when lit by optical fire; spread them once safe (C6)."""
+        fv, m, i = self.fv, self.m, self.i
+        store = float(fv.store[i])
+        if float(fv.coldt[i]) <= 0.0 or store <= 0.0:
+            return []
+        is_cold = bool(fv.cold[i])
+        lit = (not exiting) and fv.lit(i, sp.t)
+        sid = fv.ids[i]
+        if lit and not is_cold and float(fv.heat[i]) < 0.85 * store:
+            m.note(folded=True)
+            return [Order(sid, sp.t, "cold", target={"label": "fold wings under light"}, source="ai",
+                          order_id=self._oid(sp.t, "cold"), by=sid)]
+        if (exiting or not lit) and is_cold and m.at.folded:
+            m.note(folded=False)
+            return [Order(sid, sp.t, "warm", target={"label": "spread wings"}, source="ai",
+                          order_id=self._oid(sp.t, "warm"), by=sid)]
+        if not is_cold and m.at.folded:
+            m.note(folded=False)
+        return []
 
     def _answer(self, sp) -> None:
         i, j, fv = self.i, self.m.at.target, self.fv
@@ -310,20 +332,21 @@ class Captain:
     def exit(self, sp, rs, prof, goal, passed: bool = False) -> list:
         """Out of combat, to her ReadyStance."""
         m = self.m
+        w_out = self.wings(sp, exiting=True)
         after = prof.after or rs.after
         back, post, j = m.at.back, m.at.post, m.at.target
-        m.move(sp.t, node=READY, target=-1, back=None, post=None, closing=False,
+        m.move(sp.t, node=READY, target=-1, back=None, post=None, closing=False, folded=False,
                left=m.at.left | {j} if passed and j >= 0 else m.at.left)
         if not rs.moves:
-            return []
+            return w_out
         if after == "resume" and back:
             got = self._back(sp, back)
-            return [got] if got is not None else []
+            return w_out + ([got] if got is not None else [])
         if after == "post" and post:
-            return [self._back(sp, post)]
+            return w_out + [self._back(sp, post)]
         if after == "coast":
-            return [self._order(sp, {"label": "out of combat"}, 0.0, kind="coast")] if goal and goal["source"] == "ai" else []
-        return [self._back(sp, self._home(sp, "system", "hold station"), rest_only=True)]
+            return w_out + ([self._order(sp, {"label": "out of combat"}, 0.0, kind="coast")] if goal and goal["source"] == "ai" else [])
+        return w_out + [self._back(sp, self._home(sp, "system", "hold station"), rest_only=True)]
 
     def readiness(self, sp, rs, pinging: bool) -> list:
         """Her readiness as her stance sets it."""

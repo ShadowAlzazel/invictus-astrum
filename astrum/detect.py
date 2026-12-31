@@ -269,6 +269,7 @@ class SideSweep:
         self.starts: list[int] = []                       # ... and each run's first minute, to find them by
         self._lo = None                                   # the oldest minute kept for, last time
         self.snaps: dict[int, dict] = {-1: _empty(n)}     # minute -> the summary as of it
+        self._snap_keys: list[int] = [-1]                 # sorted keys of self.snaps
         self._kept: dict[int, dict] = {}                  # summaries asked for, kept a while
         self._window = (None, None)                       # ((lo, m), its sightings): the hold's, for reports on their way
         self._arrived = None                              # (k, t_lo, t_hi, got): arrived(t) stands while t in [t_lo, t_hi)
@@ -304,11 +305,17 @@ class SideSweep:
             return self.head
         got = self._kept.get(m)
         if got is None:
-            base = max((x for x in self.snaps if x <= m), default=-1)
-            got = _copy(self.snaps.get(base) or _empty(len(self.own)))
-            self.lay(got, self.sightings(base + 1, m))
-            if len(self._kept) > 32:
-                self._kept.clear()
+            idx = bisect.bisect_right(self._snap_keys, m) - 1
+            base = self._snap_keys[idx] if idx >= 0 else -1
+            prev = self._kept.get(m - 1) if m - 1 > base else None
+            if prev is not None:
+                got = _copy(prev)
+                self.lay(got, self.sightings(m, m))
+            else:
+                got = _copy(self.snaps.get(base) or _empty(len(self.own)))
+                self.lay(got, self.sightings(base + 1, m))
+            if len(self._kept) >= 64:
+                self._kept.pop(next(iter(self._kept)))
             self._kept[m] = got
         return got
 
@@ -329,6 +336,8 @@ class SideSweep:
                 i, j = np.searchsorted(cols[0], [m, end + 1])
                 self.lay(self.head, tuple(x[i:j] for x in cols))
             if end == snap:
+                if snap not in self.snaps:
+                    bisect.insort(self._snap_keys, snap)
                 self.snaps[snap] = _copy(self.head)
             m = end + 1
         self.frontier = b                                 # (summaries kept of earlier minutes stand)
@@ -350,6 +359,7 @@ class SideSweep:
             runs.append((a, b, cols))
         self.runs, self.starts = runs, [r[0] for r in runs]
         self.snaps = {x: v for x, v in self.snaps.items() if x < k0}
+        self._snap_keys = sorted(self.snaps)
         self._kept.clear()
         self._window = (None, None)
         self._arrived = None
@@ -363,12 +373,15 @@ class SideSweep:
         if lo == self._lo:
             return
         self._lo = lo
-        base = max((x for x in self.snaps if x <= lo), default=None)
-        if base is None:
+        idx = bisect.bisect_right(self._snap_keys, lo) - 1
+        if idx < 0:
             return
+        base = self._snap_keys[idx]
         self.runs = [r for r in self.runs if r[1] > base]
         self.starts = [r[0] for r in self.runs]
-        self.snaps = {x: v for x, v in self.snaps.items() if x >= min(base, self.frontier - KEEP_SNAPS_MIN)}
+        cut = min(base, self.frontier - KEEP_SNAPS_MIN)
+        self.snaps = {x: v for x, v in self.snaps.items() if x >= cut}
+        self._snap_keys = sorted(self.snaps)
 
 
 class Sweeper:

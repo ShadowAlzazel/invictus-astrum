@@ -15,6 +15,7 @@ from .minerva import READY
 
 WARM_W = 30e6                 # the warm ship a sensor's range is read against (RANGES "sensor")
 NEAR_SLACK = 0.1              # est.: a ready ship looks if a sighting is within her reach and this share more
+_ENTER_CODE = {"never": 0, "fired-on": 1, "seen": 2}
 
 
 def player_of(world, sc, cid: str) -> str | None:
@@ -92,10 +93,11 @@ class Overseer:
         """Every ship's ReadyStance, profile, the frame her stance was ordered in, the readiness her
         stance sets, and what takes her into combat at it, at t (kept until a stance is ordered,
         or a profile changed)."""
-        st = B.stances[: B.stances_before(t + 2e-6)]
-        key = (st.tobytes(), id(self.world.profiles_made))
+        k_st = B.stances_before(t + 2e-6)
+        key = (B._st.ver, k_st, id(self.world.profiles_made))
         if self._stood[0] == key:
             return self._stood[1]
+        st = B.stances[:k_st]
         stance, prof = [list(x) for x in zip(*self.written)] if self.written else ([], [])
         frame = ["system"] * len(stance)
         for e in st:
@@ -108,7 +110,7 @@ class Overseer:
         stance = [s or self.minerva.stance for s in stance]
         S = self.minerva.stances
         got = (stance, prof, frame, np.array([S[x].readiness for x in stance], dtype=np.int8),
-               np.array([S[x].enter for x in stance]))
+               np.array([_ENTER_CODE[S[x].enter] for x in stance], dtype=np.int8))
         self._stood = (key, got)
         return got
 
@@ -174,37 +176,58 @@ class Overseer:
         """The sides to picture at t, and whether each needs its tracks (what it sees)."""
         self.fv, B = fv, fv.book
         n0, moving, first = self._moving
-        passes = dict(self._passes)
-        for e in range(n0, B.n):
-            g, kind, ship = B.of(e), int(B.kind[e]), int(B.ship[e])
-            tg = g.target if kind == GOTO else {}
-            if tg.get("attack") or tg.get("patrol"):
-                moving = moving | {ship}
-                if tg.get("attack"):
-                    passes[ship] = bool(tg.get("pass"))
-            elif kind == BURN and g.burn.get("attack"):
-                moving = moving | {ship}
-                passes[ship] = True
-            elif kind in (GOTO, COAST) and g.source not in ("ai", "auto"):
-                passes.pop(ship, None)
-            if tg.get("engage"):
-                first = min(first, float(B.at[e]))
-        self._moving = (B.n, moving, first)
-        self._passes = passes
+        passes = self._passes
+        if n0 < B.n:
+            kinds = B.kind
+            for e in range(n0, B.n):
+                kind = int(kinds[e])
+                if kind not in (GOTO, BURN, COAST):
+                    continue
+                g, ship = B.of(e), int(B.ship[e])
+                tg = g.target if kind == GOTO else {}
+                if tg.get("attack") or tg.get("patrol"):
+                    moving = moving | {ship}
+                    if tg.get("attack"):
+                        passes[ship] = bool(tg.get("pass"))
+                elif kind == BURN and g.burn.get("attack"):
+                    moving = moving | {ship}
+                    passes[ship] = True
+                elif kind in (GOTO, COAST) and g.source not in ("ai", "auto"):
+                    passes.pop(ship, None)
+                if tg.get("engage"):
+                    first = min(first, float(B.at[e]))
+            self._moving = (B.n, moving, first)
         stance, prof, _, ready, enter = self.standing(B, t)
         k = int(np.floor((t - self.t0) / self.minerva.block_s + 1e-9))
         n = len(self.view)
         eng, mov = np.zeros(n, dtype=bool), np.zeros(n, dtype=bool)
         if self.engaged:
             eng[list(self.engaged)] = True
+        eff_ready = ready
         if moving:
-            mov[[i for i in moving if i < n]] = True
+            act_mov = []
+            for i in moving:
+                if i >= n:
+                    continue
+                if self._passes.get(i):
+                    act_mov.append(i)
+                elif fv.goal[i] and fv.order[i] >= 0:
+                    tg = B.of(int(fv.order[i])).target
+                    if tg.get("attack") or tg.get("patrol"):
+                        act_mov.append(i)
+            if act_mov:
+                mov[act_mov] = True
+                eff_ready = ready.copy()
+                eff_ready[act_mov] = 1
         due = eng & (t >= self.due - 1e-6)
         rest = self.ships & ~eng
-        enter = np.where(mov, self.minerva.stances["aggressive"].enter, enter)
         if not self.combat:
-            enter = np.full(n, "never", dtype=object)
-        fired_on_mask = rest & (enter == "fired-on")
+            enter_eff = np.zeros(n, dtype=np.int8)
+        elif mov.any():
+            enter_eff = np.where(mov, _ENTER_CODE[self.minerva.stances["aggressive"].enter], enter)
+        else:
+            enter_eff = enter
+        fired_on_mask = rest & (enter_eff == 1)
         if fired_on_mask.any():
             targeted = set()
             for g in np.flatnonzero(fv.goal[:n] & (fv.order[:n] >= 0)):
@@ -220,13 +243,13 @@ class Overseer:
         woke = [i for i in self.benched if i < n and fresh[i] and fv.weapons[i] and not fv.wreck[i]]
         if woke:
             due[woke] = True
-        touch = due | (rest & ((self.readied != ready) | mov)) | fired_hit
+        touch = due | (rest & (self.readied != eff_ready)) | fired_hit
         out: dict[str, bool] = {}
         for i in np.flatnonzero(touch):
             v = self.view[i]
             out[v] = out.get(v, False) or bool(due[i])
         look: dict[str, list] = {}
-        for i in np.flatnonzero(rest & (enter == "seen") & fresh):
+        for i in np.flatnonzero(rest & (enter_eff == 2) & fresh):
             look.setdefault(self.view[i], []).append((int(i), "aggressive" if mov[i] else stance[i]))
         for v, rows in look.items():                      # ready ships look once a block, if the sweep has put
             profs = {i: self.profile(i, {"attack": True, "pass": self._passes[i]}, prof[i])
@@ -268,14 +291,23 @@ class Overseer:
         mine = np.flatnonzero(side.own[:n] & self.ships)
         wreck, weapons = fv.wreck, fv.weapons
         woke = {i for i in self.benched if block and i < n and weapons[i] and not wreck[i]}
-        visit = (self.engaged | woke | set(sp.fired_on) | near | self._moving[1]
-                 | set(mine[self.readied[mine] != ready[mine]].tolist()))
+        B = fv.book
+        eff_ready = ready.copy()
+        for i in self._moving[1]:
+            if i >= n:
+                continue
+            if self._passes.get(i) or (fv.goal[i] and fv.order[i] >= 0 and (
+                (tg_ := B.of(int(fv.order[i])).target).get("attack") or tg_.get("patrol")
+            )):
+                eff_ready[i] = 1
+        visit = (self.engaged | woke | set(sp.fired_on) | near
+                 | set(mine[self.readied[mine] != eff_ready[mine]].tolist()))
         able = lambda i: fv.fmax[i] > 0 or bool(weapons[i])
         armed = lambda i: bool(weapons[i])
         rows = []
         for i in sorted(i for i in visit if i < n and side.own[i] and self.ships[i]):
             if fv.mode[i] == DEAD or not able(i) or wreck[i]:
-                self.readied[i] = ready[i]
+                self.readied[i] = eff_ready[i]
             elif t >= self.until[i] - 1e-6:
                 rows.append(i)
         ping = fv.pinging
@@ -283,13 +315,17 @@ class Overseer:
         for i in rows:
             cp = self.captain(i)
             m = cp.m
+            if m.engaged and self.combat and t < self.due[i] - 1e-6 and i not in woke and self.readied[i] == eff_ready[i]:
+                raw_g = (sp.said.V.said[sp.said.pic["mver"][i]] or {}).get("goal")
+                if not raw_g or raw_g["source"] in ("ai", "auto"):
+                    continue
             goal = (sp.said.get(i) or {}).get("goal")
             tg = self.move_target(i, goal)
             prof[i] = self.profile(i, tg, prof[i])
             plain = bool(goal) and goal["source"] not in ("ai", "auto") and not (tg.get("attack") or tg.get("patrol"))
             rs = self.minerva.stances[self.stance(i, tg, stance[i])]
             out += cp.readiness(sp, rs, bool(ping[i]))
-            self.readied[i] = rs.readiness if rs.id == stance[i] else 0
+            self.readied[i] = rs.readiness
             if m.engaged:
                 if plain:
                     m.move(t, node=READY, target=-1, back=None, post=None)

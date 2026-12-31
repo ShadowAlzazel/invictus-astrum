@@ -152,12 +152,17 @@ def detection(fleet, pic: dict, t: float, own: np.ndarray, seen: dict, view_id: 
         te = tau - d_ / C
         if X is J:
             for name, val in (read.read(fleet, te, X, got["k"][X], d_) if read is not None else fleet.past(te, X)).items():
-                pic[name][X] = val
+                if name in pic:
+                    pic[name][X] = val
             seen["lost"][X] = (t - (got["arrive"][X] if relayed else tau)) > S.lost * S.period[s_]
         else:
             pic["r"][X] = got["r"][X]
             pic["v"][X], pic["dir"][X] = np.nan, np.nan
-            pic["thrust"][X], pic["heat"][X], pic["cold"][X] = 0.0, np.nan, np.nan
+            pic["thrust"][X] = 0.0
+            if "heat" in pic:
+                pic["heat"][X] = np.nan
+            if "cold" in pic:
+                pic["cold"][X] = np.nan
             seen["old"][X] = True
         seen["shown"][X] = True
         seen["seen_s"][X] = t - te

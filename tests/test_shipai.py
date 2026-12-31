@@ -237,3 +237,124 @@ def test_reckoned_includes_gravity_over_relay_age():
     assert got[0] - r0[0, 0] == pytest.approx(expected_dx, abs=1e-3)
     assert abs(expected_dx) > 70.0                   # ~82 m shift that linear r + v*age missed
     assert got[1] == pytest.approx(v0[0, 1] * age, rel=1e-9)
+
+
+def test_captain_folds_wings_when_lit_and_unfolds_when_safe(tmp_path):
+    """C6 (TORMENTA §6.7.1): CAPTAIN folds wings onto thermal store when lit by optical fire,
+    unfolds once safe/exiting, and never overrides a player's manual stealth cold order."""
+    from test_combat import _app
+    from astrum.shipai.view import View
+
+    c, world = _app(tmp_path)
+    sc = world.scenarios["sol-demo"]
+    fleet = world.fleet(sc)
+    ov = c.app.state.sim.host.ai.overseer(sc, fleet)
+    i = fleet.c.row["tf3-es-1"]
+    assert fleet.c.coldt[i] > 0 and fleet.c.store[i] > 0 and not fleet.c.cold[i]
+    t = fleet.t0 + 600.0
+    fleet.at(t)
+    cp = ov.captain(i)
+    ov.fv = View(fleet, t)
+    sp = type("SP", (), {"t": t})()
+
+    # Not lit -> no wing order
+    assert cp.wings(sp) == []
+    # Lit by radiator-threatening optical fire -> folds wings
+    fleet.combat.systems.mark_lit(i, t - 10.0, t + 20.0)
+    ov.fv = View(fleet, t)
+    ords = cp.wings(sp)
+    assert len(ords) == 1 and ords[0].kind == "cold" and cp.m.at.folded
+    fleet.command(*ords)
+    assert bool(fleet.c.cold[i])
+
+    # Still lit -> stays folded, no duplicate order
+    ov.fv = View(fleet, t + 10.0)
+    sp2 = type("SP", (), {"t": t + 10.0})()
+    assert cp.wings(sp2) == []
+
+    # No longer lit -> unfolds because CAPTAIN folded them
+    fleet.at(t + 60.0)
+    ov.fv = View(fleet, t + 60.0)
+    sp3 = type("SP", (), {"t": t + 60.0})()
+    ords = cp.wings(sp3)
+    assert len(ords) == 1 and ords[0].kind == "warm" and not cp.m.at.folded
+    fleet.command(*ords)
+    assert not bool(fleet.c.cold[i])
+
+    # Player manual stealth cold order -> CAPTAIN must NOT unfold it
+    from astrum.sim import Order
+    fleet.at(t + 70.0)
+    fleet.command(Order("tf3-es-1", t + 70.0, "cold", source="map"))
+    assert bool(fleet.c.cold[i]) and not cp.m.at.folded
+    ov.fv = View(fleet, t + 80.0)
+    assert cp.wings(type("SP", (), {"t": t + 80.0})(), exiting=True) == []
+
+
+def test_fire_batch_matches_sequential_fire(tmp_path):
+    """C1: CombatBook.fire_batch produces the same hits, harm, and events as sequential fire."""
+    from test_combat import _app
+    from astrum.orders import FIRE, Given
+
+    c1, w1 = _app(tmp_path / "a")
+    c2, w2 = _app(tmp_path / "b")
+    f1, f2 = w1.fleet(w1.scenarios["sol-demo"]), w2.fleet(w2.scenarios["sol-demo"])
+    t = f1.t0 + 600.0
+    f1.at(t); f2.at(t)
+    shooters = ["kiki-1", "kiki-2"]
+    tgt = "raider-1"
+    for f in (f1, f2):
+        # Put shooters within 5,000 km of raider-1, bow aimed straight at her
+        j = f.c.row[tgt]
+        for k, s in enumerate(shooters):
+            i = f.c.row[s]
+            f.c.r[i] = f.c.r[j] + np.array([5e6 + k * 1e5, 0.0, 0.0])
+            f.c.v[i] = f.c.v[j].copy()
+            f.c.dir[i] = np.array([-1.0, 0.0, 0.0])
+            f.c.t[i] = f.c.t[j] = t
+    batch = []
+    for s in shooters:
+        i = f1.c.row[s]
+        for wid, extra in (("spinal", {"salvos": 3}), ("optical", {"dwell_s": 30.0})):
+            g = Given(oid=f"{s}:{wid}", by=s, kind=FIRE, at=t,
+                      target={"weapon": wid, "dir": [-1.0, 0.0, 0.0], "targets": [tgt], **extra}, source="ai")
+            batch.append((i, t, g))
+    # Sequential on f1
+    for i, at, g in batch:
+        if not f1.combat.out(f1, i):
+            ev = f1.combat.fire(f1, i, at, g)
+            if ev is not None and ev.harm:
+                for k in ev.targets:
+                    f1._wreck(k, ev.harm)
+    # Batched on f2
+    f2.combat.fire_batch(f2, batch, on_harm=f2._wreck)
+    assert [(e.ship, e.weapon, e.what, e.result, e.harm) for e in f2.combat.log] == \
+           [(e.ship, e.weapon, e.what, e.result, e.harm) for e in f1.combat.log]
+
+
+def test_holding_on_burning_unit_chases_under_thrust(tmp_path):
+    """C5: a ship holding on an engaged unit chases under thrust when the target burns away."""
+    from test_combat import _app
+    from astrum.sim import Order
+
+    c, world = _app(tmp_path)
+    sc = world.scenarios["sol-demo"]
+    fleet = world.fleet(sc)
+    t0 = fleet.t0 + 600.0
+    fleet.at(t0)
+    chaser, prey = "tf3-es-1", "tf3-es-2"
+    i, j = fleet.c.row[chaser], fleet.c.row[prey]
+    fleet.command(Order(chaser, t0, "coast", source="map"), Order(prey, t0, "coast", source="map"))
+    # Start chaser 2,000 km off prey, matching velocity
+    fleet.c.r[i] = fleet.c.r[j] + np.array([2e6, 0.0, 0.0])
+    fleet.c.v[i] = fleet.c.v[j].copy()
+    fleet.c.t[i] = fleet.c.t[j] = t0
+    fleet.command(
+        Order(prey, t0 + 1.0, "burn", burn={"g": 0.2, "bullseye": "system", "bearing": 0.0, "elevation": 0.0, "duration_s": 1200.0}, source="map"),
+        Order(chaser, t0 + 1.0, "goto", target={"unit": prey, "engage": True, "stand_m": 2e6, "label": "hold"}, g=0.3, source="map"),
+    )
+    fleet.at(t0 + 1201.0)
+    # Prey accelerated at 0.2 g for 1200 s (~1,412 km displacement); chaser must actively burn and hold near 2,000 km
+    dist_km = float(np.linalg.norm(fleet.c.r[i] - fleet.c.r[j])) / 1e3
+    assert fleet.c.dvs[i] > 1500.0, f"chaser barely burned: dv={fleet.c.dvs[i]}"
+    assert dist_km < 2500.0, f"chaser fell behind burning target: dist={dist_km:.0f} km"
+

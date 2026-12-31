@@ -101,6 +101,22 @@ What is left of the plan (D, E) and the tables below that were here, numbered as
 
 ## Done
 
+- **AI & OrderBook compute reduction plus C1 / C5 / C6 combat upgrades** (INVA-5, 30 December):
+  compiled `Fleet.past` (`kernels.timeline_past`), made `SideSweep.summary` fold incrementally
+  from `_kept[m - 1]` with sorted `_snap_keys` bisect, trimmed `side_picture` to its 4 used
+  kinematic fields, replaced `rng.choice` in `Damage._lands` with bit-exact CDF `searchsorted`
+  (~5.6× faster), replaced `np.isin(np.arange(n), scope)` with direct `scope` indexing in
+  `_settle`/`_bingo`/`_combat_step`, vectorized `_settle` ETA checks, fast-pathed `"unit"` tracks
+  in `_tracks` and single-ship `_units`, keyed `Overseer.standing` by `B._st.ver`, and aligned
+  `Overseer.readied` with active attack-move/patrol readiness (`eff_ready`) so non-due ships are
+  skipped cleanly. Implemented **C1** (`CombatBook.fire_batch` + batched same-timestamp `FIRE`
+  dispatch in `_run`/`_split`/`_mend`), **C6** (`Systems.mark_lit`/`lit_at`, `Place.folded`,
+  `Captain.wings` folding onto thermal store under optical fire and unfolding when safe while
+  preserving manual stealth `cold` orders), and **C5** (`kernels._track` / `_steer_flyer` target
+  thrust feedforward near standoff + quadratic propagation). On `EXECUTOR-X1` (30 s battle tick):
+  LF-1 (11) Venus battle `852 → 550 ms` (`1.5 ms/game min`, 10/10 raiders out, 0 ARCVS losses);
+  TF-2 (44) Venus battle worst hour `860.9 → 683.6 ms` (10/10 raiders out, 0/44 TF-2 losses,
+  55 C6 wing fold/unfold orders); quiet 12 h `272 → 162 ms` (`13.5 ms/game h`).
 - **Map frame, timeline & encoder pipeline speedup** (INVA-4, 30 December): compiled `Timeline.at`
   Hermite interpolation + version lookup (`kernels.timeline_at`: `Fleet.picture` `0.34 → 0.04 ms`,
   ~9× faster) and `ship_columns` math + `sig6` (`kernels.ship_figures`, `kernels.sig6_flat`:

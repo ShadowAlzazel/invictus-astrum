@@ -302,31 +302,41 @@ class Fleet:
     def past(self, ts: np.ndarray, rows: np.ndarray) -> dict:
         """The given rows each at her own moment ts (none after the fleet's own moment), as the
         fleet flew them."""
-        tl, n = self.timeline, len(self.c.row)
+        tl = self.timeline
         rows = np.asarray(rows, dtype=np.int64)
         if tl is None or tl.lo is None:
             now = self.picture(self.t)
             return {name: now[name][rows] for name in ("thrust", "dir", "heat", "cold", "mode", "r", "v")}
         ts = np.clip(np.asarray(ts, dtype=float), max(tl.time(tl.lo), self.t0), self.t)
-        k = np.minimum(np.floor((ts - self.t0) / TIMELINE_S + 1e-9).astype(np.int64), tl.hi)
-        ta = self.t0 + k * TIMELINE_S
-        kb = np.minimum(k + 1, tl.hi)
-        tb = np.where(kb > k, ta + TIMELINE_S, ta)
-        sa, sb = k % MAX_SAMPLES, kb % MAX_SAMPLES
-        out = {name: getattr(tl, name)[sa, rows].copy() for name in ("thrust", "dir", "heat", "cold")}
-        out["mode"] = np.zeros(len(rows), dtype=np.int8)
-        for kk in np.unique(k):
-            pick = k == kk
-            out["mode"][pick] = self.versions.mode[self.versions.at_rows(self.t0 + kk * TIMELINE_S, rows[pick])]
-        r0, v0, r1, v1 = tl.r[sa, rows], tl.v[sa, rows], tl.r[sb, rows], tl.v[sb, rows]
-        h = (tb - ta)[:, None]
-        u = np.where(h > 1e-9, (ts[:, None] - ta[:, None]) / np.where(h > 1e-9, h, 1.0), 0.0)
-        u2, u3 = u * u, u * u * u
-        out["r"] = np.where(h > 1e-9, (2 * u3 - 3 * u2 + 1) * r0 + (u3 - 2 * u2 + u) * h * v0 + (3 * u2 - 2 * u3) * r1
-                            + (u3 - u2) * h * v1, r0 + v0 * (ts - ta)[:, None])
-        with np.errstate(invalid="ignore", divide="ignore"):
-            out["v"] = np.where(h > 1e-9, ((6 * u2 - 6 * u) * r0 + (6 * u - 6 * u2) * r1) / np.where(h > 1e-9, h, 1.0)
-                                + (3 * u2 - 4 * u + 1) * v0 + (3 * u2 - 2 * u) * v1, v0)
+        if kernels.HAVE_NUMBA:
+            V = self.versions
+            r, v, thr, dirn, heat, cold, mode = kernels.timeline_past(
+                np.ascontiguousarray(ts, dtype=float), np.ascontiguousarray(rows, dtype=np.int64),
+                float(self.t0), float(TIMELINE_S), int(tl.hi), int(MAX_SAMPLES),
+                tl.r, tl.v, tl.thrust, tl.dir, tl.heat, tl.cold,
+                V.last, V.since, V.prev, V.mode,
+            )
+            out = {"thrust": thr, "dir": dirn, "heat": heat, "cold": cold, "mode": mode, "r": r, "v": v}
+        else:
+            k = np.minimum(np.floor((ts - self.t0) / TIMELINE_S + 1e-9).astype(np.int64), tl.hi)
+            ta = self.t0 + k * TIMELINE_S
+            kb = np.minimum(k + 1, tl.hi)
+            tb = np.where(kb > k, ta + TIMELINE_S, ta)
+            sa, sb = k % MAX_SAMPLES, kb % MAX_SAMPLES
+            out = {name: getattr(tl, name)[sa, rows].copy() for name in ("thrust", "dir", "heat", "cold")}
+            out["mode"] = np.zeros(len(rows), dtype=np.int8)
+            for kk in np.unique(k):
+                pick = k == kk
+                out["mode"][pick] = self.versions.mode[self.versions.at_rows(self.t0 + kk * TIMELINE_S, rows[pick])]
+            r0, v0, r1, v1 = tl.r[sa, rows], tl.v[sa, rows], tl.r[sb, rows], tl.v[sb, rows]
+            h = (tb - ta)[:, None]
+            u = np.where(h > 1e-9, (ts[:, None] - ta[:, None]) / np.where(h > 1e-9, h, 1.0), 0.0)
+            u2, u3 = u * u, u * u * u
+            out["r"] = np.where(h > 1e-9, (2 * u3 - 3 * u2 + 1) * r0 + (u3 - 2 * u2 + u) * h * v0 + (3 * u2 - 2 * u3) * r1
+                                + (u3 - u2) * h * v1, r0 + v0 * (ts - ta)[:, None])
+            with np.errstate(invalid="ignore", divide="ignore"):
+                out["v"] = np.where(h > 1e-9, ((6 * u2 - 6 * u) * r0 + (6 * u - 6 * u2) * r1) / np.where(h > 1e-9, h, 1.0)
+                                    + (3 * u2 - 4 * u + 1) * v0 + (3 * u2 - 2 * u) * v1, v0)
         bad = ~np.isfinite(out["r"]).all(axis=1)
         if bad.any():
             now = self.picture(self.t)
@@ -599,6 +609,18 @@ class Fleet:
             B, applied, had = self.book, [], {L.row for L in self.leads.values()}
             while m.q < len(m.replay) and B.at[m.replay[m.q]] <= m.t + 1e-9:
                 e = int(m.replay[m.q])
+                if B.kind[e] == FIRE:
+                    at = float(B.at[e])
+                    fire_evs = [e]
+                    m.q += 1
+                    while m.q < len(m.replay) and B.kind[m.replay[m.q]] == FIRE and abs(float(B.at[m.replay[m.q]]) - at) <= 1e-9:
+                        fire_evs.append(int(m.replay[m.q]))
+                        m.q += 1
+                    if any(c.mode[B.ship[fe]] == STATION for fe in fire_evs):
+                        m.st_t = self._station_grid(m.st_t, at, m.scope, partial=True)
+                    self._apply_fires(fire_evs)
+                    applied.extend(fire_evs)
+                    continue
                 if c.mode[B.ship[e]] == STATION:
                     m.st_t = self._station_grid(m.st_t, float(B.at[e]), m.scope, partial=True)
                 self._apply(e)
@@ -737,6 +759,18 @@ class Fleet:
             given, B = False, self.book
             while self._qi < len(B.queue) and B.at[B.queue[self._qi]] <= self.t:
                 e = int(B.queue[self._qi])
+                if B.kind[e] == FIRE:
+                    at = float(B.at[e])
+                    fire_evs = [e]
+                    self._qi += 1
+                    while self._qi < len(B.queue) and B.kind[B.queue[self._qi]] == FIRE and abs(float(B.at[B.queue[self._qi]]) - at) <= 1e-9:
+                        fire_evs.append(int(B.queue[self._qi]))
+                        self._qi += 1
+                    if any(c.mode[B.ship[fe]] == STATION for fe in fire_evs):
+                        self._stations_to(at, partial=True)
+                    self._apply_fires(fire_evs)
+                    given = True
+                    continue
                 if c.mode[B.ship[e]] == STATION:
                     self._stations_to(float(B.at[e]), partial=True)
                 self._apply(e)
@@ -830,6 +864,18 @@ class Fleet:
                 given = False
                 while self._qi < len(B.queue) and B.at[B.queue[self._qi]] <= self.t:
                     e = int(B.queue[self._qi])
+                    if B.kind[e] == FIRE:
+                        at = float(B.at[e])
+                        fire_evs = [e]
+                        self._qi += 1
+                        while self._qi < len(B.queue) and B.kind[B.queue[self._qi]] == FIRE and abs(float(B.at[B.queue[self._qi]]) - at) <= 1e-9:
+                            fire_evs.append(int(B.queue[self._qi]))
+                            self._qi += 1
+                        if any(c.mode[B.ship[fe]] == STATION for fe in fire_evs):
+                            self._stations_to(at, partial=True)
+                        self._apply_fires(fire_evs)
+                        given = True
+                        continue
                     if c.mode[B.ship[e]] == STATION:
                         self._stations_to(float(B.at[e]), partial=True)
                     self._apply(e)
@@ -852,12 +898,15 @@ class Fleet:
     def _combat_step(self, T0: float, T1: float, scope: np.ndarray | None = None) -> None:
         c, B = self.c, self.book
         self.combat.mend(self, T1, scope)
-        rows = np.flatnonzero(c.goal[: c.n] & (c.order[: c.n] >= 0))
         if scope is not None:
-            rows = rows[np.isin(rows, scope)]
-        rows = np.array([i for i in rows.tolist() if B.of(int(c.order[i])).target.get("engage")], dtype=np.int64)
+            sc = scope[scope < c.n]
+            rows = sc[c.goal[sc] & (c.order[sc] >= 0)]
+        else:
+            rows = np.flatnonzero(c.goal[: c.n] & (c.order[: c.n] >= 0))
         if len(rows):
-            combat.step(self, T0, T1, rows)
+            rows = np.array([i for i in rows.tolist() if B.of(int(c.order[i])).target.get("engage")], dtype=np.int64)
+            if len(rows):
+                combat.step(self, T0, T1, rows)
 
     def _grid_next(self, t: float) -> float:
         return self.t0 + (math.floor((t - self.t0) / BLOCK_S + 1e-9) + 1) * BLOCK_S
@@ -874,7 +923,7 @@ class Fleet:
             return units
         inside = np.zeros(n, dtype=bool)
         inside[scope[scope < n]] = True
-        return [u for u in units if inside[u].any()]
+        return [u for u in units if (inside[u[0]] if len(u) == 1 else inside[u].any())]
 
     def _units_all(self) -> list[np.ndarray]:
         c, n = self.c, self.c.n
@@ -974,25 +1023,42 @@ class Fleet:
                 self._dead[int(i)] = ta
             else:
                 self._arrive(i, ta, c.r[i].copy())
-        mine = c.goal[: c.n] & (c.mode[: c.n] == FREE)
         if scope is not None:
-            mine &= np.isin(np.arange(c.n), scope)
-        for i in np.flatnonzero(mine):
-            L = int(c.lead[i])
-            if c.kind[i] == SHIP and L >= 0 and not c.solo[i] and c.mode[L] == FREE:
-                continue
-            a = c.amax[i] if c.kind[i] == LEAD else min(c.gg[i] * G0, c.max_accel(i))
-            c.eta[i] = self._eta(i, t, min(c.gg[i] * G0, a))
-            at = c.arrive_at[i]
-            c.arrive[i] = at if math.isfinite(at) else math.nan
+            sc = scope[scope < c.n]
+            active = sc[c.goal[sc] & (c.mode[sc] == FREE)]
+        else:
+            active = np.flatnonzero(c.goal[: c.n] & (c.mode[: c.n] == FREE))
+        if len(active):
+            lead = c.lead[active]
+            in_form = (c.kind[active] == SHIP) & (lead >= 0) & ~c.solo[active]
+            if in_form.any():
+                in_form &= c.mode[np.maximum(lead, 0)] == FREE
+                active = active[~in_form]
+        if len(active):
+            eta1 = c.eta1[active]
+            at = c.arrive_at[active]
+            asked = c.predicted[active]
+            fin_at = np.isfinite(at)
+            skip = (eta1 < PREDICT_MIN_S) & (~fin_at | (at <= t))
+            need_ask = (~skip) & (np.isnan(asked) | (t < asked) | (fin_at & (at <= t))
+                                  | ((t - asked) >= np.maximum(PREDICT_EVERY_S, np.where(fin_at, PREDICT_SHARE * (at - t), 0.0))))
+            if need_ask.any():
+                for i in active[need_ask].tolist():
+                    a = c.amax[i] if c.kind[i] == LEAD else min(c.gg[i] * G0, c.max_accel(i))
+                    self._eta(i, t, min(c.gg[i] * G0, a))
+                at = c.arrive_at[active]
+                fin_at = np.isfinite(at)
+            c.eta[active] = np.where(fin_at & (at > t), at - t, eta1)
+            c.arrive[active] = np.where(fin_at, at, math.nan)
         self._bingo(t, scope)
 
     def _bingo(self, t: float, scope: np.ndarray | None = None) -> None:
         c, n = self.c, self.c.n
-        fly = c.goal[:n] & (c.kind[:n] == SHIP) & (c.mode[:n] == FREE) & (c.fmax[:n] > 0) & (c.ve[:n] > 0)
         if scope is not None:
-            fly &= np.isin(np.arange(n), scope)
-        rows = np.flatnonzero(fly)
+            sc = scope[scope < n]
+            rows = sc[c.goal[sc] & (c.kind[sc] == SHIP) & (c.mode[sc] == FREE) & (c.fmax[sc] > 0) & (c.ve[sc] > 0)]
+        else:
+            rows = np.flatnonzero(c.goal[:n] & (c.kind[:n] == SHIP) & (c.mode[:n] == FREE) & (c.fmax[:n] > 0) & (c.ve[:n] > 0))
         if not len(rows):
             return
         lead = c.lead[rows]
@@ -1040,17 +1106,28 @@ class Fleet:
         of_given: dict[int, int] = {}
         kinds, trow, knots, hold = [], [], [], []
         K, k0 = max(2, math.ceil((T1 - T0) / TRACK_DT) + 2) + 1, T0 - TRACK_DT
-        for i in rows:
-            if not c.goal[i]:
-                continue
+        goal_rows = rows[c.goal[rows]]
+        for i in goal_rows.tolist():
             gid = int(B.gid[c.order[i]])
             if gid in of_given:
                 if of_given[gid] < 0:
-                    self._lost(int(i))
+                    self._lost(i)
                 else:
                     c.track[i] = of_given[gid]
                 continue
-            spec = {k: v for k, v in B.given[gid].target.items() if k in WHERE}
+            raw_tg = B.given[gid].target
+            u = raw_tg.get("unit")
+            if u is not None and "offset_m" not in raw_tg and "at_m" not in raw_tg:
+                j = c.row.get(u)
+                if j is not None and c.mode[j] == FREE:
+                    key = ("u", j)
+                    if key not in keys:
+                        kinds.append(1); trow.append(j); knots.append(np.zeros((K, 3)))
+                        hold.append(True)
+                        keys[key] = len(kinds) - 1
+                    of_given[gid] = c.track[i] = keys[key]
+                    continue
+            spec = {k: v for k, v in raw_tg.items() if k in WHERE}
             key = repr(sorted(spec.items()))
             if key not in keys:
                 j = c.row.get(spec.get("unit")) if "unit" in spec else None
@@ -1066,7 +1143,7 @@ class Fleet:
                 keys[key] = len(kinds) - 1
             of_given[gid] = keys[key]
             if keys[key] < 0:
-                self._lost(int(i))
+                self._lost(i)
                 continue
             c.track[i] = keys[key]
         if not kinds:
@@ -1440,7 +1517,7 @@ class Fleet:
     def _eta(self, i: int, t: float, a: float) -> float:
         c = self.c
         eta1, at, asked = float(c.eta1[i]), float(c.arrive_at[i]), float(c.predicted[i])
-        if eta1 < PREDICT_MIN_S and math.isnan(at):
+        if eta1 < PREDICT_MIN_S and (math.isnan(at) or at <= t):
             return eta1
         if (math.isnan(asked) or t < asked or (math.isfinite(at) and at <= t)
                 or t - asked >= max(PREDICT_EVERY_S, PREDICT_SHARE * (at - t) if math.isfinite(at) else 0.0)):
@@ -1621,6 +1698,13 @@ class Fleet:
             self._coast(i)
         if harm["destroyed"] or harm["disabled"]:
             self.findings.append(f"{self.c.ids[i]}: {'destroyed' if harm['destroyed'] else 'disabled'} at {self._now:.0f}")
+
+    def _apply_fires(self, events: list[int]) -> None:
+        B = self.book
+        at = float(B.at[events[0]])
+        self._now = at
+        batch = [(int(B.ship[e]), at, B.of(e)) for e in events]
+        self.combat.fire_batch(self, batch, on_harm=self._wreck)
 
     def _apply(self, e: int) -> None:
         c, B = self.c, self.book

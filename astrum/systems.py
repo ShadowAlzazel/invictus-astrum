@@ -68,6 +68,7 @@ class Systems:
         self.gone: dict[int, tuple] = {}              # a wreck's row: when she went out, and as what
         self.dazzled: dict[int, list] = {}            # a row: when light dazzled her, and until when, in time order
         self.heated: dict[int, list] = {}             # a row: light on her radiators (from, until, fluence held so far), in time order
+        self.lit: dict[int, list] = {}                # a row: radiator-threatening light held on her (from, until), even while cold
         self.worn: dict[tuple, list] = {}             # (row, kind, key): when channels reached it, in time order
         self._repaired: dict[tuple, list] = {}        # (row, kind, key): when damage control restored it, in time order
         self.degraded: dict[tuple, Out] = {}          # (row, kind, key): damaged and still working
@@ -218,6 +219,21 @@ class Systems:
         else:
             insort(got, (t, until))
 
+    def mark_lit(self, i: int, t: float, until: float) -> None:
+        """Radiator-threatening light held on her from t to until (even while wings are folded)."""
+        got = self.lit.setdefault(i, [])
+        if not got or (t, until) >= got[-1]:
+            got.append((t, until))
+        else:
+            insort(got, (t, until))
+
+    def lit_at(self, i: int, t: float) -> bool:
+        got = self.lit.get(i)
+        if not got:
+            return False
+        k = bisect_left(got, (t + 1e-9, float("inf")))
+        return any(s <= t + 1e-9 <= u + 1e-6 for s, u in got[max(k - 4, 0):k])
+
     def heat(self, i: int, t: float, until: float, F: float) -> float:
         """Light held on her radiators from t to until at fluence F."""
         got = self.heated.setdefault(i, [])
@@ -253,7 +269,7 @@ class Systems:
         undo = [o for o in self.log[k:] if rows is None or o.row in rows]
         keep = lambda i, s: s < t - 1e-9 or (rows is not None and i not in rows)
         self.gone = {i: g for i, g in self.gone.items() if keep(i, g[0])}
-        for book in (self.dazzled, self.heated):
+        for book in (self.dazzled, self.heated, self.lit):
             for i, got in book.items():
                 if rows is None or i in rows:
                     got[:] = [x for x in got if x[0] < t - 1e-9]

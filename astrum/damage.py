@@ -124,13 +124,16 @@ class Damage:
         elif "held_mjm2" in r:
             lost = r["energy_mj"] * min(1.0, r["hull_mjm2"] / self.open_mjm2)
             fx = r.get("effects", ())
+            dwell_s = float(r["dwell_s"])
+            if r["held_mjm2"] >= self.radiator_held * 0.1 and S.radiators[j]:
+                S.mark_lit(j, t, t + dwell_s)
             if ("dazzle" in fx or "ir-window" in fx) and S.sensors[j]:     # blind while it is held (§6.7.3, §6.7.4)
-                S.dazzle(j, t, t + float(r["dwell_s"]))
+                S.dazzle(j, t, t + dwell_s)
             if "window-cracked" in fx and S.sensors[j]:
                 by = by or f"{c.ids[ev.ship]} {ev.weapon} @{ev.t:.0f}"
                 took += self._take(fleet, j, "sensor", DAMAGED, t, by, get_rng())
             elif not c.cold[j] and S.radiators[j]:
-                held = S.heat(j, t, t + float(r["dwell_s"]), r["held_mjm2"])
+                held = S.heat(j, t, t + dwell_s, r["held_mjm2"])
                 state = self.tier("radiator", held, j) if held >= self.radiator_held else None
                 if state:
                     by = by or f"{c.ids[ev.ship]} {ev.weapon} @{ev.t:.0f}"
@@ -155,13 +158,15 @@ class Damage:
                     sh = {k: v for k, v in sh_all.items() if not (c and k == "radiator")}
                     if sh:
                         p = np.array(list(sh.values()), dtype=float)
-                        self._land_table[(pt, c)] = (tuple(sh), np.append(p, max(0.0, 1.0 - p.sum())))
+                        cdf = np.cumsum(np.append(p, max(0.0, 1.0 - p.sum())))
+                        cdf[-1] = 1.0
+                        self._land_table[(pt, c)] = (tuple(sh), cdf)
         entry = self._land_table.get((part, cold))
         if n <= 0 or entry is None:
             return []
-        kinds, probs = entry
+        kinds, cdf = entry
         k = len(kinds)
-        got = rng.choice(k + 1, size=int(n), p=probs)
+        got = np.searchsorted(cdf, rng.random(int(n)), side="right")
         return [kinds[g] for g in got.tolist() if g < k]
 
     def _take(self, fleet, j: int, kind: str, state: str, t: float, by: str, rng) -> list:

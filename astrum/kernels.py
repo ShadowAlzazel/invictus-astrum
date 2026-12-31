@@ -788,13 +788,29 @@ def _grav(x, B, gm, oblate, oblate_k, oblate_E, out):
 
 
 @jit
-def _track(k, t, r, v, tt, trk_kind, trk_row, trk_knots, trk_n, trk_t0, trk_dt, R, V, A, B, gm, oblate, oblate_k, oblate_E):
+def _track(k, t, r, v, tt, thrust, dry, prop, dirn, trk_kind, trk_row, trk_knots, trk_n, trk_t0, trk_dt,
+           R, V, A, AJ, B, gm, oblate, oblate_k, oblate_E):
+    AJ[0], AJ[1], AJ[2] = 0.0, 0.0, 0.0
     if trk_kind[k] == 1:
         j = trk_row[k]
+        dt = t - tt[j]
+        if thrust[j] > 0.0:
+            mj = dry[j] + prop[j]
+            if mj > 0.0:
+                am = thrust[j] / mj
+                AJ[0], AJ[1], AJ[2] = am * dirn[j, 0], am * dirn[j, 1], am * dirn[j, 2]
         for c in range(3):
-            R[c] = r[j, c] + v[j, c] * (t - tt[j])
+            R[c] = r[j, c] + v[j, c] * dt
             V[c] = v[j, c]
         _grav(R, B, gm, oblate, oblate_k, oblate_E, A)
+        if dt != 0.0:
+            h2 = 0.5 * dt * dt
+            R[0] += (A[0] + AJ[0]) * h2
+            R[1] += (A[1] + AJ[1]) * h2
+            R[2] += (A[2] + AJ[2]) * h2
+            V[0] += (A[0] + AJ[0]) * dt
+            V[1] += (A[1] + AJ[1]) * dt
+            V[2] += (A[2] + AJ[2]) * dt
         return
     x = (t - trk_t0) / trk_dt
     i = int(math.floor(x))
@@ -823,9 +839,10 @@ def _set_thrust(i, cx, cy, cz, n, prop, dry, fmax, ve, thrust, dirn, burn, bval,
 @jit
 def _steer_flyer(i, t, h, r, v, tt, kind, mode, prop, dry, fmax, ve, thrust, dirn, acc, burn, bval,
                  gg, track, off, stand, hold, hashold, keep, lead, solo, amax, aim, rng, clos, eta1, arr_t,
-                 trk_kind, trk_row, trk_knots, trk_n, trk_t0, trk_dt, trk_hold, R, V, A, P, gs,
+                 trk_kind, trk_row, trk_knots, trk_n, trk_t0, trk_dt, trk_hold, R, V, A, AJ, P, gs,
                  B, gm, oblate, oblate_k, oblate_E, G0, brake, arrive_m, arrive_ms):
-    _track(track[i], t, r, v, tt, trk_kind, trk_row, trk_knots, trk_n, trk_t0, trk_dt, R, V, A, B, gm, oblate, oblate_k, oblate_E)
+    _track(track[i], t, r, v, tt, thrust, dry, prop, dirn, trk_kind, trk_row, trk_knots, trk_n, trk_t0, trk_dt,
+           R, V, A, AJ, B, gm, oblate, oblate_k, oblate_E)
     rx, ry, rz = R[0] + off[i, 0], R[1] + off[i, 1], R[2] + off[i, 2]
     if hashold[i]:
         ax_, ay_, az_ = rx + hold[i, 0], ry + hold[i, 1], rz + hold[i, 2]
@@ -875,7 +892,12 @@ def _steer_flyer(i, t, h, r, v, tt, kind, mode, prop, dry, fmax, ve, thrust, dir
     P[0], P[1], P[2] = ax_, ay_, az_
     _grav(P, B, gm, oblate, oblate_k, oblate_E, P)
     px, py, pz = P[0] - A[0], P[1] - A[1], P[2] - A[2]
-    cx, cy, cz, n = _guide(ux, uy, uz, d, qx, qy, qz, gs[0] - A[0], gs[1] - A[1], gs[2] - A[2],
+    fx, fy, fz = gs[0] - A[0], gs[1] - A[1], gs[2] - A[2]
+    if keep[i] and d <= max(2.0 * stand[i], 5e6):
+        fx -= AJ[0]
+        fy -= AJ[1]
+        fz -= AJ[2]
+    cx, cy, cz, n = _guide(ux, uy, uz, d, qx, qy, qz, fx, fy, fz,
                            math.sqrt(px * px + py * py + pz * pz), a, brake, max(2.0 * h, 4.0))
     if kind[i] == LEAD:
         acc[i, 0], acc[i, 1], acc[i, 2] = cx, cy, cz
@@ -929,7 +951,7 @@ def fly(rows, T0, T1, base, steer_only,
     n = rows.shape[0]
     M = gm.shape[0]
     B = np.empty((M, 3))
-    R, V, A, P = np.empty(3), np.empty(3), np.empty(3), np.empty(3)
+    R, V, A, AJ, P = np.empty(3), np.empty(3), np.empty(3), np.empty(3), np.empty(3)
     g0 = np.zeros((n, 3))
     g1 = np.zeros((n, 3))
     kick = np.zeros((n, 3))
@@ -969,7 +991,7 @@ def fly(rows, T0, T1, base, steer_only,
                     continue
                 _steer_flyer(i, t, h, r, v, tt, kind, mode, prop, dry, fmax, ve, thrust, dirn, acc, burn, bval,
                              gg, track, off, stand, hold, hashold, keep, lead, solo, amax, aim, rng, clos, eta1, arr_t,
-                             trk_kind, trk_row, trk_knots, trk_n, trk_t0, trk_dt, trk_hold, R, V, A, P, g0[k],
+                             trk_kind, trk_row, trk_knots, trk_n, trk_t0, trk_dt, trk_hold, R, V, A, AJ, P, g0[k],
                              B, gm, oblate, oblate_k, oblate_E, G0, brake, arrive_m, arrive_ms)
         # the ships in formation: their places on the lead
         T = max(form_t_steps * h, form_t_min)
@@ -1273,6 +1295,67 @@ def timeline_at(n, t, ta, tb, x, has_next, v_last, v_since, v_prev, v_nxt, v_ts,
             out_aim, out_thr, out_rng, out_clos, out_eta, out_arr, vt)
 
 
+@jit
+def timeline_past(ts, rows, t0, dt, hi, max_samples, tl_r, tl_v, tl_thrust, tl_dir, tl_heat, tl_cold,
+                  v_last, v_since, v_prev, v_mode):
+    """Fleet.past, compiled: each row at her own moment ts."""
+    m = rows.shape[0]
+    out_r = np.empty((m, 3))
+    out_v = np.empty((m, 3))
+    out_thr = np.empty(m)
+    out_dir = np.empty((m, 3))
+    out_heat = np.empty(m)
+    out_cold = np.empty(m)
+    out_mode = np.empty(m, dtype=np.int8)
+    n_last = v_last.shape[0]
+    for q in range(m):
+        i = rows[q]
+        tq = ts[q]
+        k = int(math.floor((tq - t0) / dt + 1e-9))
+        if k > hi:
+            k = hi
+        ta = t0 + k * dt
+        kb = k + 1 if k + 1 <= hi else hi
+        tb = ta + dt if kb > k else ta
+        sa = k % max_samples
+        sb = kb % max_samples
+        out_thr[q] = tl_thrust[sa, i]
+        out_heat[q] = tl_heat[sa, i]
+        out_cold[q] = tl_cold[sa, i]
+        out_dir[q, 0] = tl_dir[sa, i, 0]
+        out_dir[q, 1] = tl_dir[sa, i, 1]
+        out_dir[q, 2] = tl_dir[sa, i, 2]
+        v = v_last[i] if i < n_last else 0
+        cut = ta + 1e-6
+        while v > 0 and v_since[v] > cut:
+            v = v_prev[v]
+        out_mode[q] = v_mode[v]
+        h = tb - ta
+        if h > 1e-9:
+            u = (tq - ta) / h
+            u2 = u * u
+            u3 = u2 * u
+            h00 = 2.0 * u3 - 3.0 * u2 + 1.0
+            h10 = (u3 - 2.0 * u2 + u) * h
+            h01 = 3.0 * u2 - 2.0 * u3
+            h11 = (u3 - u2) * h
+            dr = (6.0 * u2 - 6.0 * u) / h
+            dv0 = 3.0 * u2 - 4.0 * u + 1.0
+            dv1 = 3.0 * u2 - 2.0 * u
+            for c in range(3):
+                r0, r1 = tl_r[sa, i, c], tl_r[sb, i, c]
+                v0, v1 = tl_v[sa, i, c], tl_v[sb, i, c]
+                out_r[q, c] = h00 * r0 + h10 * v0 + h01 * r1 + h11 * v1
+                out_v[q, c] = dr * (r0 - r1) + dv0 * v0 + dv1 * v1
+        else:
+            d = tq - ta
+            for c in range(3):
+                r0, v0 = tl_r[sa, i, c], tl_v[sa, i, c]
+                out_r[q, c] = r0 + v0 * d
+                out_v[q, c] = v0
+    return out_r, out_v, out_thr, out_dir, out_heat, out_cold, out_mode
+
+
 def warm_up() -> None:
     """Compile (or load from the cache) every kernel now, so the first order does not wait."""
     if not HAVE_NUMBA:
@@ -1318,3 +1401,4 @@ def warm_up() -> None:
     timeline_at(1, 0.0, 0.0, 60.0, 0.0, True, i1, f1, i1, i1, f1, f3, f3, f1, f1,
                 f3, f3, f3, f3, f1, f1, f1, f1, f1, f1, f1, f3, f3,
                 f3, f3, f1, f1, f1, f1, f1, f1, f1, f1, f1, f1)
+    timeline_past(f1, i1, 0.0, 60.0, 0, 2, T13, T13, T1, T13, T1, T1, i1, f1, i1, np.zeros(1, dtype=np.int8))

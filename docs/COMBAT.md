@@ -398,8 +398,10 @@ Ours to build:
 - The salvo's simplifications: her aim's error drawn afresh each salvo (no walk-in from one to
   the next); her roll unknown, so her silhouette's width is her beam; the light time's lead on
   the relative motion, Galilean; the citadel an ellipse at her centre.
-- A ship whose radiators are lit folds her wings and goes onto her store (TORMENTA §6.7.1); the
-  CAPTAIN does not yet.
+- A ship whose radiators are lit folds her wings and goes onto her store (TORMENTA §6.7.1):
+  `Damage.hit` marks radiator-threatening optical dwells (`Systems.mark_lit`), and `Captain.wings`
+  folds wings onto the thermal store while room remains (<85% full) and unfolds them once safe or
+  exiting combat (without overriding a commander's manual `cold` stealth order).
 - `tools/formation_tf2.py` writes over the fleet's callsigns: it needs the owner's names before
   it is run again.
 

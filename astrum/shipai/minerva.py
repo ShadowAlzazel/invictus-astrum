@@ -191,6 +191,7 @@ class Place:
     closing: bool = False                      # (a pass: she has been seen closing on it)
     readiness: int = 0                         # the readiness her orders last set (0: none yet)
     pinged: bool = False                       # her ping was the CAPTAIN's own
+    folded: bool = False                       # her wings were folded onto her store by the CAPTAIN (C6)
 
 
 class Machine:

@@ -28,6 +28,10 @@ class View:
     fmax = cached_property(lambda self: self._col("fmax"))
     goal = cached_property(lambda self: self._col("goal"))
     order = cached_property(lambda self: self._col("order"))
+    cold = cached_property(lambda self: self._col("cold"))
+    heat = cached_property(lambda self: self._col("heat"))
+    store = cached_property(lambda self: self._col("store"))
+    coldt = cached_property(lambda self: self._col("coldt"))
 
     @cached_property
     def accel(self) -> np.ndarray:
@@ -80,3 +84,7 @@ class View:
         S = self._f.combat.systems
         return min((o.back for s in ("damaged", "disabled") for o in S.lists[s]
                     if o.row == i and o.kind == "weapon" and o.back > t), default=float("inf"))
+
+    def lit(self, i: int, t: float) -> bool:
+        """Whether radiator-threatening optical fire is held on row i at t (TORMENTA §6.7.1)."""
+        return self._f.combat.systems.lit_at(i, t)

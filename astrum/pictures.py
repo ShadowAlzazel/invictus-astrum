@@ -128,7 +128,7 @@ class Pictures:
                 on.setdefault(j, []).append(a)
         true_r = pic["r"][:n]
         if tracks:
-            sub = {k: pic[k][:n].copy() for k in ("r", "v", "dir", "thrust", "heat", "cold", "mode")}
+            sub = {k: pic[k][:n].copy() for k in ("r", "v", "dir", "thrust")}
             with fleet.lock:
                 seen = picture.view(fleet, sub, t, own, self.world.config["picture"], view, side.friendly, side.knows, keep="ai")
             shown, ident, old, age = seen["shown"], seen["identified"], seen["old"], np.where(own, 0.0, seen["seen_s"])

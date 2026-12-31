@@ -234,6 +234,66 @@ class CombatBook:
     def fire(self, fleet, i: int, t: float, g) -> Event | None:
         """A WeaponEngageOrder given to her at t (g: the order as given; target {weapon, dir,
         targets, salvos, dwell_s})."""
+        ev = self._fire_one(fleet, i, t, g, None)
+        if ev is not None:
+            self.changed()
+        return ev
+
+    def fire_batch(self, fleet, batch: list[tuple[int, float, object]], on_harm=None) -> list[Event]:
+        """Resolve a same-moment batch of WeaponEngageOrders in one kinematics pass (C1)."""
+        if len(batch) <= 1:
+            out = []
+            for i, t, g in batch:
+                if self.out(fleet, i):
+                    continue
+                ev = self._fire_one(fleet, i, t, g, None)
+                if ev is not None:
+                    self.changed()
+                    if ev.harm and on_harm is not None:
+                        for j in ev.targets:
+                            on_harm(j, ev.harm)
+                    out.append(ev)
+            return out
+        c, t = fleet.c, batch[0][1]
+        involved: set[int] = set()
+        for i, _, g in batch:
+            involved.add(i)
+            for s in g.target.get("targets", ()):
+                j = c.row.get(s)
+                if j is not None:
+                    involved.add(j)
+        rows = np.array(sorted(involved), dtype=np.int64)
+        idx = {int(k): p for p, k in enumerate(rows.tolist())}
+        ts_c = c.t[rows]
+        dt = t - ts_c
+        r = c.r[rows] + c.v[rows] * dt[:, None]
+        v = c.v[rows].astype(float, copy=True)
+        hull_dir = c.dir[rows].astype(float, copy=True)
+        cold = c.cold[rows].astype(float, copy=True)
+        ahead = ts_c > t + 1e-6
+        if ahead.any():
+            past_rows = rows[ahead]
+            was = fleet.past(np.full(len(past_rows), t, dtype=float), past_rows)
+            r[ahead] = was["r"]
+            v[ahead] = was["v"]
+            hull_dir[ahead] = was["dir"]
+            cold[ahead] = was["cold"]
+        snap = (idx, r, v, hull_dir, cold)
+        out = []
+        for i, at, g in batch:
+            if self.out(fleet, i):
+                continue
+            ev = self._fire_one(fleet, i, at, g, snap)
+            if ev is not None:
+                if ev.harm and on_harm is not None:
+                    for j in ev.targets:
+                        on_harm(j, ev.harm)
+                out.append(ev)
+        if out:
+            self.changed()
+        return out
+
+    def _fire_one(self, fleet, i: int, t: float, g, snap) -> Event | None:
         c, tg = fleet.c, g.target
         w = self.weapon(i, tg.get("weapon", ""))
         if w is None or self.out(fleet, i):
@@ -248,17 +308,29 @@ class CombatBook:
                    "fired" if w.kind == ENERGY else "launched", g.source, None, salvos)
         resolve = RESOLVE.get(w.mount)
         if resolve is not None and targets:
-            getattr(self, resolve)(fleet, ev, w, tg)
+            getattr(self, resolve)(fleet, ev, w, tg, snap)
         elif w.kind != ENERGY:
             self.launch(fleet, ev, w, tg)
         self._add(ev, w)
-        self.changed()
         if ev.what == "fired" and ev.result is not None:
             for k in targets:
                 ev.harm = damage(fleet, ev, k, ev.lands)
         return ev
 
-    def _geometry(self, fleet, i: int, j: int, t: float):
+    def _geometry(self, fleet, i: int, j: int, t: float, snap=None):
+        if snap is not None:
+            idx, r, v, hull_dir, cold = snap
+            pi, pj = idx[i], idx[j]
+            ri, rj, vi, vj = r[pi], r[pj], v[pi], v[pj]
+            dx, dy, dz = float(rj[0] - ri[0]), float(rj[1] - ri[1]), float(rj[2] - ri[2])
+            d = math.sqrt(dx * dx + dy * dy + dz * dz)
+            light = d / C
+            at = (dx + float(vj[0] - vi[0]) * light,
+                  dy + float(vj[1] - vi[1]) * light,
+                  dz + float(vj[2] - vi[2]) * light)
+            di, dj = hull_dir[pi], hull_dir[pj]
+            return at, light, ((float(di[0]), float(di[1]), float(di[2])),
+                                (float(dj[0]), float(dj[1]), float(dj[2]))), (float(cold[pi]), float(cold[pj]))
         c = fleet.c
         ti, tj = float(c.t[i]), float(c.t[j])
         if ti <= t + 1e-6 and tj <= t + 1e-6:
@@ -290,8 +362,8 @@ class CombatBook:
             (float(hull_dir[1, 0]), float(hull_dir[1, 1]), float(hull_dir[1, 2])),
         ), (float(cold[0]), float(cold[1]))
 
-    def _stack(self, fleet, ev: Event, w: Weapon, tg: dict) -> None:
-        at, light, hull_dir, cold = self._geometry(fleet, ev.ship, ev.targets[0], ev.t)
+    def _stack(self, fleet, ev: Event, w: Weapon, tg: dict, snap=None) -> None:
+        at, light, hull_dir, cold = self._geometry(fleet, ev.ship, ev.targets[0], ev.t, snap)
         ev.lands = ev.t + light
         d = math.sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2])
         if d > 0.0:
@@ -302,8 +374,8 @@ class CombatBook:
             ev.result = self._salvo(fleet, ev.ship, ev.targets[0], w, ev.t, at, d, aim, hull_dir, cold, ev.salvos)
             ev.what = "out of arc" if ev.result is None else "fired"
 
-    def _optic(self, fleet, ev: Event, w: Weapon, tg: dict) -> None:
-        at, light, _, _ = self._geometry(fleet, ev.ship, ev.targets[0], ev.t)
+    def _optic(self, fleet, ev: Event, w: Weapon, tg: dict, snap=None) -> None:
+        at, light, _, _ = self._geometry(fleet, ev.ship, ev.targets[0], ev.t, snap)
         ev.lands = ev.t + light
         aim = self.aim[ev.ship] * self.harm.aim_factor(ev.ship, ev.t)
         ev.result = optics.dwell(w.optic, math.sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]), aim, float(tg.get("dwell_s", 10.0)), self.optics)
