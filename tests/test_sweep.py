@@ -1,5 +1,6 @@
 """The sensor sweeper: every side, every minute, as the fleet is flown (astrum/detect.py Sweeper)."""
 import numpy as np
+import pytest
 
 from astrum import kernels, picture
 from astrum.sim import Order
@@ -96,3 +97,85 @@ def test_the_maps_kept_readings_give_what_reading_afresh_gives():
         same(shown(t, "map"), shown(t, ""))
         t += 90
     assert len(f.sweeper.sides["jadf"].reads["map"].vals) > 0
+
+
+@pytest.mark.parametrize("flat_z", [True, False])
+def test_spatial_grid_matches_brute_force_on_large_fleet(flat_z):
+    """F8: the adaptive 3D cell grid over observer groups matches brute-force sweeps bit-for-bit
+    on a 1,000-ship synthetic fleet (both ecliptic-flat and 3D spherical distributions)."""
+    rng = np.random.default_rng(7 if flat_z else 19)
+    n_obs, n_tgt = 500, 500
+    n = n_obs + n_tgt
+    T = 4
+    AU = 1.496e11
+    km = np.arange(T, dtype=np.int64)
+    # 125 observer formations of 4 ships each across 25 branches; 500 targets in 125 target branches
+    R = np.empty((T, n, 3))
+    for g in range(125):
+        cx, cy = rng.uniform(-5 * AU, 5 * AU, 2)
+        cz = rng.uniform(-0.05 * AU, 0.05 * AU) if flat_z else rng.uniform(-5 * AU, 5 * AU)
+        for k in range(4):
+            o = g * 4 + k
+            R[:, o, 0] = cx + rng.normal(0, 1e8)
+            R[:, o, 1] = cy + rng.normal(0, 1e8)
+            R[:, o, 2] = cz + rng.normal(0, 1e8)
+    for g in range(125):
+        cx, cy = rng.uniform(-5 * AU, 5 * AU, 2)
+        cz = rng.uniform(-0.05 * AU, 0.05 * AU) if flat_z else rng.uniform(-5 * AU, 5 * AU)
+        for k in range(4):
+            j = n_obs + g * 4 + k
+            R[:, j, 0] = cx + rng.normal(0, 2e8)
+            R[:, j, 1] = cy + rng.normal(0, 2e8)
+            R[:, j, 2] = cz + rng.normal(0, 2e8)
+    V = rng.normal(0, 1e4, (T, n, 3))
+    DIR = rng.normal(0, 1, (T, n, 3))
+    DIR /= np.linalg.norm(DIR, axis=2, keepdims=True)
+    # Mix of cold, warm, and occasional burning targets (so both grid and fallback paths are exercised)
+    THRUST = np.zeros((T, n))
+    burn = rng.random((T, n)) < 0.05
+    THRUST[burn] = 1e6
+    COLD = (rng.random((T, n)) < 0.4).astype(float)
+    HEAT = np.zeros((T, n))
+    PING = rng.random((T, n)) < 0.1
+    ve = np.full(n, 5e5)
+    quiet = np.full(n, 3e7)
+    emit = np.full(n, 1e6)
+    aspect_deg = np.array([0.0, 90.0, 180.0])
+    aspect_share = np.array([1.0, 0.3, 0.05])
+    cl_rows = np.arange(n_obs, dtype=np.int64)
+    cl_start = np.arange(0, n_obs + 1, 4, dtype=np.int64)
+    br_start = np.arange(0, 126, 5, dtype=np.int64)
+    tgt = np.arange(n_obs, n, dtype=np.int64)
+    tb_start = np.arange(0, n_tgt + 1, 4, dtype=np.int64)
+    # 2 sensors per observer (1 passive omnidirectional, 1 active), 0 for targets
+    s_start = np.zeros(n + 1, dtype=np.int64)
+    s_start[1:n_obs + 1] = np.arange(2, 2 * n_obs + 1, 2)
+    s_start[n_obs + 1:] = 2 * n_obs
+    S_cnt = 2 * n_obs
+    body = np.zeros((S_cnt, 3))
+    body[:, 0] = 1.0
+    cosr = np.full(S_cnt, -1.0)
+    thr = np.full(S_cnt, 1e-13)
+    every = np.ones(S_cnt, dtype=np.int64)
+    at = np.zeros(S_cnt, dtype=np.int64)
+    active = np.zeros(S_cnt, dtype=bool)
+    active[1::2] = True
+    reach = np.where(active, 5e10, 0.0)
+    thr_min = np.full(n, np.inf)
+    thr_min[:n_obs] = 1e-13
+    act_reach = np.zeros(n)
+    act_reach[:n_obs] = 5e10
+
+    def run(tmin, bound):
+        best = (np.empty((T, n_tgt), dtype=np.int64), np.empty((T, n_tgt)), np.empty((T, n_tgt)), np.empty((T, n_tgt)),
+                np.empty((T, n_tgt), dtype=bool), np.empty((T, n_tgt), dtype=bool), np.empty((T, n_tgt), dtype=bool))
+        k = kernels.sweep(km, R, V, DIR, THRUST, COLD, HEAT, PING, ve, quiet, emit, aspect_deg, aspect_share, 0.01, 4.0,
+                          cl_start, cl_rows, br_start, s_start, body, cosr, thr, every, at, active, reach, tgt, tb_start,
+                          tmin, act_reach, 4.0, 25.0, bound, *best)
+        return k, [np.where(best[0] >= 0, x, 0) for x in best]
+
+    k_grid, a = run(thr_min, True)
+    k_brute, b = run(np.full(n, 1e-300), False)
+    assert k_grid <= k_brute
+    assert all(np.array_equal(x, y) for x, y in zip(a, b))
+

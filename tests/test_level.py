@@ -153,3 +153,38 @@ def test_a_side_s_picture_is_made_once_for_every_map_of_it():
     a3 = json.loads(host.frame(ask, "a"))
     assert a3["ships"]["kiki-1"]["goal"]["label"].startswith("090°")
     host.stop()
+
+
+def test_run_ahead_frame_reads_snapshot_without_flying():
+    """F2: on a running level with RunAhead active, a map frame ahead of fleet.t returns the latest
+    flown state immediately with behind_s > 0 instead of hijacking fleet.lock to fly."""
+    import json
+    from astrum.app import create_app
+    from astrum.simhost import SimHost
+
+    world = create_app().state.world
+    host = SimHost(world, run_ahead=True)
+    try:
+        host.handle("level", {"id": "cislunar", "do": "start"})
+        host.handle("level", {"id": "cislunar", "do": "pause"})
+        now = host.clocks["cislunar"].now()
+        deadline = time.monotonic() + 20
+        while ("sol-demo" not in world.fleets or world.fleets["sol-demo"].t < now + 600) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        f = world.fleets["sol-demo"]
+        assert f.timeline is not None
+        # Pause RunAhead's clock far ahead while asking for a frame past f.t: frame must not advance f.t
+        was_t = f.t
+        host.clocks["cislunar"].set(t=was_t + 7200.0)
+        called = []
+        orig_reach = f.reach
+        f.reach = lambda *a, **kw: (called.append(a), orig_reach(*a, **kw))[1]
+        try:
+            fr = json.loads(host.frame({"level": "cislunar", "system": "sol", "player": "arcvs"}, conn="snap"))
+        finally:
+            f.reach = orig_reach
+        assert not called, "map frame should not call fleet.reach when RunAhead owns the timeline"
+        assert fr["behind_s"] > 0 and fr["t"] <= was_t + 1e-6
+    finally:
+        host.stop()
+

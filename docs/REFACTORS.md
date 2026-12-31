@@ -101,6 +101,18 @@ What is left of the plan (D, E) and the tables below that were here, numbered as
 
 ## Done
 
+- **High-warp scaling: F8 sweep spatial grid & F2 non-blocking RunAhead snapshots** (INVA-6, 30
+  December): added an adaptive 3D cell grid (16×16×4 for ecliptic-flat fleets, 8×8×8 for 3D)
+  over active observer groups inside `kernels.sweep` (`astrum/kernels.py`) with target-branch
+  and per-target AABB cell culling, automatic fallback to F7 branch spheres for system-spanning
+  bright plumes, and deterministic closest-radar tie-breaking; on synthetic 60-minute sweeps
+  (`EXECUTOR-X1`), 500 ships `54.1 → 2.2 ms` (24.3×), 1,000 ships `220.6 → 6.2 ms` (35.6×),
+  2,000 ships `796.0 → 17.9 ms` (44.4×), bit-exact against brute force. Decoupled live-level map
+  frames from flight (`SimHost._ships_at` with `no_fly` when `RunAhead` drives the level's
+  timeline, reading latest flown snapshots without calling `fleet.reach`), narrowed `fleet.lock`
+  so `ship_columns` and `flown` dict construction run outside the lock, added `RunAhead.wake()`
+  on orders/level clock changes, and skipped redundant `catch_up()` lock acquisition when caught
+  up.
 - **AI & OrderBook compute reduction plus C1 / C5 / C6 combat upgrades** (INVA-5, 30 December):
   compiled `Fleet.past` (`kernels.timeline_past`), made `SideSweep.summary` fold incrementally
   from `_kept[m - 1]` with sorted `_snap_keys` bisect, trimmed `side_picture` to its 4 used

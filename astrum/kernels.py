@@ -295,6 +295,16 @@ def sweep(km, R, V, DIR, THRUST, COLD, HEAT, PING, ve, quiet, emit, aspect_deg, 
     axes_at = np.full(N_obs, -1, dtype=np.int64)
     wax, due = np.zeros((S, 3)), np.zeros(S, dtype=np.bool_)
     near, key, gaps, sb = np.empty(C, dtype=np.int64), np.empty(C), np.empty(C), np.empty(C)
+    # F8: adaptive 3D cell grid over active observer groups for O(N) large-fleet sweeps
+    MAX_CELLS = 1024
+    cell_cnt = np.empty(MAX_CELLS, dtype=np.int64)
+    cell_start = np.empty(MAX_CELLS + 1, dtype=np.int64)
+    cell_cur = np.empty(MAX_CELLS, dtype=np.int64)
+    cell_grp = np.empty(max(C, 1), dtype=np.int64)
+    grp_cell = np.empty(max(C, 1), dtype=np.int64)
+    cell_rad = np.empty(MAX_CELLS)
+    cell_thr = np.empty(MAX_CELLS)
+    cell_reach = np.empty(MAX_CELLS)
     four_pi = 4.0 * math.pi
     inv_four_pi = 1.0 / four_pi
     rad2deg = 180.0 / math.pi
@@ -378,6 +388,77 @@ def sweep(km, R, V, DIR, THRUST, COLD, HEAT, PING, ve, quiet, emit, aspect_deg, 
                 if creach[c] > ra:
                     ra = creach[c]
             brad[b], bthr[b], breach[b] = rad, tmin, ra
+        # Build F8 spatial grid over active observer groups when enough groups exist
+        n_act = 0
+        xmin = ymin = zmin = np.inf
+        xmax = ymax = zmax = -np.inf
+        max_crad = 0.0
+        min_cthr = np.inf
+        max_creach = 0.0
+        for c in range(C):
+            if crad[c] < 0.0:
+                continue
+            n_act += 1
+            cx_, cy_, cz_ = cc[c, 0], cc[c, 1], cc[c, 2]
+            if cx_ < xmin: xmin = cx_
+            if cx_ > xmax: xmax = cx_
+            if cy_ < ymin: ymin = cy_
+            if cy_ > ymax: ymax = cy_
+            if cz_ < zmin: zmin = cz_
+            if cz_ > zmax: zmax = cz_
+            if crad[c] > max_crad: max_crad = crad[c]
+            if cthr[c] < min_cthr: min_cthr = cthr[c]
+            if creach[c] > max_creach: max_creach = creach[c]
+        use_grid = bound and n_act >= 32
+        GX = GY = GZ = ncells = 1
+        inv_dx = inv_dy = inv_dz = 0.0
+        cell_dx = cell_dy = cell_dz = 1.0
+        if use_grid:
+            sx = max(xmax - xmin, 1.0)
+            sy = max(ymax - ymin, 1.0)
+            sz = max(zmax - zmin, 1.0)
+            if sz < 0.25 * max(sx, sy):
+                GX, GY, GZ = 16, 16, 4
+            else:
+                GX, GY, GZ = 8, 8, 8
+            ncells = GX * GY * GZ
+            inv_dx, inv_dy, inv_dz = GX / sx, GY / sy, GZ / sz
+            cell_dx, cell_dy, cell_dz = sx / GX, sy / GY, sz / GZ
+            for cid in range(ncells):
+                cell_cnt[cid] = 0
+                cell_rad[cid] = -1.0
+                cell_thr[cid] = np.inf
+                cell_reach[cid] = 0.0
+            for c in range(C):
+                if crad[c] < 0.0:
+                    continue
+                ix = int((cc[c, 0] - xmin) * inv_dx)
+                if ix < 0: ix = 0
+                elif ix >= GX: ix = GX - 1
+                iy = int((cc[c, 1] - ymin) * inv_dy)
+                if iy < 0: iy = 0
+                elif iy >= GY: iy = GY - 1
+                iz = int((cc[c, 2] - zmin) * inv_dz)
+                if iz < 0: iz = 0
+                elif iz >= GZ: iz = GZ - 1
+                cid = (ix * GY + iy) * GZ + iz
+                grp_cell[c] = cid
+                cell_cnt[cid] += 1
+                if crad[c] > cell_rad[cid]: cell_rad[cid] = crad[c]
+                if cthr[c] < cell_thr[cid]: cell_thr[cid] = cthr[c]
+                if creach[c] > cell_reach[cid]: cell_reach[cid] = creach[c]
+            acc_c = 0
+            for cid in range(ncells):
+                cell_start[cid] = acc_c
+                cell_cur[cid] = acc_c
+                acc_c += cell_cnt[cid]
+            cell_start[ncells] = acc_c
+            for c in range(C):
+                if crad[c] < 0.0:
+                    continue
+                cid = grp_cell[c]
+                cell_grp[cell_cur[cid]] = c
+                cell_cur[cid] += 1
         for tb in range(TB):
             q0, q1 = tb_start[tb], tb_start[tb + 1]
             tsx = tsy = tsz = 0.0
@@ -415,22 +496,81 @@ def sweep(km, R, V, DIR, THRUST, COLD, HEAT, PING, ve, quiet, emit, aspect_deg, 
                 if d2 > trad2:
                     trad2 = d2
             trad = math.sqrt(trad2)
-            nb_hit = 0
-            for b in range(B):
-                if brad[b] < 0.0:
+            nb_hit = -1
+            if use_grid:
+                tb_lim = max_creach
+                if min_cthr < np.inf:
+                    plim = math.sqrt(tpmax * inv_four_pi / min_cthr)
+                    if plim > tb_lim:
+                        tb_lim = plim
+                tb_pad = trad + tb_lim * (1.0 + 1e-9) + max_crad + 1.0
+                if (tcx + tb_pad < xmin or tcx - tb_pad > xmax
+                        or tcy + tb_pad < ymin or tcy - tb_pad > ymax
+                        or tcz + tb_pad < zmin or tcz - tb_pad > zmax):
                     continue
-                dx, dy, dz = tcx - bc[b, 0], tcy - bc[b, 1], tcz - bc[b, 2]
-                lim = breach[b]
-                if bthr[b] < np.inf:
-                    plim = math.sqrt(tpmax * inv_four_pi / bthr[b])
-                    if plim > lim:
-                        lim = plim
-                allow = brad[b] + trad + lim * (1.0 + 1e-9) + 1.0
-                if dx * dx + dy * dy + dz * dz <= allow * allow:
-                    hit_b[nb_hit] = b
-                    nb_hit += 1
-            if nb_hit == 0:
-                continue
+                tix0 = int(math.floor((tcx - tb_pad - xmin) * inv_dx))
+                tix1 = int(math.floor((tcx + tb_pad - xmin) * inv_dx))
+                tiy0 = int(math.floor((tcy - tb_pad - ymin) * inv_dy))
+                tiy1 = int(math.floor((tcy + tb_pad - ymin) * inv_dy))
+                tiz0 = int(math.floor((tcz - tb_pad - zmin) * inv_dz))
+                tiz1 = int(math.floor((tcz + tb_pad - zmin) * inv_dz))
+                if tix0 < 0: tix0 = 0
+                if tix1 >= GX: tix1 = GX - 1
+                if tiy0 < 0: tiy0 = 0
+                if tiy1 >= GY: tiy1 = GY - 1
+                if tiz0 < 0: tiz0 = 0
+                if tiz1 >= GZ: tiz1 = GZ - 1
+                tb_cells = (tix1 - tix0 + 1) * (tiy1 - tiy0 + 1) * (tiz1 - tiz0 + 1)
+                if tb_cells <= B:
+                    any_cell = False
+                    for ix in range(tix0, tix1 + 1):
+                        cx0 = xmin + ix * cell_dx
+                        cx1 = cx0 + cell_dx
+                        ddx = cx0 - tcx if tcx < cx0 else (tcx - cx1 if tcx > cx1 else 0.0)
+                        for iy in range(tiy0, tiy1 + 1):
+                            cy0 = ymin + iy * cell_dy
+                            cy1 = cy0 + cell_dy
+                            ddy = cy0 - tcy if tcy < cy0 else (tcy - cy1 if tcy > cy1 else 0.0)
+                            base_c = (ix * GY + iy) * GZ
+                            for iz in range(tiz0, tiz1 + 1):
+                                cid = base_c + iz
+                                if cell_start[cid] == cell_start[cid + 1]:
+                                    continue
+                                cz0 = zmin + iz * cell_dz
+                                cz1 = cz0 + cell_dz
+                                ddz = cz0 - tcz if tcz < cz0 else (tcz - cz1 if tcz > cz1 else 0.0)
+                                clim = cell_reach[cid]
+                                if cell_thr[cid] < np.inf:
+                                    plim = math.sqrt(tpmax * inv_four_pi / cell_thr[cid])
+                                    if plim > clim:
+                                        clim = plim
+                                callow = trad + cell_rad[cid] + clim * (1.0 + 1e-9) + 1.0
+                                if ddx * ddx + ddy * ddy + ddz * ddz <= callow * callow:
+                                    any_cell = True
+                                    break
+                            if any_cell:
+                                break
+                        if any_cell:
+                            break
+                    if not any_cell:
+                        continue
+            else:
+                nb_hit = 0
+                for b in range(B):
+                    if brad[b] < 0.0:
+                        continue
+                    dx, dy, dz = tcx - bc[b, 0], tcy - bc[b, 1], tcz - bc[b, 2]
+                    lim = breach[b]
+                    if bthr[b] < np.inf:
+                        plim = math.sqrt(tpmax * inv_four_pi / bthr[b])
+                        if plim > lim:
+                            lim = plim
+                    allow = brad[b] + trad + lim * (1.0 + 1e-9) + 1.0
+                    if dx * dx + dy * dy + dz * dz <= allow * allow:
+                        hit_b[nb_hit] = b
+                        nb_hit += 1
+                if nb_hit == 0:
+                    continue
             for q in range(q0, q1):
                 pmax = t_pmax[q]
                 if pmax < 0.0:
@@ -439,44 +579,140 @@ def sweep(km, R, V, DIR, THRUST, COLD, HEAT, PING, ve, quiet, emit, aspect_deg, 
                 rx, ry, rz = R[m, j, 0], R[m, j, 1], R[m, j, 2]
                 jet, base = t_jet[q], t_base[q]
                 nc = 0
-                for ib in range(nb_hit):
-                    b = hit_b[ib]
-                    dx, dy, dz = rx - bc[b, 0], ry - bc[b, 1], rz - bc[b, 2]
-                    lim = breach[b]
-                    if bthr[b] < np.inf:
-                        plim = math.sqrt(pmax * inv_four_pi / bthr[b])
-                        if plim > lim:
-                            lim = plim
-                    allow = brad[b] + lim * (1.0 + 1e-9) + 1.0
-                    if dx * dx + dy * dy + dz * dz > allow * allow:
+                did_grid = False
+                if use_grid:
+                    g_lim = max_creach
+                    if min_cthr < np.inf:
+                        plim = math.sqrt(pmax * inv_four_pi / min_cthr)
+                        if plim > g_lim:
+                            g_lim = plim
+                    pad = g_lim * (1.0 + 1e-9) + max_crad + 1.0
+                    if (rx + pad < xmin or rx - pad > xmax
+                            or ry + pad < ymin or ry - pad > ymax
+                            or rz + pad < zmin or rz - pad > zmax):
                         continue
-                    for c in range(br_start[b], br_start[b + 1]):
-                        if crad[c] < 0.0:
-                            continue
-                        dx, dy, dz = rx - cc[c, 0], ry - cc[c, 1], rz - cc[c, 2]
-                        lim = creach[c]
-                        if cthr[c] < np.inf:
-                            plim = math.sqrt(pmax * inv_four_pi / cthr[c])
+                    ix0 = int(math.floor((rx - pad - xmin) * inv_dx))
+                    ix1 = int(math.floor((rx + pad - xmin) * inv_dx))
+                    iy0 = int(math.floor((ry - pad - ymin) * inv_dy))
+                    iy1 = int(math.floor((ry + pad - ymin) * inv_dy))
+                    iz0 = int(math.floor((rz - pad - zmin) * inv_dz))
+                    iz1 = int(math.floor((rz + pad - zmin) * inv_dz))
+                    if ix0 < 0: ix0 = 0
+                    if ix1 >= GX: ix1 = GX - 1
+                    if iy0 < 0: iy0 = 0
+                    if iy1 >= GY: iy1 = GY - 1
+                    if iz0 < 0: iz0 = 0
+                    if iz1 >= GZ: iz1 = GZ - 1
+                    box_cells = (ix1 - ix0 + 1) * (iy1 - iy0 + 1) * (iz1 - iz0 + 1)
+                    if box_cells <= n_act and box_cells < (ncells >> 1):
+                        did_grid = True
+                        for ix in range(ix0, ix1 + 1):
+                            cx0 = xmin + ix * cell_dx
+                            cx1 = cx0 + cell_dx
+                            ddx = cx0 - rx if rx < cx0 else (rx - cx1 if rx > cx1 else 0.0)
+                            for iy in range(iy0, iy1 + 1):
+                                cy0 = ymin + iy * cell_dy
+                                cy1 = cy0 + cell_dy
+                                ddy = cy0 - ry if ry < cy0 else (ry - cy1 if ry > cy1 else 0.0)
+                                base_c = (ix * GY + iy) * GZ
+                                for iz in range(iz0, iz1 + 1):
+                                    cid = base_c + iz
+                                    s0, s1 = cell_start[cid], cell_start[cid + 1]
+                                    if s0 == s1:
+                                        continue
+                                    cz0 = zmin + iz * cell_dz
+                                    cz1 = cz0 + cell_dz
+                                    ddz = cz0 - rz if rz < cz0 else (rz - cz1 if rz > cz1 else 0.0)
+                                    clim = cell_reach[cid]
+                                    if cell_thr[cid] < np.inf:
+                                        plim = math.sqrt(pmax * inv_four_pi / cell_thr[cid])
+                                        if plim > clim:
+                                            clim = plim
+                                    callow = cell_rad[cid] + clim * (1.0 + 1e-9) + 1.0
+                                    if ddx * ddx + ddy * ddy + ddz * ddz > callow * callow:
+                                        continue
+                                    for gp in range(s0, s1):
+                                        c = cell_grp[gp]
+                                        dx, dy, dz = rx - cc[c, 0], ry - cc[c, 1], rz - cc[c, 2]
+                                        lim = creach[c]
+                                        if cthr[c] < np.inf:
+                                            plim = math.sqrt(pmax * inv_four_pi / cthr[c])
+                                            if plim > lim:
+                                                lim = plim
+                                        allow = crad[c] + lim
+                                        d2 = dx * dx + dy * dy + dz * dz
+                                        if d2 > allow * allow:
+                                            continue
+                                        D = math.sqrt(d2)
+                                        g = D - crad[c]
+                                        share = share_max
+                                        if g > 0.0 and jet > 0.0:
+                                            cs = min(max((dx * DIR[m, j, 0] + dy * DIR[m, j, 1] + dz * DIR[m, j, 2]) / D, -1.0), 1.0)
+                                            share = _share_from(max((math.acos(cs) - math.asin(min(crad[c] / D, 1.0))) * rad2deg, 0.0),
+                                                                aspect_deg, aspect_share)
+                                        x = nc
+                                        kk = (base + jet * share) * inv_four_pi / (g * g) if g > 0.0 else np.inf
+                                        while x > 0 and key[x - 1] < kk:
+                                            near[x], key[x], gaps[x], sb[x] = near[x - 1], key[x - 1], gaps[x - 1], sb[x - 1]
+                                            x -= 1
+                                        near[x], key[x], gaps[x], sb[x] = c, kk, g, share
+                                        nc += 1
+                if not did_grid:
+                    if nb_hit < 0:
+                        nb_hit = 0
+                        for b in range(B):
+                            if brad[b] < 0.0:
+                                continue
+                            dx, dy, dz = tcx - bc[b, 0], tcy - bc[b, 1], tcz - bc[b, 2]
+                            lim = breach[b]
+                            if bthr[b] < np.inf:
+                                plim = math.sqrt(tpmax * inv_four_pi / bthr[b])
+                                if plim > lim:
+                                    lim = plim
+                            allow = brad[b] + trad + lim * (1.0 + 1e-9) + 1.0
+                            if dx * dx + dy * dy + dz * dz <= allow * allow:
+                                hit_b[nb_hit] = b
+                                nb_hit += 1
+                        if nb_hit == 0:
+                            break
+                    for ib in range(nb_hit):
+                        b = hit_b[ib]
+                        dx, dy, dz = rx - bc[b, 0], ry - bc[b, 1], rz - bc[b, 2]
+                        lim = breach[b]
+                        if bthr[b] < np.inf:
+                            plim = math.sqrt(pmax * inv_four_pi / bthr[b])
                             if plim > lim:
                                 lim = plim
-                        allow = crad[c] + lim
-                        d2 = dx * dx + dy * dy + dz * dz
-                        if d2 > allow * allow:
+                        allow = brad[b] + lim * (1.0 + 1e-9) + 1.0
+                        if dx * dx + dy * dy + dz * dz > allow * allow:
                             continue
-                        D = math.sqrt(d2)
-                        g = D - crad[c]
-                        share = share_max
-                        if bound and g > 0.0 and jet > 0.0:
-                            cs = min(max((dx * DIR[m, j, 0] + dy * DIR[m, j, 1] + dz * DIR[m, j, 2]) / D, -1.0), 1.0)
-                            share = _share_from(max((math.acos(cs) - math.asin(min(crad[c] / D, 1.0))) * rad2deg, 0.0),
-                                                aspect_deg, aspect_share)
-                        x = nc
-                        kk = (base + jet * share) * inv_four_pi / (g * g) if g > 0.0 else np.inf
-                        while bound and x > 0 and key[x - 1] < kk:
-                            near[x], key[x], gaps[x], sb[x] = near[x - 1], key[x - 1], gaps[x - 1], sb[x - 1]
-                            x -= 1
-                        near[x], key[x], gaps[x], sb[x] = c, kk, g, share
-                        nc += 1
+                        for c in range(br_start[b], br_start[b + 1]):
+                            if crad[c] < 0.0:
+                                continue
+                            dx, dy, dz = rx - cc[c, 0], ry - cc[c, 1], rz - cc[c, 2]
+                            lim = creach[c]
+                            if cthr[c] < np.inf:
+                                plim = math.sqrt(pmax * inv_four_pi / cthr[c])
+                                if plim > lim:
+                                    lim = plim
+                            allow = crad[c] + lim
+                            d2 = dx * dx + dy * dy + dz * dz
+                            if d2 > allow * allow:
+                                continue
+                            D = math.sqrt(d2)
+                            g = D - crad[c]
+                            share = share_max
+                            if bound and g > 0.0 and jet > 0.0:
+                                cs = min(max((dx * DIR[m, j, 0] + dy * DIR[m, j, 1] + dz * DIR[m, j, 2]) / D, -1.0), 1.0)
+                                share = _share_from(max((math.acos(cs) - math.asin(min(crad[c] / D, 1.0))) * rad2deg, 0.0),
+                                                    aspect_deg, aspect_share)
+                            x = nc
+                            kk = (base + jet * share) * inv_four_pi / (g * g) if g > 0.0 else np.inf
+                            while bound and x > 0 and key[x - 1] < kk:
+                                near[x], key[x], gaps[x], sb[x] = near[x - 1], key[x - 1], gaps[x - 1], sb[x - 1]
+                                x -= 1
+                            near[x], key[x], gaps[x], sb[x] = c, kk, g, share
+                            nc += 1
                 for x in range(nc):
                     c, g = near[x], gaps[x]
                     if bound and best_f[m, q] >= 0.0 and key[x] <= best_f[m, q] and g > 0.0:
@@ -538,7 +774,7 @@ def sweep(km, R, V, DIR, THRUST, COLD, HEAT, PING, ve, quiet, emit, aspect_deg, 
                                     best_cls[m, q] = True
                                 if fs - pfs >= identify * thr[s]:
                                     best_ident[m, q] = True
-                            if fs > best_f[m, q]:
+                            if fs > best_f[m, q] or (fs == best_f[m, q] and (d < best_d[m, q] or (d == best_d[m, q] and s < best_s[m, q]))):
                                 best_s[m, q], best_f[m, q], best_d[m, q], best_p[m, q], best_act[m, q] = s, fs, d, pfs, active[s]
     return k
 

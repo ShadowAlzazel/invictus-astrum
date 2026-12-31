@@ -81,11 +81,11 @@ the run spends. Each keeps the same answers unless it says.
 | F3 | **The fleet's picture at the AI's moments** (done 2 December, with F9): 13.5% of LF-1's battle to 6%. | | S | |
 | F4 | **Readings for the map's pictures** (done 18 December): the map's own `picture.Readings` beside the AI's (`SideSweep.reads`). sol-demo as ARCVS at 10 min/s: the timeline read 3,472 → 604 rows in 240 pictures, 0.13 → 0.02 ms a picture. | | S | |
 | F1 | **The ship AI in its own process** (18, plan D): the view handed across each tick, orders back at the same moment, lockstepped at the front edge. | | L | The run-ahead no longer waits on the AI: ~60% of LF-1's battle at 10 s. |
-| F2 | **The run-ahead in its own process** (2): pictures read snapshots, never fly the fleet. | the hand-off F1 builds | L | Steadier fast warps (≥ 12 h/s). |
+| F2 | **The run-ahead in its own process** (2): pictures read snapshots, never fly the fleet (in-process snapshot reads, instant `RunAhead.wake()`, and narrowed `fleet.lock` done 30 December; separate process remains). | the hand-off F1 builds | L | Steadier fast warps (≥ 12 h/s). |
 | F5 | **Time to target, the kernel** (16): ~7 ms an answer for 20 days at 2-min steps. | owner, if steps change (answers move) | M | What is left of it. |
 | F6 | **Station keeping off the rates** (17): velocities from the Hermite derivative and the frames' rates, one moment a grid point. | | M | ~a third of station keeping; the last bits change. |
 | F7 | **Sweep targets by formation / branch** (done 30 December): target-branch bounding spheres plus revisit-aware per-minute sensor thresholds; TF-3 toward Sun `catch_up` `241 → 107 ms`, the same sightings. | | M | |
-| F8 | **A grid under the groups** (6). | F7 | M | Thousands of ships. |
+| F8 | **A grid under the groups** (done 30 December): adaptive 3D cell grid (16×16×4 ecliptic / 8×8×8 3D) over observer groups inside `kernels.sweep` with exact fallback for system-spanning plumes and deterministic closest-radar tie-breaking; 2,000 ships (1,000×1,000, 60 min) `796 → 17.9 ms` (44.4×), bit-exact against brute force. | F7 | M | |
 | F9 | **`Versions` as arrays** (done 2 December): the version before each, no lists to rebuild. | | M | |
 
 ## Pictures and the map

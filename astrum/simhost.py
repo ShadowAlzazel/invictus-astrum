@@ -503,6 +503,8 @@ class SimHost:
         if kind == "order":
             try:
                 out = {"ok": True, "reply": give_order(self.world, payload, self._side, self.ai.overrule)}
+                if self.ahead is not None:
+                    self.ahead.wake()
                 return out
             except OrderRefused as e:
                 return {"ok": False, "status": e.status, "detail": e.detail}
@@ -631,6 +633,8 @@ class SimHost:
                 return {"ok": False, "status": 400, "detail": "do is start, run, pause, warp (with warp), tick (with tick_s, one of the "
                         "level's ticks), combat (with combat, true or false), restart or stop"}
             self._shared.clear()
+            if self.ahead is not None:
+                self.ahead.wake()
             return {"ok": True, "clock": clock.as_dict()}
 
     def clock_of(self, scenario: str | None) -> Clock | None:
@@ -686,7 +690,8 @@ class SimHost:
         with self._lock:
             pic = self._shared.get(key) if key is not None else None
         if pic is None:
-            pic = self._picture(sid, s, eph, sc, fleet, side, t, switches, req.get("player"))
+            pic = self._picture(sid, s, eph, sc, fleet, side, t, switches, req.get("player"),
+                                no_fly=(clock is not None and self.ahead is not None))
             if clock:
                 pic["bare"] = {**pic["bare"], "clock": {"level": lid, **clock.as_dict(), "t": now}}
             if key is not None:
@@ -729,11 +734,11 @@ class SimHost:
             head["ship_ids"] = enc.ship_ids = list(pic["names"])
         return pack(head, [("contacts", pic["contact_km"]), *blocks])
 
-    def _picture(self, sid: str, s, eph, sc, fleet, side, t: float, switches: dict, player) -> dict:
+    def _picture(self, sid: str, s, eph, sc, fleet, side, t: float, switches: dict, player, no_fly: bool = False) -> dict:
         world = self.world
         asked, cols, names, tracks, flown = t, None, {}, {}, {}
         if fleet is not None:
-            t, ids, cols, flown, seen = self._ships_at(fleet, t, side.own, side.view, side.friendly, switches, side.knows)
+            t, ids, cols, flown, seen = self._ships_at(fleet, t, side.own, side.view, side.friendly, switches, side.knows, no_fly=no_fly)
             names, tracks = side.picture(seen)
         table = world.table(sid)
         states = table.states(t) if hasattr(table, "states") else None
@@ -779,16 +784,24 @@ class SimHost:
                 self._sides.clear()
             return self._sides.setdefault(key, built)
 
-    def _ships_at(self, fleet, t: float, own, view: str = "", friendly=None, switches: dict | None = None, knows=None):
+    def _ships_at(self, fleet, t: float, own, view: str = "", friendly=None, switches: dict | None = None, knows=None,
+                  no_fly: bool = False):
         with fleet.lock:
-            t = fleet.reach(t, FRAME_BUDGET_S)
+            if not no_fly or fleet.timeline is None or t <= fleet.t0 + 1e-6:
+                t = fleet.reach(t, FRAME_BUDGET_S)
+            elif t > fleet.t + 1e-6:
+                self.ahead.wake()
+                t = fleet.t
             pic = fleet.picture(t)
             n = len(fleet.c.row)
-            ids = fleet.c.ids[:n]
+            ids = list(fleet.c.ids[:n])
             seen = picture.view(fleet, pic, t, own, switches or self.world.config["picture"], view, friendly, knows, keep="map")
-            cols = ship_columns(fleet, pic, t, n, seen)
-            ok = np.flatnonzero(np.isfinite(pic["r"][:n]).all(axis=1))
-            flown = dict(zip((ids[i] for i in ok), pic["r"][ok]))
+            quarters = fleet.quarters_at(t)[:n]
+            pinging = fleet.pinging(t)[:n]
+            harm = fleet.combat.systems.harm_at(n, t)
+        cols = ship_columns(fleet, pic, t, n, seen, quarters=quarters, pinging=pinging, harm=harm)
+        ok = np.flatnonzero(np.isfinite(pic["r"][:n]).all(axis=1))
+        flown = dict(zip((ids[i] for i in ok), pic["r"][ok]))
         return t, ids, cols, flown, seen
 
 
@@ -808,6 +821,9 @@ class RunAhead:
         self._stop = False
         self._thread = threading.Thread(target=self._loop, name="run-ahead", daemon=True)
         self._thread.start()
+
+    def wake(self) -> None:
+        self._wake.set()
 
     def stop(self) -> None:
         self._stop = True
@@ -834,8 +850,10 @@ class RunAhead:
                         f.keep_timeline()
                         f.advance(max(target, f.t), budget_s=0.02, view=lambda _: None)
                         busy = True
-                    with f.lock:
-                        f.sweeper.catch_up()
+                    sw = f.sweeper
+                    if sw.sides and any(s.frontier < sw.flown_minute() for s in sw.sides.values()):
+                        with f.lock:
+                            sw.catch_up()
             if busy:
                 time.sleep(0.001)
             else:

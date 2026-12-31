@@ -66,12 +66,15 @@ def _val1(a: np.ndarray, i: int):
     return [v if math.isfinite(v) else None for v in row]
 
 
-def ship_columns(fleet, pic: dict, t: float, n: int, seen: dict | None = None) -> dict:
+def ship_columns(fleet, pic: dict, t: float, n: int, seen: dict | None = None,
+                 quarters: np.ndarray | None = None, pinging: np.ndarray | None = None,
+                 harm: np.ndarray | None = None) -> dict:
     """Every ship row's figures at t, from a picture of the rows (Timeline.at, or the rows now), as
     the player is shown them (seen: astrum/picture.py view)."""
     c = fleet.c
     rad_w = fleet.signature.radiators(pic["cold"][:n], pic["heat"][:n], c.quiet[:n])
-    quarters = fleet.quarters_at(t)[:n]
+    quarters = fleet.quarters_at(t)[:n] if quarters is None else quarters
+    pinging = fleet.pinging(t)[:n] if pinging is None else pinging
     if kernels.HAVE_NUMBA:
         dummy = np.empty(0)
         S, G, vel, aim, burning, eta_flown, cold_out = kernels.ship_figures(
@@ -88,7 +91,7 @@ def ship_columns(fleet, pic: dict, t: float, n: int, seen: dict | None = None) -
         )
         cols = {k: S[i] for i, k in enumerate(SCALARS)}
         cols["burning"] = burning
-        cols["active"] = fleet.pinging(t)[:n]
+        cols["active"] = pinging
         cols["velocity_kms"] = vel
         cols["dir"] = np.round(pic["dir"][:n], 4)
         cols["mode"] = pic["mode"][:n]
@@ -134,7 +137,7 @@ def ship_columns(fleet, pic: dict, t: float, n: int, seen: dict | None = None) -
         S = sig6(S)
         cols = {k: S[i] for i, k in enumerate(SCALARS)}
         cols["burning"] = thrust > 0
-        cols["active"] = fleet.pinging(t)[:n]
+        cols["active"] = pinging
         cols["velocity_kms"] = sig6(pic["v"][:n] / 1e3)
         cols["dir"] = np.round(pic["dir"][:n], 4)
         cols["mode"] = pic["mode"][:n]
@@ -157,7 +160,7 @@ def ship_columns(fleet, pic: dict, t: float, n: int, seen: dict | None = None) -
         cols["cold"] = np.where(coldt > 0, (cold > 0.5).astype(float), np.nan)
     for k in ("shown", "identified", "lost"):
         cols[k] = seen[k] if seen else np.full(n, k != "lost")
-    cols["harm"] = np.where(cols["shown"], fleet.combat.systems.harm_at(n, t), 0)
+    cols["harm"] = np.where(cols["shown"], fleet.combat.systems.harm_at(n, t) if harm is None else harm, 0)
     old = seen["old"] if seen else np.zeros(n, dtype=bool)
     if old.any():
         cols["active"] = cols["active"] & ~old
