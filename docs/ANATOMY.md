@@ -69,7 +69,7 @@ Each block has one way in and one way out, so any can move to a process of its o
 | **Sensing** | `signature`, `detect` (`Sweeper`), `relay` | the timeline's minute samples | each side's sightings, as they reach its flagship |
 | **Pictures** | `picture`, `pictures` (`SidePicture`), `encode`, `switches` | the timeline and a side's sightings | a side's picture: for the map (JSON), for the AI (arrays) |
 | **Ship AI** | `ai`, `shipai/overseer`, `shipai/captain`, `shipai/minerva`, `shipai/view` | a side's picture at the flight's front edge | orders, through the order book (source `ai`) |
-| **Combat** | `combat` (`CombatBook`), `salvo`, `optics`, `damage`, `systems` | fire orders at their moment | the log of shots; each ship's systems by state; wrecks |
+| **Combat** | `combat` (`CombatBook`), `salvo`, `optics`, `damage`, `systems`, `known` | fire orders at their moment | the log of shots; each ship's systems by state; wrecks |
 | **Server** | `app`, `accounts`, `lobby`, `gate`, `simhost`, `display`, `workshop` | HTTP and sockets | pictures, answers |
 
 The flight waits on nothing added after it. The AI runs *as* a step of the flight (the front
@@ -126,6 +126,7 @@ them.
 | `picture` | What a side is shown: functions of the truth, each a switch. |
 | `switches` | The picture's switches, one table: defaults, types, labels. |
 | `pictures` | `SidePicture`: one side's picture as arrays, for the ship AI. |
+| `known` | What a side takes each ship it has struck for: silenced, a wreck, destroyed. |
 | `encode` | The map's ship figures, column by column, only what changed sent; `pack` the binary picture. |
 
 ### Ship AI
@@ -200,7 +201,7 @@ What the code computes from the canon, in one place.
 | ReadyStance | MINERVA out of combat: readiness, what takes her in, what she does after. |
 | profile | MINERVA in combat: an engagement's nodes and the ways between them. |
 | OVERSEER, CAPTAIN | The fleet's AI, and one ship's. |
-| wreck | Disabled or destroyed: she neither burns, fires nor sweeps. |
+| wreck | Disabled or destroyed: she neither burns, fires nor sweeps. Another side knows it by sight (`known`). |
 
 ## Files
 

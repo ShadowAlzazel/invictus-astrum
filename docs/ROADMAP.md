@@ -119,7 +119,7 @@ compacted, motion. Nothing of the simulation moves; it runs beside the tracks ab
 | C1 | **Shots in a batch** (done 30 December): same-moment `FIRE` orders resolved in one kinematics pass (`CombatBook.fire_batch`) with CDF `searchsorted` system rolls (`Damage._lands`). | | M | |
 | C2 | **Projectiles as rows** (23): a round coasting, a missile under burn and seeker; then point defence. | C1; owner 8 (figures) | L | Slate 4. |
 | C3 | **Where a hit lands** (24): silhouette and attitude from the class's layout; the shooter's spread and the shares read. | owner 2 | M | |
-| C4 | **A wreck known by sight** (25): no plume, cold, no pings, the flash a ship near her saw. | | M | Salvage needs it. |
+| C4 | **A wreck known by sight** (done 2 January, `astrum/known.py`): silenced, a wreck or destroyed, by what the side sees of her. | | M | Salvage needs it. |
 | C5 | **Holding on a unit, flown** (done 30 December): `kernels._track` / `_steer_flyer` feed forward target thrust acceleration when holding near standoff and propagate quadratically across step mismatches. | | M | |
 | C6 | **Wings folded when lit** (done 30 December, TORMENTA §6.7.1): CAPTAIN folds wings onto thermal store when optical fire threatens radiators (`Systems.mark_lit` / `Captain.wings`), unfolds when safe or exiting, and respects manual `cold` orders. | | S | |
 | C7 | **A degraded sensor's reach.** It sweeps at full reach now. | owner (the figure) | S | |

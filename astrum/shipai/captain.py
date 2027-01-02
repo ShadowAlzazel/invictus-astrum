@@ -164,8 +164,8 @@ class Captain:
         return []
 
     def _answer(self, sp) -> None:
-        i, j, fv = self.i, self.m.at.target, self.fv
-        foes = [a for a in sp.fired_on.get(i, []) if a != j and not fv.disarmed[a] and not self.o.passed(i, a)]
+        i, j = self.i, self.m.at.target
+        foes = [a for a in sp.fired_on.get(i, []) if a != j and not sp.silent[a] and not self.o.passed(sp, i, a)]
         if not foes:
             return
         here = sp.r[i]
@@ -203,13 +203,13 @@ class Captain:
             if c == "gone":
                 return gone
             if c == "disarmed":
-                return j >= 0 and bool(fv.disarmed[j])
+                return j >= 0 and bool(sp.silent[j])
             if c == "disabled":
-                return j >= 0 and bool(fv.dead[j])
+                return j >= 0 and bool(sp.wrecked[j])
             if c == "alive":
-                return not (j >= 0 and bool(fv.dead[j]))
+                return not (j >= 0 and bool(sp.wrecked[j]))
             if c == "destroyed":
-                return j >= 0 and bool(fv.destroyed[j])
+                return j >= 0 and bool(sp.destroyed[j])
             if c == "lost":
                 return gone or d > self.o.reach_m(i, rs.id, prof)
             if c == "in-envelope":

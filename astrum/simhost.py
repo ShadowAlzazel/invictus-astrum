@@ -13,7 +13,7 @@ import traceback
 
 import numpy as np
 
-from . import ai, picture, profiles
+from . import ai, known, picture, profiles
 from .ai import AI
 from .pictures import Pictures
 from .world import SystemNotFound, contact_dict
@@ -799,6 +799,10 @@ class SimHost:
             quarters = fleet.quarters_at(t)[:n]
             pinging = fleet.pinging(t)[:n]
             harm = fleet.combat.systems.harm_at(n, t)
+            sw = resolve(switches or self.world.config["picture"])
+            if sw["detection"] and not own.all():
+                told = own[:n] | (friendly[:n] if friendly is not None else False)
+                harm = np.where(told, harm, known.known(fleet, view, own[:n], t, known.lag_s(fleet, t, seen, bool(sw["relay"])), bool(sw["relay"])))
         cols = ship_columns(fleet, pic, t, n, seen, quarters=quarters, pinging=pinging, harm=harm)
         ok = np.flatnonzero(np.isfinite(pic["r"][:n]).all(axis=1))
         flown = dict(zip((ids[i] for i in ok), pic["r"][ok]))

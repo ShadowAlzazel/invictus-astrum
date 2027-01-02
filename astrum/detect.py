@@ -436,8 +436,12 @@ class Sweeper:
         slots = np.array([tl.slot(k) for k in range(a, b + 1)], dtype=np.int64)
         get = lambda name: np.ascontiguousarray(getattr(tl, name)[slots, :n])
         ts = f.t0 + np.arange(a, b + 1) * SAMPLE_S
+        cold = get("cold")
+        for i, (at, _) in f.combat.systems.gone.items():        # a wreck's wings shed nothing: as cold as folded
+            if i < n:
+                cold[ts >= at, i] = 1.0
         return {"km": np.arange(a, b + 1, dtype=np.int64), "ts": ts, "r": get("r"), "v": get("v"), "dir": get("dir"),
-                "thrust": get("thrust"), "cold": get("cold"), "heat": get("heat"), "ping": f.pinging_many(ts)}
+                "thrust": get("thrust"), "cold": cold, "heat": get("heat"), "ping": f.pinging_many(ts)}
 
     def _sweep(self, side: SideSweep, a: int, b: int, X: dict) -> None:
         cuts = [a, *self.fleet.sensors.bounds(a, b), b + 1]

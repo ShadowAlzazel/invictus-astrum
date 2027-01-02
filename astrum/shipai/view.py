@@ -5,8 +5,6 @@ from functools import cached_property
 
 import numpy as np
 
-from ..classis import DEAD
-
 
 class View:
     """The fleet at t, as the CAPTAIN reads it."""
@@ -42,22 +40,8 @@ class View:
 
     @cached_property
     def wreck(self) -> np.ndarray:
-        """Out of the fight: destroyed or disabled."""
+        """Out of the fight: destroyed or disabled. A side's own ships alone: whom it fights, its picture says (SidePicture.standing)."""
         return self._f.combat.out_rows(self._f, self.n)
-
-    @cached_property
-    def dead(self) -> np.ndarray:
-        return (self.mode == DEAD) | self.wreck
-
-    @cached_property
-    def destroyed(self) -> np.ndarray:
-        """Destroyed outright: her hit points gone."""
-        return (self.mode == DEAD) | self._f.combat.destroyed_rows(self._f, self.n)
-
-    @cached_property
-    def disarmed(self) -> np.ndarray:
-        """Out of the fight, or every battery she had out."""
-        return (self.mode == DEAD) | self._f.combat.disarmed_rows(self._f, self.n)
 
     @cached_property
     def pinging(self) -> np.ndarray:

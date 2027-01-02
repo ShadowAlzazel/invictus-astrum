@@ -323,8 +323,8 @@ stands; each side it wants is pictured there with the same functions as the map'
 (`astrum/pictures.py`), and it answers with orders (source `ai`) through the order book, at that
 moment, so nothing flies again for them. Its moments are facts like orders (when it ran, when it
 is next due, which rows it held fine): a re-fly from a checkpoint reads them back and cuts the
-flight where the first flight did. It reads only what is in the picture, and the fleet only
-through a view made at the front edge (`astrum/shipai/view.py`: its rows, batteries, wrecks, pings,
+flight where the first flight did. It reads only what is in the picture (whom it has silenced or wrecked too, as far as its side can
+see: `astrum/known.py`), and the fleet only through a view made at the front edge (`astrum/shipai/view.py`: its rows, batteries, wrecks, pings,
 the book, the sweep, the bodies and bullseyes), the boundary its own process will take. A ready ship looks
 once a block, if her side's sweep holds a ship within her reach (or at once when fired on); an
 engaged one every battle tick (the level's, its host's: 30 s by default, or 10, 60, 300, 600) near her

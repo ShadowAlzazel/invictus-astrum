@@ -150,6 +150,12 @@ classify = 4         # her plume seen this many times over the faintest a sensor
 identify = 25        # her hull and rads (her plume aside) seen this many times over the faintest a sensor sees: who she is is known (within a fifth of its reach)
 lost = 1.5           # a track not seen again within this many of its sensor's sweeps is called lost: shown where it was, uncertain
 hold_s = 3600        # ... and after this long, dropped
+# What a side takes a ship it has struck for, by what it sees of her (astrum/known.py), as her light and the report arrive:
+by_sight = true       # false: every side knows at once, by the truth (as it was before January 2027)
+dark_s = { value = 120, est = true, note = "no plume, no ping, no shot and her wings cold this long: taken for a wreck" }
+silent_s = { value = 120, est = true, note = "she fired, was struck within her own reach, and has not fired for this long: taken for silenced" }
+silent_for_s = { value = 1800, est = true, note = "... until this long after she was last struck, or she fires: a rated crew's repair of a battery" }
+flash_km = { value = 100000, est = true, note = "a ship of the side this near sees the flash of her end: known destroyed" }
 
 # ---- relay: how what a ship sees reaches her fleet's flagship --------------------------------------
 # Every formation has a leader (its flag, in the scenario; else the ship it is placed on, else its

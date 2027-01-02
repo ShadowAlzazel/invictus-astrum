@@ -223,6 +223,10 @@ class CombatBook:
         self.log: list[Event] = []                       # by time
         self._mine: dict[int, list[Event]] = {}          # each ship's shots, by time
         self._shots: dict[tuple, list[float]] = {}       # (ship, weapon id): when it fired, in order
+        self.struck: dict[int, list[Event]] = {}         # each ship: the shots that told on her, by time (a side's own it saw land)
+        self.blown: dict[int, float] = {}                # a ship destroyed outright: when
+        self.flashes: dict[tuple, float] = {}            # when a side knew of it (astrum/known.py), kept
+        self.reach_km = [max((w.effective_km or 0.0 for w in ws), default=0.0) for ws in self.weapons]   # all her batteries whole
         self.version = 0                     # moves on whenever a ship's combat state or the log changes
 
     def weapon(self, i: int, wid: str) -> Weapon | None:
@@ -315,6 +319,8 @@ class CombatBook:
         if ev.what == "fired" and ev.result is not None:
             for k in targets:
                 ev.harm = damage(fleet, ev, k, ev.lands)
+                if ev.harm and ev.harm["destroyed"]:
+                    self.blown.setdefault(k, ev.lands)
         return ev
 
     def _geometry(self, fleet, i: int, j: int, t: float, snap=None):
@@ -421,6 +427,9 @@ class CombatBook:
             mine.append(ev)
         else:
             insort(mine, ev, key=_t)
+        if _told(ev):
+            for j in ev.targets:
+                insort(self.struck.setdefault(j, []), ev, key=_t)
         shots = self._shots.setdefault((ev.ship, ev.weapon), [])
         pair = (ev.t, self._last_of(ev, w))
         if not shots or ev.t >= shots[-1][0]:
@@ -442,6 +451,21 @@ class CombatBook:
             return times[-1][1]
         k = bisect_left(times, t - 1e-9, key=lambda x: x[0])
         return times[k - 1][1] if k else -np.inf
+
+    def fired_last(self, i: int, t: float) -> tuple[float, float]:
+        """When she last fired by t, and up to when those shots went on (a dwell held, a merged
+        tick's last salvo); -inf each if she has not."""
+        mine = self._mine.get(i, [])
+        at, until = None, -np.inf
+        for k in range(bisect_right(mine, t, key=_t) - 1, -1, -1):
+            e = mine[k]
+            if e.what == "out of arc":
+                continue
+            if at is not None and e.t < at - 1e-9:            # (a tick's shots are fired at one moment)
+                break
+            at = e.t
+            until = max(until, e.t + float((e.result or {}).get("dwell_s", 0.0)), self._last_of(e))
+        return (-np.inf if at is None else at), until
 
     def destroyed(self, fleet, j: int) -> bool:
         return self.harm.destroyed(fleet, j)
@@ -488,10 +512,14 @@ class CombatBook:
         tail = self.log[k:]
         keep = [e for e in tail if rows is not None and e.ship not in rows and not rows & set(e.targets)]
         self.systems.forget(t, rows)
+        self.blown = {j: at for j, at in self.blown.items() if at < t - 1e-9 or (rows is not None and j not in rows)}
+        self.flashes.clear()
         if len(keep) == len(tail):
             return
         gone = {id(e) for e in tail} - {id(e) for e in keep}
         self.log[k:] = keep
+        for j, got in self.struck.items():
+            got[:] = [e for e in got if id(e) not in gone]
         for s in {e.ship for e in tail if id(e) in gone}:
             mine = self._mine[s]
             j = bisect_left(mine, t - 1e-9, key=_t)
@@ -530,6 +558,12 @@ class CombatBook:
                 "hp": hp if np.isfinite(hp) else None, "destroyed": bool(self.harm.destroyed(fleet, i)),
                 "disabled": bool(i < len(self.weapons) and self.systems.disabled(i)), "weapons": weapons,
                 "systems": self.systems.state(i) if i < len(self.weapons) else {}, "last": last}
+
+
+def _told(e: Event) -> bool:
+    """Whether whoever fired it saw it do something to her: a channel on her, or light past dazzle."""
+    r = e.result if e.what == "fired" else None
+    return bool(r) and (r.get("hits", 0) > 0 or any(x != "dazzle" for x in r.get("effects", ())))
 
 
 def _t(e: Event) -> float:

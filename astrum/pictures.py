@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from . import picture
+from . import known, picture
 
 
 @dataclass
@@ -28,8 +28,23 @@ class SidePicture:
     said: Mapping = field(default_factory=dict)     # own row -> what she was given (Fleet versions': goal, with its g; place)
     fired_on: dict = field(default_factory=dict)    # own row -> the rows flying an engage order on her
     age: np.ndarray | None = None                   # how old what is shown of each is (s; own: 0)
-    wrecked: np.ndarray | None = None               # shown, and out of the fight: destroyed or disabled (known for it)
+    standing: np.ndarray | None = None              # what the side takes each for (known.py: 0 in the fight, SILENT, WRECK, DESTROYED; own: 0)
     _reck: dict = field(default_factory=dict, repr=False)
+
+    @cached_property
+    def silent(self) -> np.ndarray:
+        """Taken for silenced, or out of the fight."""
+        return self.standing >= known.SILENT
+
+    @cached_property
+    def wrecked(self) -> np.ndarray:
+        """Taken for a wreck, or seen destroyed."""
+        return self.standing >= known.WRECK
+
+    @cached_property
+    def destroyed(self) -> np.ndarray:
+        """Her end seen."""
+        return self.standing == known.DESTROYED
 
     @cached_property
     def _bodies(self) -> dict:
@@ -126,11 +141,12 @@ class Pictures:
             j = fleet.c.row.get(goal["target"].get("unit")) if goal else None
             if goal and goal["target"].get("engage") and j is not None and own[j]:
                 on.setdefault(j, []).append(a)
-        true_r = pic["r"][:n]
+        true_r, lag = pic["r"][:n], np.zeros(n)
         if tracks:
             sub = {k: pic[k][:n].copy() for k in ("r", "v", "dir", "thrust")}
             with fleet.lock:
                 seen = picture.view(fleet, sub, t, own, self.world.config["picture"], view, side.friendly, side.knows, keep="ai")
+            lag = known.lag_s(fleet, t, seen, relayed=False)
             shown, ident, old, age = seen["shown"], seen["identified"], seen["old"], np.where(own, 0.0, seen["seen_s"])
             pr, pv, pd, pt = sub["r"], sub["v"], sub["dir"], sub["thrust"]
         else:
@@ -142,6 +158,6 @@ class Pictures:
             age[attackers] = 0.0
             shown[attackers] = True
         m3 = shown[:, None]
-        wrecked = shown & fleet.combat.out_rows(fleet, n)
+        standing = np.where(shown, known.known(fleet, view, own, t, lag, relayed=False), 0)
         return SidePicture(sc, fleet, side, t, r, np.where(m3, pv, np.nan), np.where(m3, pd, np.nan), shown & (pt > 0),
-                           shown, ident, old, said, on, age, wrecked)
+                           shown, ident, old, said, on, age, standing)

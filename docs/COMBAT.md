@@ -318,6 +318,29 @@ on a day of sol-demo: quiet 15 ms a game hour against 8 without it; TF-3 hunting
 A pass is dear: half the way at her cruise g is about 367 km/s against GHOST 1 from 27 Gm. Kept
 for now; how hard she burns into a pass is to be a setting of her profile's.
 
+**4a, a wreck known by sight** (`astrum/known.py`, its figures `[detection]` in
+`data/ships/rules.toml`, est.). A side takes a ship it fights for what it sees of her, as old as her
+light; its own map's picture waits on the relay besides, a CAPTAIN goes by what the ships there see.
+
+| Taken for | When | Until |
+|---|---|---|
+| silenced | she fired, was struck within her own reach, and has not fired for `silent_s` (120 s) | she fires, or `silent_for_s` (30 min) after she was last struck |
+| a wreck | struck, then `dark_s` (120 s) with no plume, no ping, no shot and her wings cold | any of them is seen |
+| destroyed | a ship of the side within `flash_km` (100,000 km) saw the flash of her end | |
+
+A wreck's wings shed nothing, so she goes as cold as one folded. What it does not know it gets
+wrong: one holding her fire after a hit is passed over, one coasting cold and quiet passes for a
+wreck, and one silenced before she ever fired is fought on, since she may only be waiting to. Read
+off the log, the timeline and the systems' dates, it keeps nothing of its own, so a re-fly sees the
+same. `by_sight = false`: every side knows at once, as before, to the shot.
+
+| The Venus Raiders (10), 30 s tick, 72 h, six starts 30 min apart | ours out | raiders out |
+|---|---|---|
+| LF-1 (11), knowing at once | 0.0 (0 in all) | 9.2 |
+| LF-1, by sight | 1.2 (0 to 5) | 9.7 |
+| TF-2 (44), knowing at once | 2.8 (0 to 7) | 6.7 |
+| TF-2, by sight | 3.5 (1 to 6) | 9.2 |
+
 ## After the fight: repair, the tender, salvage, the tug (to come)
 
 What a ship's own crew does is built (damage control, `astrum/systems.py`): what her class says is
@@ -392,7 +415,6 @@ Ours to build:
   process, and the run-ahead waits on it.
 - Projectiles: a kinetic round as a coasting row, a missile as a row with its own seeker and burn
   (`CombatBook.launch` logs them launched, nothing more).
-- Every side knows a wreck for one (it is not yet read off what it sees of her).
 - A fire order of the map's into the flight's past reads her heading off the timeline, sampled
   every 60 s: up to a minute old.
 - The salvo's simplifications: her aim's error drawn afresh each salvo (no walk-in from one to

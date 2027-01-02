@@ -78,9 +78,9 @@ class Overseer:
         """Her side's ships target j no more."""
         self.passed_over.setdefault(self.view[i], {}).setdefault(j, t)
 
-    def passed(self, i: int, j: int) -> bool:
+    def passed(self, sp, i: int, j: int) -> bool:
         """Whether her side passes j over."""
-        return j in self.passed_over.get(self.view[i], ()) and bool(self.fv.disarmed[j])
+        return j in self.passed_over.get(self.view[i], ()) and bool(sp.silent[j])
 
     def set_back(self, t: float) -> None:
         """Passed over from t on: not yet (it is decided again)."""
@@ -387,9 +387,9 @@ class Overseer:
         near = (hostile[None] & H) | (bogey[None] & U)
         S = np.array([prof[i].scuttle for i in I])
         if S.any():
-            wreck = seen & sp.wrecked & ~self.fv.destroyed[: len(seen)]
+            wreck = seen & sp.wrecked & ~sp.destroyed
             near[S] |= ((wreck & sp.identified & side.hostile)[None] & H[S]) | ((wreck & ~sp.identified)[None] & U[S])
-        skip = [j for j in self.passed_over.get(side.view, ()) if self.fv.disarmed[j]]
+        skip = [j for j in self.passed_over.get(side.view, ()) if sp.silent[j]]
         if skip:
             near[np.ix_(~S, skip)] = False
         cand = np.flatnonzero(near.any(axis=0))

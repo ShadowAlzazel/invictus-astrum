@@ -53,7 +53,7 @@ def _ghost(tmp_path, map):
     return fleet, cap, i, j, path, [e for e in fleet.combat.log if e.ship == i]
 
 
-def test_the_spinal_loop_closes_firing_and_passes_a_silenced_target_over(tmp_path):
+def test_the_spinal_loop_closes_firing_until_her_target_is_seen_to_go(tmp_path):
     """The root's map: she closes to station at her spinal battery's envelope, firing at every tick
     within its effective reach (turn-to-fire: she slews onto the target for the shot without
     dropping her course), her optics held on the target within their dazzle range (each shot a
@@ -67,11 +67,9 @@ def test_the_spinal_loop_closes_firing_and_passes_a_silenced_target_over(tmp_pat
     assert fleet.combat.weapon(i, "spinal").reach_km == 49800
     assert {e.weapon for e in light} == {"domes", "strips"} and max(e.result["range_km"] for e in light) <= 40000
     S = fleet.combat.systems
-    left = cap.passed_over["arcvs"][j]
-    assert cap.captains[i].m.at.node == "ready" and all(e.t <= left for e in shots) and not fleet.combat.out(fleet, j)
-    back = [o for o in S.log if o.of is not None and o.row == j and o.kind == "weapon"]
-    assert len(back) == 3 and all(o.t - o.of.t == pytest.approx(S.care_of(j, "weapon").fix_s) and o.of.t <= left + 1 for o in back)
-    assert S.state(j)["weapon"]["operational"] == 3 and not fleet.combat.disarmed_rows(fleet, len(fleet.c.row))[j]
+    gone = fleet.combat.blown[j]                     # (GHOST 1 never fires: silenced, she could not be told from one holding her fire)
+    assert S.state(j)["weapon"]["operational"] == 0 and not cap.passed_over.get("arcvs")
+    assert cap.captains[i].m.at.node == "ready" and max(e.t for e in shots) <= gone + 1
     assert len(_ai(fleet, ("fire",))) == len(shots)
 
 

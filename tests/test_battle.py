@@ -85,7 +85,8 @@ def test_destroy_orders_finish_what_the_fight_left(tmp_path):
     T = t + 84 * 3600
     r = c.post("/api/order", json={"scenario": "sol-demo", "player": "arcvs", "unit": "tf2-lf1", "t": T, "g": 0.3, "mode": "attack",
                                    "destroy": True, "target": {"body": "venus"}})
-    assert r.status_code == 200 and all(s["goal"]["target"].get("destroy") for s in r.json()["ships"].values())
+    assert r.status_code == 200 and all(s["goal"]["target"].get("destroy") for k, s in r.json()["ships"].items()
+                                       if not fleet.combat.out(fleet, fleet.c.row[k]))
     ov = c.app.state.sim.host.ai.overseer(world.scenarios["sol-demo"], fleet)
     assert ov.profile(fleet.c.row[ours[0]], {"attack": True, "destroy": True}, None).id == world.minerva.attack_destroy == "destroy"
     fleet.reach(T + 14 * 3600)
