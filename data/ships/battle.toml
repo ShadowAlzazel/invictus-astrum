@@ -14,10 +14,11 @@ citadel_factor = { value = 2.0, est = true, note = "a channel on her citadel cou
 # her citadel as the shooter sees it. By the canon nothing she carries shields
 # them; strength is set below that for balance.
 [rules.damage.crew]
-strength = { value = 0.04, est = true, note = "times that share: about half of all ships lost go by their crews (owner, 2 January: crew much more important, not that skewed); 1 is the canon's, nearly every one; 0 never" }
+strength = { line = 0.02, default = 0.04, est = true, note = "times that share, by rate: on a bigger ship more hits are no crew kill (owner, 2 January); 1 is the canon's, 0 never" }
+minerva = { value = 0.5, est = true, note = "her MINERVA's part of what her crew is worth to her; the rest of them are the other part (owner, 2 January: 50% at least). She is one of those aboard her citadel: a channel takes her as likely as any of them (est.)" }
 fluence_mjm2 = { value = 0.0375, note = "TORMENTA §8: incapacitated in minutes to hours, ~50 Gy; a fainter channel takes no one in a battle's time" }
 fade_s = { value = 1800, est = true, note = "those struck drop out evenly over this long (§8: minutes to hours)" }
-out_at = { value = 0.5, est = true, note = "with this share of her crew down she is out of the fight (disabled); until then her repairs slow as they drop" }
+out_at = { value = 0.5, est = true, note = "with this much of her crew's worth down (her MINERVA's part and the others') she is out of the fight (disabled): at 0.5 her MINERVA alone is enough; until then her repairs slow as it drops" }
 
 # ---- scrambled electronics (TORMENTA §8.5: prompt upset) ---------------------------------------------
 [rules.damage.upset]
@@ -28,7 +29,7 @@ for_s = { value = 60, est = true, note = "how long, from each salvo that lands (
 # ---- the crew tiers ---------------------------------------------------------------------------------
 #   detect_k      the signal her sensors need, times this (below 1: she sees fainter things)
 #   repair_k      her repair times, times this
-#   surrender_at  the share of her systems, or of her crew, out at which she strikes: she stops firing and
+#   surrender_at  the share of her systems, or of her crew's worth, out at which she strikes: she stops firing and
 #                 cuts her drive, and is left alone but for destroy orders; 1.0: never
 [rules.crew.green]
 detect_k = { value = 1.25, est = true }

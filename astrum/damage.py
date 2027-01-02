@@ -97,9 +97,10 @@ class Damage:
         made: dict = {}
         men, upset, tiers = d.get("crew") or {}, d.get("upset") or {}, getattr(rules, "crew", {}) or {}
         self.hulls = hulls
-        self.crew_k, self.crew_dose = _num(men.get("strength"), 0.0), _num(men.get("fluence_mjm2"), np.inf)
+        self.crew_dose = _num(men.get("fluence_mjm2"), np.inf)
+        self.crew_k = np.zeros(len(fleet.c.ids))                       # by row: how hard a streak bites, by her rate
         self.crew_out = _num(men.get("out_at"), np.inf)
-        self.crews = crew.Crews(_num(men.get("fade_s"), 0.0))
+        self.crews = crew.Crews(_num(men.get("fade_s"), 0.0), _num(men.get("minerva"), 0.0))
         systems.fit = lambda i, t: 1.0 - self.crews.down(i, t)
         self.upset_dose, self.upset_aim, self.upset_s = _num(upset.get("fluence_mjm2"), np.inf), _num(upset.get("aim"), 1.0), _num(upset.get("for_s"), 0.0)
         at = [_num((tiers.get(getattr(contacts.get(s), "veterancy", None) or "rated") or {}).get("surrender_at"), 1.0) for s in fleet.c.ids[: fleet.c.n]]
@@ -112,6 +113,7 @@ class Damage:
             sc = classes.get(getattr(spec, "class_id", None))
             if sc is not None:
                 self.hp[i], self.citadel[i] = hp_of(rules, sc), citadel_of(rules, sc)
+                self.crew_k[i] = crew.strength_of(men, sc.rate)
                 if sc.id not in made:
                     made[sc.id] = shape_of(sc, hulls[i], d)
             self.shape.append(made.get(sc.id) if sc is not None else None)
@@ -126,16 +128,17 @@ class Damage:
     def drop(self, fleet, t: float, rows=None) -> list[tuple[int, str]]:
         """The crews that have given out by t: each ship's row, and whether she is disabled or strikes."""
         S, got = self.systems, []
-        for i, standing in self.crews.standing.items():
+        at = t - 1e-6                                     # (in the step that ends at t: a checkpoint at t has it)
+        for i in self.crews.standing:
             level = min(self.crew_out, self.yields_at[i])
-            if 1.0 - standing < level or i in S.gone or (rows is not None and i not in rows):
+            if self.crews.to_come(i) < level or i in S.gone or (rows is not None and i not in rows):
                 continue
             down = self.crews.down(i, t)
             if down >= self.crew_out:
-                S.take_all(fleet, i, DISABLED, t, "her crew down")
+                S.take_all(fleet, i, DISABLED, at, "her MINERVA down" if self.crews.minerva_down(i, t) else "her crew down")
                 got.append((i, DISABLED))
             elif down >= self.yields_at[i] and i not in S.yielded:
-                S.surrender(fleet, i, t)
+                S.surrender(fleet, i, at)
                 got.append((i, SURRENDERED))
         return got
 
@@ -172,7 +175,9 @@ class Damage:
                 if F >= self.upset_dose and self.upset_s > 0:
                     S.scramble(j, t, t + self.upset_s)
                 if nc > 0 and F >= self.crew_dose and self.hulls[j] is not None:
-                    self.crews.strike(j, t, crew.struck(r, self.hulls[j], self.crew_k))
+                    self.crews.strike(j, t, crew.struck(r, self.hulls[j], self.crew_k[j]),
+                                      np.random.default_rng(salvo.seed(fleet.scenario.id if fleet.scenario else "", c.ids[ev.ship], ev.weapon,
+                                                                       f"{ev.t:.3f}", c.ids[j], "minerva")))
                 shares = self.shares(ev.ship, j, r.get("off_bow_deg", 90.0), bool(c.cold[j]))
                 for part, n in (("hull", nh), ("citadel", nc)):
                     if n <= 0:

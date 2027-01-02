@@ -415,8 +415,8 @@
             <dd>{Object.entries(eng.combat.systems).filter(([, v]) => sysAll(v)).map(([k, v]) => `${k}s ${v.operational}/${sysAll(v)}`).join(' · ')}</dd>{/if}
           {#if eng.combat?.last}{@const l = eng.combat.last}<dt class="sub" title="Her last shot, as the combat book resolved it: a salvo's channels on her target's presented silhouette, and of those on her citadel; light held on her for the tick; and what it took off her">Last shot</dt>
             <dd class="sub">{eng.combat.weapons.find((w) => w.id === l.weapon)?.label ?? l.weapon} · {l.what === 'fired' && l.channels ? `${l.hits}/${l.channels} hit, ${l.citadel} citadel` : l.what === 'fired' && l.effects ? `held${l.effects.length ? ` (${l.effects.join(', ')})` : ''}` : l.what}{l.range_km ? ` at ${km(l.range_km)}` : ''}{l.lost_mj ? `, ${Math.round(l.lost_mj).toLocaleString()} MJ` : ''}{l.took?.length ? `, ${l.took.map(([, name, st]) => `${name} ${st}`).join(', ')}` : ''}{state ? ` · ${age(state.t - l.t)} ago` : ''}</dd>{/if}
-          <dt title="Her crew's tier, and how many of them are down: at half she is out of the fight">Crew</dt>
-            <dd class:gq={eng.combat?.crew_down >= 0.25}>{eng.veterancy ?? 'rated'}{eng.combat?.crew_down >= 0.005 ? ` · ${Math.round(100 * eng.combat.crew_down)}% down` : ''}</dd>
+          <dt title="Her crew's tier, how many of them are down, and her MINERVA, who is worth half of them: without her the ship is out of the fight">Crew</dt>
+            <dd class:gq={eng.combat?.minerva_down || eng.combat?.crew_down >= 0.25}>{eng.veterancy ?? 'rated'}{eng.combat?.crew_down >= 0.005 ? ` · ${Math.round(100 * eng.combat.crew_down)}% down` : ''}{eng.combat?.minerva_down ? ' · MINERVA down' : ''}</dd>
         </dl>
         {/if}
         {#if shut.engage_open && arms.length}

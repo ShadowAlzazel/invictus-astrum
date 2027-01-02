@@ -695,7 +695,11 @@ def _battle(rules: ShipRules, f: list[Finding]) -> None:
         for k in set(t) ^ set(keys):
             f.append(Finding("error", f"{BATTLE} damage.{name}", f"{'missing' if k in keys else 'unknown'} key {k!r} (its keys: {sorted(keys)})"))
         for k in set(t) & set(keys):
-            figure(t[k], f"{BATTLE} damage.{name}.{k}", *keys[k])
+            by_rate = {r: v for r, v in t[k].items() if r not in META} if k == "strength" and isinstance(t[k], dict) and "value" not in t[k] else None
+            for r, v in ({"": t[k]} if by_rate is None else by_rate).items():
+                figure(v, f"{BATTLE} damage.{name}.{k}{r and '.' + r}", *keys[k])
+            if by_rate is not None and ("default" not in by_rate or set(by_rate) - set(rules.rates) - {"default"}):
+                f.append(Finding("error", f"{BATTLE} damage.{name}.{k}", f"by rate: default, and any of {sorted(rules.rates)}"))
     for tier, t in rules.crew.items():
         for k, lo, hi in (("detect_k", 0.01, math.inf), ("repair_k", 0.0, math.inf), ("surrender_at", 0.01, 1.0)):
             if k in t:

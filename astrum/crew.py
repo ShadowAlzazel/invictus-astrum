@@ -4,7 +4,14 @@ from __future__ import annotations
 import math
 from bisect import insort
 
-KEYS = {"strength": (0.0, math.inf), "fluence_mjm2": (0.0, math.inf), "fade_s": (0.0, math.inf), "out_at": (0.0, 1.0)}
+KEYS = {"strength": (0.0, math.inf), "minerva": (0.0, 1.0), "fluence_mjm2": (0.0, math.inf), "fade_s": (0.0, math.inf), "out_at": (0.0, 1.0)}
+
+
+def strength_of(men: dict, rate: str | None) -> float:
+    """How hard a streak bites a ship of this rate ([rules.damage.crew] strength)."""
+    k = men.get("strength")
+    k = k.get(rate or "", k.get("default", k.get("value", 0.0))) if isinstance(k, dict) else k
+    return float(k or 0.0)
 
 
 def struck(r: dict, hull, strength: float) -> float:
@@ -21,20 +28,26 @@ def struck(r: dict, hull, strength: float) -> float:
 
 
 class Crews:
-    """A fleet's crews, by row: when each was struck, and what share of those standing it took."""
+    """A fleet's crews, by row: when each was struck, what share of those standing it took, and when
+    it took her MINERVA (minerva: her part of what the crew is worth to the ship)."""
 
-    def __init__(self, fade_s: float):
-        self.fade_s = fade_s
+    def __init__(self, fade_s: float, minerva: float = 0.0):
+        self.fade_s, self.minerva = fade_s, minerva
         self.hits: dict[int, list[tuple[float, float]]] = {}
         self.standing: dict[int, float] = {}              # once all those struck so far have dropped
+        self.pilot: dict[int, list[tuple[float, float]]] = {}      # her MINERVA struck: when, and when she drops
 
-    def strike(self, i: int, t: float, share: float) -> None:
-        if share > 0.0:
-            insort(self.hits.setdefault(i, []), (t, share))
-            self.standing[i] = self.standing.get(i, 1.0) * (1.0 - share)
+    def strike(self, i: int, t: float, share: float, rng=None) -> None:
+        """A salvo takes a share of them; rng: the draw of whether her MINERVA is among them, and of when she drops."""
+        if share <= 0.0:
+            return
+        insort(self.hits.setdefault(i, []), (t, share))
+        self.standing[i] = self.standing.get(i, 1.0) * (1.0 - share)
+        if rng is not None and rng.random() < share:
+            insort(self.pilot.setdefault(i, []), (t, t + self.fade_s * rng.random()))
 
-    def down(self, i: int, t: float) -> float:
-        """The share of her crew down at t."""
+    def others_down(self, i: int, t: float) -> float:
+        """The share of her crew but her MINERVA down at t."""
         left, down = 1.0, 0.0
         for at, share in self.hits.get(i, ()):
             if at > t:
@@ -43,9 +56,23 @@ class Crews:
             left *= 1.0 - share
         return down
 
+    def minerva_down(self, i: int, t: float) -> bool:
+        return any(drops <= t for _, drops in self.pilot.get(i, ()))
+
+    def down(self, i: int, t: float) -> float:
+        """How much of what her crew is worth to her is down at t."""
+        return self.minerva * self.minerva_down(i, t) + (1.0 - self.minerva) * self.others_down(i, t)
+
+    def to_come(self, i: int) -> float:
+        """The same, once all those struck so far have dropped."""
+        return self.minerva * bool(self.pilot.get(i)) + (1.0 - self.minerva) * (1.0 - self.standing.get(i, 1.0))
+
     def forget(self, t: float, rows=None) -> None:
         """Struck from t on: not yet (it is flown again)."""
+        for book in (self.hits, self.pilot):
+            for i, got in book.items():
+                if rows is None or i in rows:
+                    got[:] = [x for x in got if x[0] < t - 1e-9]
         for i, got in self.hits.items():
             if rows is None or i in rows:
-                got[:] = [x for x in got if x[0] < t - 1e-9]
                 self.standing[i] = math.prod(1.0 - share for _, share in got)

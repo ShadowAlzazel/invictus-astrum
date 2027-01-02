@@ -311,27 +311,29 @@ length. `python tools/where_hits.py ID` prints the shares.
 **3b, her crew, their nerve, their eyes** (`astrum/crew.py`, `data/ships/battle.toml`; the owner's figures,
 2 January). Each channel on her citadel takes the people inside its streak: the streak's share of the
 citadel as the shooter sees it, if its fluence is the ~50 Gy that incapacitates (§8). They drop out
-evenly over 30 minutes; her repairs slow as they do, and with half of them down she is out of the
-fight, her hull perhaps whole. With so much of her systems (or crew) out that her crew's tier gives up
+evenly over 30 minutes. Her MINERVA, the one who wears the ship, is half of what the crew is worth to
+her (`minerva`; the owner: at least 50%), the rest of them the other half; her repairs slow as it
+drops, and with half of it down she is out of the fight, her hull perhaps whole: by her MINERVA alone,
+or by all the others. The canon does not say where a MINERVA is, so she is taken as one of those
+aboard the citadel, as likely under a streak as any (est.), and drops somewhere in the same 30 minutes. With so much of her systems (or crew) out that her crew's tier gives up
 (green 60%, rated 75, experienced 85, veteran 95, exceptional never), she surrenders: no more shots,
 her drive cut; the other side knows it as her light arrives, and only a destroy order fires on her.
 Her tier sets the signal her sensors need, too (`detect_k`). Any channel on her at ~1 Gy scrambles her
 electronics (§8.5): her aim a quarter worse for a minute, as dazzle, not on top of it.
 
-`strength` is the dial: 1 is the canon's, and there crews give out long before hulls, so nearly every
-ship lost is a crew lost. It stands at 0.04, for balance: crews about half of all losses (the owner, 2
-January: much more important, not that skewed). Venus, 72 h, mean of six starts, out of the fight:
+`strength` is the dial, by rate: 1 is the canon's, where nearly every ship lost (98%) is a crew lost.
+For balance it stands at 0.04, and 0.02 for a line ship (the owner, 2 January: crew much more
+important, not that skewed; bigger ships are tougher, as many hits are no crew kill). Venus, 72 h,
+mean of six starts, out of the fight (by crew or MINERVA):
 
-| strength | LF-1's 11 (by crew) | raiders, of 10 (by crew) | TF-2's 44 (by crew) | raiders, of 10 (by crew) | crew's share of all losses |
+| | LF-1's 11 | raiders, of 10 | TF-2's 44 | raiders, of 10 | crew's share of all losses |
 |---|---|---|---|---|---|
-| 0 (never) | 0.7 (0) | 9.2 (0) | 2.5 (0) | 9.5 (0) | 0% |
-| 0.02 | 0.8 (0.5) | 9.5 (0.7) | 2.2 (1.2) | 9.8 (1.2) | 16% |
-| 0.03 | 3.3 (2.8) | 9.7 (2.7) | 3.2 (1.5) | 9.5 (1.5) | 33% |
-| **0.04 (as it stands)** | **3.3 (3.0)** | **9.3 (5.2)** | **3.3 (1.8)** | **10.0 (2.3)** | **47%** |
-| 0.05 | 3.2 (3.0) | 9.7 (6.7) | 3.2 (2.7) | 9.8 (3.3) | 61% |
-| 1 (the canon's) | 5.3 (5.3) | 10 (10) | 7.5 (7.5) | 10 (9.3) | 98% |
+| no crew losses | 0.7 (0) | 9.2 (0) | 2.5 (0) | 9.5 (0) | 0% |
+| 0.04 for all, out at half the crew | 3.3 (3.0) | 9.3 (5.2) | 3.3 (1.8) | 10.0 (2.3) | 47% |
+| 0.04 for all, the MINERVA half | 2.0 (1.8) | 9.8 (5.5) | 3.8 (3.0) | 9.8 (4.3) | 57% |
+| **line 0.02, others 0.04, the MINERVA half (as it stands)** | **1.5 (1.3)** | **10.0 (5.3)** | **2.2 (1.5)** | **10.0 (3.0)** | **47%** |
 
-A PAPILION still goes by her crew first: three times a PHALAENA's hit points, and a crew no harder to wear down.
+All of them went by their MINERVA: the others would have to be down to the last.
 
 **The spine's reach.** A stack fires out to its farthest rated reach (TELVM §3.7: a LINE stack
 100,000 km, a PICKET 49,800), where a few channels in a hundred still land and ruin what they land

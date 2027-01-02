@@ -14,12 +14,12 @@ pytestmark = pytest.mark.slow                # each a battle flown: past --quick
 RAIDERS = [f"raider-{k}" for k in range(1, 11)]
 
 
-def _send(c, world, tick=None):
+def _send(c, world, tick=None, after=600):
     sc = world.scenarios["sol-demo"]
     fleet = world.fleet(sc)
     if tick is not None:
         c.app.state.sim.host.ai.tick[sc.id] = tick
-    t = fleet.t0 + 600
+    t = fleet.t0 + after
     c.post("/api/profiles", json={"player": "arcvs", "name": "Hunters", "map": "root", "targets": ["hostile", "unknown"], "range": {}})
     o = {"scenario": "sol-demo", "player": "arcvs", "unit": "tf2-lf1", "t": t}
     assert c.post("/api/order", json={**o, "profile": "hunters", "stance": "aggressive"}).status_code == 200
@@ -57,6 +57,20 @@ def test_a_flotilla_sent_at_the_venus_raiders_fights_them(tmp_path, tick):
     assert all(fr["ships"][s].get("harm", 0) >= 2 for s in _down(fleet, RAIDERS))
     tick = tick or world.minerva.engaged_s
     assert max(e.salvos for e in spinal) == tick / 10 and {e.t % tick for e in log} == {(t - 600) % tick}
+
+
+@pytest.mark.slow
+def test_repairs_are_the_same_flown_again_from_every_checkpoint(tmp_path):
+    """A repair due before a checkpoint on a ship no one was fighting is in it, not made after it."""
+    c, world = _app(tmp_path)
+    fleet, t, ours = _send(c, world, 30.0, after=2400)
+    fleet.reach(t + 72 * 3600)
+    was = lambda: ([(e.t, e.ship, e.weapon) for e in fleet.combat.log], [(o.t, o.row, o.kind, o.state, o.by) for o in fleet.combat.systems.log])
+    first = was()
+    for cp in [cp[0] for cp in fleet._checkpoints if first[0][0][0] < cp[0] < first[0][-1][0]][::-2]:
+        fleet.advance(cp)
+        fleet.reach(t + 72 * 3600)
+        assert was() == first, (cp - t) / 3600
 
 
 def test_with_combat_off_no_ship_engages(tmp_path):

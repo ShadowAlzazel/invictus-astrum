@@ -891,6 +891,8 @@ class Fleet:
                 self._record(slots, others, moved, T0=T)
                 self._heat(T, t2, others, slots)
                 self._combat_step(T, t2, fine)
+                if t2 >= T1 - 1e-6:                          # (the others' repairs, in the block they fall due: a checkpoint at T1 has them)
+                    self._combat_step(T0, T1, np.setdiff1d(np.arange(c.n), fine))
                 self._front()
         finally:
             self._ahead = None
@@ -901,7 +903,7 @@ class Fleet:
         for i, how in self.combat.drop(self, T1, scope):
             self._now = T1
             self._coast(i)
-            self.findings.append(f"{c.ids[i]}: {how}, her crew down, at {T1:.0f}")
+            self.findings.append(f"{c.ids[i]}: {how}, her MINERVA or her crew down, at {T1:.0f}")
         if scope is not None:
             sc = scope[scope < c.n]
             rows = sc[c.goal[sc] & (c.order[sc] >= 0)]

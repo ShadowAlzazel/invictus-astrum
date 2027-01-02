@@ -147,7 +147,7 @@ them.
 | `salvo` | A stack's salvo: each channel's spot (TORMENTA §4.7), the pattern about her aim (TELVM §1.3), hits on the presented silhouette. |
 | `optics` | An optical battery's dwell (TORMENTA §6): spot, dilution on a hull, closed loop on hot structure, dazzle. |
 | `shape` | Her parts as boxes, and the share of the channels each takes from where the shooter stands. |
-| `crew` | Who of her crew is down, by when, under the beams that struck her citadel. |
+| `crew` | Who of her crew is down, and whether her MINERVA is, by when, under the beams that struck her citadel. |
 | `damage` | What a hit does: hit points, the citadel's factor, which system a channel lands on and to what state. |
 | `systems` | A ship's systems in lists by state; care by kind (hits, degrades, repair); every change a dated record a re-fly undoes. |
 

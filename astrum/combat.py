@@ -568,7 +568,8 @@ class CombatBook:
         return {"quarters": q, "quarters_name": QUARTERS.get(q, ""), "state": label, "damage": float(c.damage[i]),
                 "hp": hp if np.isfinite(hp) else None, "destroyed": bool(self.harm.destroyed(fleet, i)),
                 "disabled": bool(i < len(self.weapons) and self.systems.disabled(i)),
-                "surrendered": i in self.systems.yielded, "crew_down": self.harm.crews.down(i, fleet.t if t is None else t), "weapons": weapons,
+                "surrendered": i in self.systems.yielded, "crew_down": self.harm.crews.others_down(i, fleet.t if t is None else t),
+                "minerva_down": self.harm.crews.minerva_down(i, fleet.t if t is None else t), "weapons": weapons,
                 "systems": self.systems.state(i) if i < len(self.weapons) else {}, "last": last}
 
 
