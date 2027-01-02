@@ -111,7 +111,7 @@ class Contact:
     role: str = ""                        # formation: its role (style.toml [formation_role]); else read from its callsign
     flag: str = ""                        # formation: its leader, the ship its reports go through (else its first ship)
     veterancy: str | None = None          # her crew's tier (rules.toml [crew]); taken from the formation above, else rated
-    spread: str | None = None             # where her hits land (rules.toml [damage.spread]); else her class's (data, not yet read)
+    spread: str | None = None             # where her hits land (shapes.toml [rules.damage.spread]); else her class's
     stance: str | None = None             # its stance (astrum/profiles.py STANCES); else the one above it holds
     profile: str | None = None            # the combat profile its stance reads (an id); else the one above it holds
 

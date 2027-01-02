@@ -1,0 +1,152 @@
+# Source: est. throughout, but for the stations and spans each class's header cites.
+# Where a hit lands (astrum/shape.py): each class as basic boxes, and how a shooter's aim leans. This is
+# the file to tweak: change a figure, run `python tools/where_hits.py ID` to see the shares it gives
+# from ahead, abeam and astern, and restart the server. Like prototype.toml it is laid under the class
+# files and rules.toml: what a class file states wins.
+#
+# A part:
+#   is       what it is: weapon, sensor, drive, radiator
+#   battery  (a weapon) which battery of hers it is, by id; left out: any
+#   at_m     [from, to], metres from the bow
+#   size_m   [across, deep], metres
+#   off_m    how far off her axis it sits (default 0). Ahead or astern, one on her axis stands before
+#            her citadel, one farther off it than the citadel's half-beam beside it
+#   count    how many of it (default 1)
+#   solid    the share of its box that is there and in sight: a truss is open, a delta half a box, a
+#            turret hidden by her hull from the far side (default 1)
+#   ends     which of its ends shows: "both" (default), "bow" (seen from ahead alone), "aft", "none"
+# Her roll is not simulated: a part is taken as seen from every side about her axis alike.
+
+# ---- how a shooter's aim leans: each kind's shares times this (a kind not named: 1) ------------------
+# A class names its spread ([damage] spread, prototype.toml), a ship may name another (a fleet's unit: spread).
+[rules.damage.spread.regular]
+label = "Regular: as the silhouette lies"
+
+[rules.damage.spread.incapacitator]
+label = "Incapacitator: laid on the engines"
+drive = { value = 4.0, est = true, note = "TEMPORARY: very high accuracy on drives: she takes out enemy drives (Imoogi's)" }
+
+# ---- a class with no shape of her own: these, for a hull 100 m long, drawn out to her length ---------
+[rules.damage]
+shape = [
+  { is = "sensor", at_m = [0, 25], size_m = [6, 6], solid = 0.5 },
+  { is = "weapon", at_m = [30, 75], size_m = [5, 5] },
+  { is = "radiator", at_m = [35, 75], size_m = [15, 1], off_m = 15, count = 2, solid = 0.5 },
+  { is = "drive", at_m = [85, 100], size_m = [14, 14], ends = "aft" },
+]
+
+# ---- AESHNA ----------------------------------------------------------------------------------------
+# 350 m, four wings in an X 180 m across, domes three ventral and two dorsal: her class file; stations and sizes est.
+[class.aeshna.damage]
+shape = [
+  { is = "sensor", at_m = [0, 85], size_m = [14, 14], solid = 0.5 },   # a bow truss, as her sisters'
+  { is = "sensor", at_m = [140, 152], size_m = [4, 4], off_m = 85, count = 4 },   # the wingtips
+  { is = "weapon", battery = "spinal", at_m = [85, 235], size_m = [3, 3], count = 6, solid = 0.5, ends = "bow" },   # the six stacks
+  { is = "weapon", battery = "domes", at_m = [100, 270], size_m = [20, 20], count = 5, solid = 0.05, ends = "none" },   # five domes, three ventral, two dorsal
+  { is = "weapon", battery = "strips", at_m = [124, 130], size_m = [40, 2], off_m = 65, count = 4, ends = "bow" },   # the wings' leading edges
+  { is = "weapon", battery = "missiles", at_m = [240, 280], size_m = [30, 12], solid = 0.6, ends = "none" },   # 90 cells
+  { is = "radiator", at_m = [130, 230], size_m = [45, 2], off_m = 65, count = 4, solid = 0.5, ends = "aft" },   # the four wings
+  { is = "drive", at_m = [285, 350], size_m = [44, 44], solid = 0.8, ends = "aft" },   # the stern
+]
+
+# ---- BACILLUS --------------------------------------------------------------------------------------
+# ~150 m, four fixed wings stacked in pairs: her class file; stations and sizes est.
+[class.bacillus.damage]
+shape = [
+  { is = "sensor", at_m = [0, 30], size_m = [8, 8], solid = 0.5 },   # a short bow truss
+  { is = "weapon", battery = "main", at_m = [40, 105], size_m = [10, 5], count = 6, solid = 0.15, ends = "none" },   # six twin turrets
+  { is = "weapon", battery = "optical", at_m = [50, 54], size_m = [18, 1.5], off_m = 22, count = 4, ends = "bow" },   # the strips
+  { is = "weapon", battery = "missiles", at_m = [100, 115], size_m = [14, 8], solid = 0.6, ends = "none" },   # her cells
+  { is = "radiator", at_m = [55, 110], size_m = [20, 1.5], off_m = 22, count = 4, solid = 0.25 },   # the four wings, fixed: a delta half a box, one of a pair behind the other
+  { is = "drive", at_m = [128, 150], size_m = [26, 26], ends = "aft" },   # the stern
+]
+
+# ---- COCCINELLA ------------------------------------------------------------------------------------
+# 210 m, 180 m across her closed covers: CLASS COCCINELLA MOLLITRIX; the simulation's hull is narrower; stations and sizes est.
+[class.coccinella.damage]
+shape = [
+  { is = "sensor", at_m = [0, 25], size_m = [10, 10], solid = 0.5 },   # the head
+  { is = "weapon", battery = "optical", at_m = [30, 180], size_m = [4, 4], count = 20, solid = 0.05 },   # twenty loose panels over her
+  { is = "radiator", at_m = [35, 185], size_m = [40, 10], off_m = 25, count = 2, solid = 0.25 },   # the covers and hindwings: taken thin, as the hull she is hit by is narrower than they are
+  { is = "drive", at_m = [185, 210], size_m = [32, 32], ends = "aft" },   # the stern
+]
+
+# ---- DRYAD -----------------------------------------------------------------------------------------
+# 200 m, truss to 35, citadel 35 to 185 (her [layout]); no wings stated; sizes est.
+[class.dryad.damage]
+shape = [
+  { is = "sensor", at_m = [0, 35], size_m = [12, 12], solid = 0.5 },   # the bow truss
+  { is = "weapon", battery = "spinal", at_m = [35, 185], size_m = [5, 5], count = 2, solid = 0.6, ends = "bow" },   # the stacks
+  { is = "weapon", battery = "main", at_m = [82, 128], size_m = [18, 7], solid = 0.6, ends = "none" },   # 4 turrets
+  { is = "radiator", at_m = [55, 165], size_m = [12, 3], count = 2, solid = 0.5, ends = "none" },   # her rads, along the hull: where they lie is not stated
+  { is = "drive", at_m = [185, 200], size_m = [30, 30], solid = 0.9, ends = "aft" },   # the stern
+]
+
+# ---- HOLZWEIBER ------------------------------------------------------------------------------------
+# 300 m, truss to 75, citadel 75 to 225 (her [layout]); no wings stated; sizes est.
+[class.holzweiber.damage]
+shape = [
+  { is = "sensor", at_m = [0, 75], size_m = [12, 12], solid = 0.5 },   # the bow truss
+  { is = "weapon", battery = "spinal", at_m = [75, 225], size_m = [5, 5], count = 2, solid = 0.6, ends = "bow" },   # the stacks
+  { is = "weapon", battery = "main", at_m = [112, 158], size_m = [18, 7], solid = 0.6, ends = "none" },   # 4 turrets
+  { is = "weapon", battery = "optical", at_m = [80, 140], size_m = [3, 3], count = 2, solid = 0.5, ends = "none" },   # her strips, along the hull
+  { is = "weapon", battery = "blisters", at_m = [85, 215], size_m = [14, 14], count = 2, solid = 0.06, ends = "none" },   # her domes
+  { is = "radiator", at_m = [95, 205], size_m = [12, 3], count = 2, solid = 0.5, ends = "none" },   # her rads, along the hull: where they lie is not stated
+  { is = "drive", at_m = [225, 300], size_m = [40, 40], solid = 0.9, ends = "aft" },   # the stern
+]
+
+# ---- PAPILION --------------------------------------------------------------------------------------
+# 390 m, citadel 100 to 300, stern and drive 90 m, a sensor truss at the bow and each wingtip: CLASS PAPILION VENATRIX; sizes est.
+[class.papilion.damage]
+shape = [
+  { is = "sensor", at_m = [0, 100], size_m = [14, 14], solid = 0.5 },   # the bow sensor truss, open
+  { is = "sensor", at_m = [130, 142], size_m = [4, 4], off_m = 68, count = 2 },   # the forewings' tip trusses
+  { is = "sensor", at_m = [215, 227], size_m = [4, 4], off_m = 60, count = 2 },   # the hindwings'
+  { is = "weapon", battery = "spinal", at_m = [110, 300], size_m = [5, 5], count = 2, solid = 0.7, ends = "bow" },   # the two stacks' bores and feeds
+  { is = "weapon", battery = "main", at_m = [143, 211], size_m = [22, 8], count = 3, solid = 0.3, ends = "none" },   # the dorsal mounts
+  { is = "weapon", battery = "main", at_m = [153, 195], size_m = [22, 8], count = 2, solid = 0.35, ends = "none" },   # the ventral
+  { is = "weapon", battery = "optical", at_m = [124, 132], size_m = [40, 3], off_m = 50, count = 2, ends = "bow" },   # the forewings' leading edges
+  { is = "radiator", at_m = [130, 200], size_m = [36, 2], off_m = 50, count = 2, solid = 0.5, ends = "none" },   # the forewings
+  { is = "radiator", at_m = [200, 270], size_m = [30, 2], off_m = 50, count = 2, solid = 0.5, ends = "aft" },   # the hindwings and mane, covered head-on
+  { is = "drive", at_m = [300, 390], size_m = [44, 44], solid = 0.8, ends = "aft" },   # the stern and drive section
+]
+
+# ---- PHALAENA --------------------------------------------------------------------------------------
+# 240 m, citadel 70 to 220, stern 20 m, the truss 70 m: CLASS PHALAENA SPECULATRIX; sizes est.
+[class.phalaena.damage]
+shape = [
+  { is = "sensor", at_m = [0, 70], size_m = [14, 14], solid = 0.5 },   # the bow sensor truss, open
+  { is = "sensor", at_m = [100, 108], size_m = [4, 4], off_m = 38, count = 2 },   # the wingtips
+  { is = "weapon", battery = "spinal", at_m = [70, 220], size_m = [3, 3], count = 4, solid = 0.5, ends = "bow" },   # the four stacks
+  { is = "weapon", battery = "main", at_m = [112, 160], size_m = [12, 6], count = 4, solid = 0.25, ends = "none" },   # two turrets dorsal, two ventral
+  { is = "weapon", battery = "optical", at_m = [90, 96], size_m = [22, 2], off_m = 30, count = 2, ends = "bow" },   # the wings' leading edges
+  { is = "radiator", at_m = [95, 195], size_m = [22, 2], off_m = 30, count = 2, solid = 0.5, ends = "aft" },   # the wings and mane, covered head-on
+  { is = "drive", at_m = [220, 240], size_m = [32, 32], ends = "aft" },   # the stern
+]
+
+# ---- SALTICIDAE ------------------------------------------------------------------------------------
+# ~150 m, eight fixed wings in an X from both ends: her class file; stations and sizes est.
+[class.salticidae.damage]
+shape = [
+  { is = "sensor", at_m = [0, 20], size_m = [10, 10], solid = 0.5 },   # the bow masts
+  { is = "sensor", at_m = [68, 82], size_m = [8, 8], off_m = 28, count = 2 },   # the two telescopes, port and starboard
+  { is = "weapon", battery = "domes", at_m = [45, 105], size_m = [14, 14], count = 4, solid = 0.1, ends = "none" },   # four domes
+  { is = "weapon", battery = "strips", at_m = [20, 24], size_m = [20, 1.5], off_m = 26, count = 6, solid = 0.5, ends = "bow" },   # six pairs of strips, over the wings
+  { is = "weapon", battery = "missiles", at_m = [85, 110], size_m = [16, 8], solid = 0.6, ends = "none" },   # 84 cells
+  { is = "radiator", at_m = [10, 50], size_m = [20, 1.5], off_m = 26, count = 4, solid = 0.5 },   # the forward four wings
+  { is = "radiator", at_m = [95, 135], size_m = [20, 1.5], off_m = 26, count = 4, solid = 0.5 },   # the after four
+  { is = "drive", at_m = [130, 150], size_m = [30, 30], ends = "aft" },   # the stern
+]
+
+# ---- YGGDRASIL -------------------------------------------------------------------------------------
+# 350 m, truss to 86, citadel 86 to 264 (her [layout]); no wings stated; sizes est.
+[class.yggdrasil.damage]
+shape = [
+  { is = "sensor", at_m = [0, 86], size_m = [12, 12], solid = 0.5 },   # the bow truss
+  { is = "weapon", battery = "spinal", at_m = [86, 264], size_m = [5, 5], count = 2, solid = 0.6, ends = "bow" },   # the stacks
+  { is = "weapon", battery = "main", at_m = [142, 186], size_m = [18, 7], solid = 0.6, ends = "none" },   # 4 turrets
+  { is = "weapon", battery = "domes", at_m = [96, 254], size_m = [14, 14], count = 2, solid = 0.06, ends = "none" },   # her domes
+  { is = "weapon", battery = "horizon", at_m = [91, 151], size_m = [3, 3], count = 4, solid = 0.5, ends = "none" },   # her strips, along the hull
+  { is = "radiator", at_m = [106, 244], size_m = [12, 3], count = 2, solid = 0.5, ends = "none" },   # her rads, along the hull: where they lie is not stated
+  { is = "drive", at_m = [264, 350], size_m = [40, 40], solid = 0.9, ends = "aft" },   # the stern
+]

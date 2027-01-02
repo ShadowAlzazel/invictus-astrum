@@ -219,7 +219,7 @@ class CombatBook:
                  for sid, spec in zip(fleet.c.ids[: fleet.c.n], fleet.c.spec[: fleet.c.n])]
         self.systems = Systems(fleet, self.weapons, rads, [c for c, _ in cares])
         self.systems.tiers = [t for _, t in cares]
-        self.harm = Damage(fleet, registry, self.systems)
+        self.harm = Damage(fleet, registry, self.systems, self.hulls)
         self.log: list[Event] = []                       # by time
         self._mine: dict[int, list[Event]] = {}          # each ship's shots, by time
         self._shots: dict[tuple, list[float]] = {}       # (ship, weapon id): when it fired, in order
@@ -414,8 +414,10 @@ class CombatBook:
         axis = (tx if math.isfinite(tx) else 0.0, ty if math.isfinite(ty) else 0.0, tz if math.isfinite(tz) else 0.0)
         sizes = salvo.presented(hull, axis, los, bool(cold[1] > 0.5), self.size_k)
         rng = np.random.default_rng(salvo.seed(fleet.scenario.id if fleet.scenario else "", fleet.c.ids[i], w.id, f"{t:.3f}"))
-        return salvo.fire(w.stack, w.salvo_channels, d, self.aim[i] * self.harm.aim_factor(i, t), sizes, self.rules, rng,
-                          salvo.offset(at, (ax, ay, az), axis, los), salvos)
+        out = salvo.fire(w.stack, w.salvo_channels, d, self.aim[i] * self.harm.aim_factor(i, t), sizes, self.rules, rng,
+                         salvo.offset(at, (ax, ay, az), axis, los), salvos)
+        out["off_bow_deg"] = off_bow(axis, los)
+        return out
 
     def _add(self, ev: Event, w: Weapon | None = None) -> None:
         if not self.log or ev.t >= self.log[-1].t:
@@ -558,6 +560,16 @@ class CombatBook:
                 "hp": hp if np.isfinite(hp) else None, "destroyed": bool(self.harm.destroyed(fleet, i)),
                 "disabled": bool(i < len(self.weapons) and self.systems.disabled(i)), "weapons": weapons,
                 "systems": self.systems.state(i) if i < len(self.weapons) else {}, "last": last}
+
+
+def off_bow(axis, los) -> float:
+    """How far off her bow (her hull along axis) a shooter stands (los: unit, shooter to her): 0 dead
+    ahead, 180 astern; abeam where her heading is not known."""
+    n = math.sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2])
+    if n < 0.5:
+        return 90.0
+    c = -(axis[0] * los[0] + axis[1] * los[1] + axis[2] * los[2]) / n
+    return math.degrees(math.acos(max(-1.0, min(1.0, c))))
 
 
 def _told(e: Event) -> bool:

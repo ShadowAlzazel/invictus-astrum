@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import salvo
+from .shape import DEFAULT_LENGTH_M, Shape
 from .systems import DAMAGED, DESTROYED, DISABLED, Care
 
 TIERS = (DESTROYED, DISABLED, DAMAGED)
@@ -51,11 +52,33 @@ def salvo_lost(r: dict, open_mjm2: float, citadel: float) -> float:
     return r["pulse_mj"] * min(1.0, r["fluence_mjm2"] / open_mjm2) * ((r["hits"] - r["citadel"]) + citadel * r["citadel"])
 
 
+def shape_of(sc, hull, rules_damage: dict) -> Shape | None:
+    """A class's parts: her own, else the rules' drawn out to her length."""
+    if hull is None:
+        return None
+    own = (sc.doc.get("damage") or {}).get("shape")
+    at = (sc.doc.get("layout") or {}).get("citadel_m")
+    at = tuple(at) if isinstance(at, list) and len(at) == 2 else None
+    if own:
+        return Shape(own, hull, at)
+    return Shape(rules_damage.get("shape") or [], hull, at, hull.length_m / DEFAULT_LENGTH_M)
+
+
+def _lands(shares: dict | None, n: int, rng) -> list[tuple]:
+    """The parts n channels land on (those on none left out)."""
+    if not shares:
+        return []
+    cdf = np.cumsum(list(shares.values()))
+    got = np.searchsorted(cdf, rng.random(int(n)), side="right")
+    parts = list(shares)
+    return [parts[g] for g in got.tolist() if g < len(parts)]
+
+
 class Damage:
     """A fleet's damage model: each row's hit points (inf for what cannot be hit: a formation's
     lead, a ship with no class), the figures a hit is weighed by, and her systems."""
 
-    def __init__(self, fleet, registry, systems):
+    def __init__(self, fleet, registry, systems, hulls: list):
         rules = getattr(registry, "rules", None)
         d = dict(getattr(rules, "damage", {}) or {})
         classes = getattr(registry, "classes", {}) or {}
@@ -65,10 +88,12 @@ class Damage:
         self.tiers = {k: {s: _num(v, np.inf) for s, v in (t or {}).items() if s in TIERS}
                       for k, t in (d.get("systems") or {}).items()}
         self.tiers_of = getattr(systems, "tiers", None) or []        # each row's (her class's), else these
-        self.share = {part: {k: _num(v, 0.0) for k, v in (sh or {}).items() if k in self.tiers}
-                      for part, sh in (d.get("share") or {}).items()}
-        self._land_share = None
-        self._land_table: dict = {}
+        contacts = getattr(getattr(fleet, "scenario", None), "contacts", {}) or {}
+        leans = {k: tuple((kind, _num(x, 1.0)) for kind, x in (v or {}).items() if kind in self.tiers)
+                 for k, v in (d.get("spread") or {}).items()}
+        self.shape: list[Shape | None] = []              # by row: her class's parts
+        self.lean: list[tuple] = []                      # by row: how her own aim leans among a target's
+        made: dict = {}
         light = d.get("light") or {}
         self.dazzle_aim = _num(light.get("dazzle_aim"), 1.25)
         self.radiator_held = _num(light.get("radiator_mjm2"), 1.2)
@@ -77,6 +102,11 @@ class Damage:
             sc = classes.get(getattr(spec, "class_id", None))
             if sc is not None:
                 self.hp[i], self.citadel[i] = hp_of(rules, sc), citadel_of(rules, sc)
+                if sc.id not in made:
+                    made[sc.id] = shape_of(sc, hulls[i], d)
+            self.shape.append(made.get(sc.id) if sc is not None else None)
+            own = getattr(contacts.get(fleet.c.ids[i]), "spread", None) or ((sc.doc.get("damage") or {}).get("spread") if sc is not None else None)
+            self.lean.append(leans.get(own, ()))
 
     def aim_factor(self, i: int, t: float) -> float:
         """What her aim error is multiplied by at t."""
@@ -112,15 +142,15 @@ class Damage:
             lost = salvo_lost(r, self.open_mjm2, self.citadel[j])
             nh, nc = r["hits"] - r["citadel"], r["citadel"]
             if nh > 0 or nc > 0:
-                cold = bool(c.cold[j])
+                shares = self.shares(ev.ship, j, r.get("off_bow_deg", 90.0), bool(c.cold[j]))
                 for part, n in (("hull", nh), ("citadel", nc)):
                     if n <= 0:
                         continue
-                    for kind in self._lands(part, n, get_rng(), cold):
+                    for kind, battery in _lands(shares.get(part), n, get_rng()):
                         state = self.tier(kind, F, j)
                         if state:
                             by = by or f"{c.ids[ev.ship]} {ev.weapon} @{ev.t:.0f}"
-                            took += self._take(fleet, j, kind, state, t, by, get_rng())
+                            took += self._take(fleet, j, kind, state, t, by, get_rng(), battery)
         elif "held_mjm2" in r:
             lost = r["energy_mj"] * min(1.0, r["hull_mjm2"] / self.open_mjm2)
             fx = r.get("effects", ())
@@ -149,28 +179,15 @@ class Damage:
         return {"lost_mj": lost, "systems": [(o.kind, _name(o), o.state) for o in took], "destroyed": destroyed,
                 "disabled": disabled}
 
-    def _lands(self, part: str, n: int, rng, cold: bool) -> list[str]:
-        if self._land_share is not self.share:
-            self._land_share = self.share
-            self._land_table = {}
-            for pt, sh_all in self.share.items():
-                for c in (False, True):
-                    sh = {k: v for k, v in sh_all.items() if not (c and k == "radiator")}
-                    if sh:
-                        p = np.array(list(sh.values()), dtype=float)
-                        cdf = np.cumsum(np.append(p, max(0.0, 1.0 - p.sum())))
-                        cdf[-1] = 1.0
-                        self._land_table[(pt, c)] = (tuple(sh), cdf)
-        entry = self._land_table.get((part, cold))
-        if n <= 0 or entry is None:
-            return []
-        kinds, cdf = entry
-        k = len(kinds)
-        got = np.searchsorted(cdf, rng.random(int(n)), side="right")
-        return [kinds[g] for g in got.tolist() if g < k]
+    def shares(self, i: int, j: int, off_bow_deg: float, cold: bool) -> dict:
+        """Where i's channels land on j, seen from off_bow_deg off her bow (Shape.shares)."""
+        sh = self.shape[j]
+        return sh.shares(off_bow_deg, cold, self.lean[i]) if sh is not None else {}
 
-    def _take(self, fleet, j: int, kind: str, state: str, t: float, by: str, rng) -> list:
+    def _take(self, fleet, j: int, kind: str, state: str, t: float, by: str, rng, battery: str | None = None) -> list:
         ops = self.systems.operational(j, kind)
+        if battery is not None:
+            ops = [w for w in ops if w.id == battery]
         if not ops:
             return []
         key = ops[int(rng.integers(len(ops)))]

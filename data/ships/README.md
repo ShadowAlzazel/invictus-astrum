@@ -114,7 +114,7 @@ pairs = 1
 [endurance]                           # thermal_store_tj, cold_h = {...}, notes
 [combat]  [tending]  [[sensor]]  [history]
 
-[damage]                              # what a hit does to her: hp_mj, citadel_factor, spread, [damage.share],
+[damage]                              # what a hit does to her: hp_mj, citadel_factor, spread, shape (where her parts lie),
                                       # [damage.systems.KIND]; stated here only where canon (a radiator count)
 ```
 
@@ -122,6 +122,11 @@ Her crew is `[hull] complement`. Figures not yet canon live in `prototype.toml`,
 files and `rules.toml` (`[class.ID...]`, `[rules...]`): whatever a class file states wins, the
 registry marks the rest *Prototype* (and lists it on the Open tab), and deleting the file leaves
 canon only. Its own header says what each `[damage]` key is.
+
+Where a hit lands is `shapes.toml`, laid under them the same way: each class's parts as boxes
+(stations, sizes) and how a shooter's aim leans (the Incapacitator's 4 times on drives). Change a
+figure, run `python tools/where_hits.py ID` to see each part's share from ahead, abeam and astern,
+and restart the server.
 
 ## What the registry derives
 

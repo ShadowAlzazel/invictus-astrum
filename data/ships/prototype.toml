@@ -9,8 +9,7 @@
 # A class's [damage] (what a hit does to her):
 #   hp_mj           her hull points: hull-opening energy she takes before she is destroyed
 #   citadel_factor  how many times a channel on her citadel counts
-#   spread          where her own hits land among a target's systems ([rules.damage.spread]; a ship may name another)
-#   [damage.share]  her silhouette: of the channels on her hull, and on her citadel, the share each kind takes
+#   spread          where her own hits lean among a target's systems (shapes.toml); a ship may name another
 #   [damage.systems.KIND]  weapon, sensor, drive, radiator: count; fluence (MJ/m² one channel takes one to
 #       each state); hits (channels at that fluence before it goes); damaged ("out", or "degraded": working
 #       at degraded_share); repairable (what her damage control brings back) and repair_s (a rated crew's)
@@ -47,32 +46,11 @@ surrender_at = { value = 1.0, est = true }
 hp_mj = { line = 15000, frigate = 5000, auxiliary = 3000, unrated = 2000, default = 5000, est = true, note = "TEMPORARY: hit points by rate, MJ of hull-opening energy, until survivability is the owner's (docs/COMBAT.md)" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 
-# The share of the channels on her that land on each kind (the rest on her hull and crew alone):
-# on her hull, and on her citadel (her stack and her drive's). TEMPORARY, until a class's silhouette
-# says where each lies.
-[rules.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15 }
-citadel = { weapon = 0.2, drive = 0.2 }
-
-# Where a shooter's hits land among a target's systems: her silhouette's shares (each class's
-# [damage.share]) times her spread's weights, by kind (a kind not named: 1). A class names its own
-# ([damage] spread), a ship may name another (a fleet's unit: spread). Data, not yet read; est.
-[rules.damage.spread.regular]
-label = "Regular: as the silhouette lies"
-
-[rules.damage.spread.incapacitator]
-label = "Incapacitator: laid on the engines"
-drive = { value = 4.0, est = true, note = "TEMPORARY: very high accuracy on drives: she takes out enemy drives (Imoogi's)" }
-
 # ---- AESHNA --------------------------------------------------------------------------------------
 [class.aeshna.damage]
 hp_mj = { value = 15000, est = true, note = "TEMPORARY: the line rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
-
-[class.aeshna.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
 
 [class.aeshna.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
@@ -111,10 +89,6 @@ hp_mj = { value = 2000, est = true, note = "TEMPORARY: the unrated rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
-[class.bacillus.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
-
 [class.bacillus.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
 hits = { value = 1, est = true }
@@ -151,10 +125,6 @@ repair_s = { value = 1800, est = true }
 hp_mj = { value = 2000, est = true, note = "TEMPORARY: the unrated rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
-
-[class.carabidae.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
 
 [class.carabidae.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
@@ -194,10 +164,6 @@ hp_mj = { value = 3000, est = true, note = "TEMPORARY: the auxiliary rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
-[class.coccinella.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
-
 [class.coccinella.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
 hits = { value = 1, est = true }
@@ -235,10 +201,6 @@ repair_s = { value = 900, est = true, note = "a layer swapped for one of her own
 hp_mj = { value = 5000, est = true, note = "TEMPORARY: the frigate rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
-
-[class.dryad.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
 
 [class.dryad.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
@@ -278,10 +240,6 @@ hp_mj = { value = 2000, est = true, note = "TEMPORARY: the unrated rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
-[class.formicinae.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
-
 [class.formicinae.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
 hits = { value = 1, est = true }
@@ -319,10 +277,6 @@ repair_s = { value = 3600, est = true }
 hp_mj = { value = 15000, est = true, note = "TEMPORARY: the line rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
-
-[class.holzweiber.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
 
 [class.holzweiber.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
@@ -362,10 +316,6 @@ hp_mj = { value = 5000, est = true, note = "TEMPORARY: the frigate rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
-[class.kodama.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
-
 [class.kodama.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
 hits = { value = 1, est = true }
@@ -403,10 +353,6 @@ repair_s = { value = 3600, est = true }
 hp_mj = { value = 15000, est = true, note = "TEMPORARY: the line rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
-
-[class.papilion.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
 
 [class.papilion.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
@@ -446,10 +392,6 @@ hp_mj = { value = 5000, est = true, note = "TEMPORARY: the frigate rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
-[class.phalaena.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
-
 [class.phalaena.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
 hits = { value = 1, est = true }
@@ -487,10 +429,6 @@ repair_s = { value = 1800, est = true }
 hp_mj = { value = 2000, est = true, note = "TEMPORARY: the unrated rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
-
-[class.popocatepetl.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
 
 [class.popocatepetl.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
@@ -530,10 +468,6 @@ hp_mj = { value = 5000, est = true, note = "TEMPORARY: the frigate rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
-[class.salticidae.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
-
 [class.salticidae.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
 hits = { value = 1, est = true }
@@ -570,10 +504,6 @@ repair_s = { value = 1800, est = true }
 hp_mj = { value = 3000, est = true, note = "TEMPORARY: the auxiliary rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
-
-[class.tarantulae.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
 
 [class.tarantulae.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }
@@ -612,10 +542,6 @@ repair_s = { value = 3600, est = true }
 hp_mj = { value = 15000, est = true, note = "TEMPORARY: the line rate's" }
 citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
-
-[class.yggdrasil.damage.share]
-hull = { sensor = 0.08, weapon = 0.06, radiator = 0.15, est = true }
-citadel = { weapon = 0.2, drive = 0.2, est = true }
 
 [class.yggdrasil.damage.systems.weapon]
 fluence = { damaged = 0.075, disabled = 25.0, destroyed = 82.7 }

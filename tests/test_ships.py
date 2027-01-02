@@ -343,7 +343,7 @@ def test_every_class_states_what_a_hit_does_to_her(reg):
     for cid, sc in reg.classes.items():
         d = sc.doc["damage"]
         assert d["spread"] in spreads, cid
-        assert set(d["systems"]) == {"weapon", "sensor", "drive", "radiator"} and set(d["share"]) == {"hull", "citadel"}, cid
+        assert set(d["systems"]) == {"weapon", "sensor", "drive", "radiator"}, cid
     rad = reg.classes["papilion"].doc["damage"]["systems"]["radiator"]
     assert rad["hits"]["value"] > 1 and "disabled" in rad["repairable"]
 
@@ -354,24 +354,26 @@ def test_a_bad_damage_table_is_found(reg):
     doc["damage"]["spread"] = "nowhere"
     doc["damage"]["systems"]["radiator"]["fluence"] = {"damaged": 5.0, "destroyed": 1.0}
     doc["damage"]["systems"]["hull"] = {"fluence": {"damaged": 1.0}}
-    doc["damage"]["share"]["hull"]["sensor"] = 0.9
+    doc["damage"]["shape"][0]["at_m"] = [0, 900]
+    doc["damage"]["shape"] = [p for p in doc["damage"]["shape"] if p.get("battery") != "spinal"]
     got = " ".join(str(f) for f in build_class(doc, reg.rules, reg.armoury, drives=reg.drives).findings)
-    for x in ("spread is one of", "each worse state", "not one of", "together at most 1"):
+    for x in ("spread is one of", "each worse state", "not one of", "past her 240 m", "no part is her battery 'spinal'"):
         assert x in got, x
 
 
 def test_prototype_figures_lie_under_the_canon(tmp_path):
-    """data/ships/prototype.toml."""
+    """data/ships/prototype.toml and shapes.toml."""
     import shutil
-    from astrum.ships import PROTOTYPE, class_detail
+    from astrum.ships import PROTOTYPE, SHAPES, class_detail
     reg = ShipRegistry.load(ROOT / "data" / "ships")
-    assert reg.prototype["file"] == f"data/ships/{PROTOTYPE}" and "damage.hp_mj" in reg.prototype["rules"]
+    assert reg.prototype["file"] == f"data/ships/{PROTOTYPE}, data/ships/{SHAPES}" and "damage.hp_mj" in reg.prototype["rules"]
     assert reg.classes["salticidae"].doc["damage"]["systems"]["radiator"]["count"] == 8
     assert "damage.systems.radiator.hits" in reg.prototype["classes"]["salticidae"]
     assert "damage.systems.radiator.count" not in reg.prototype["classes"]["salticidae"]
     assert class_detail(reg, reg.classes["phalaena"])["prototype"] == ["damage"]
     shutil.copytree(ROOT / "data" / "ships", tmp_path / "ships")
     (tmp_path / "ships" / PROTOTYPE).unlink()
+    (tmp_path / "ships" / SHAPES).unlink()
     bare = ShipRegistry.load(tmp_path / "ships")
     assert bare.ok and bare.prototype["file"] is None and "damage" not in bare.classes["phalaena"].doc
     assert bare.classes["salticidae"].doc["damage"]["systems"]["radiator"]["count"] == 8

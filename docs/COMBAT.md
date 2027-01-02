@@ -260,9 +260,8 @@ takes before she is destroyed, by her rate (TEMPORARY: line 15,000 MJ, frigate 5
 off the energy it put on her at the share of what opens a woven hull (82.7 MJ/m², §8) its fluence
 reaches, a citadel hit twice (TEMPORARY), light its energy on her hull at its open-loop fluence.
 And her systems (`astrum/systems.py`): her batteries, her sensor mounts, her drive, her radiators
-(two, est.). Each channel on her lands on one kind of them, or on none, by the share of her each
-takes (`[damage.share]`, TEMPORARY: on her hull a mast 8%, a battery 6%, a radiator 15% with her
-wings spread; on her citadel her stack 20%, her drive 20%); one of that kind, drawn, goes to the
+(two, est.). Each channel on her lands on one of her parts, or on none, by how much of her that part shows
+to the shooter (3a, below); the battery there, or one of that kind, drawn, goes to the
 state its fluence reaches (`[damage.systems]`: a battery or her drive damaged at 0.075 MJ/m², where
 electronics are ruined, disabled at 25, destroyed at 82.7; her drive, at her rear, damaged at 25,
 disabled at 82.7, destroyed at 165.4, est.; a mast destroyed at 2.91, damaged at 0.075; a radiator
@@ -286,6 +285,28 @@ Every change is a dated record, so a re-fly from a moment sets them back and mak
 lists come back in their order, the AI's moments are kept as facts (when it ran, when it is next
 due, which rows it held fine) and a station ship's samples are drawn per grid step, so a replay
 cuts and draws the same.
+
+**3a, where a hit lands** (`astrum/shape.py`, `data/ships/shapes.toml`): her parts are boxes, each with
+its stations from the bow and its size. What a box shows to a shooter, over the area the salvo sees
+of her hull or citadel, is its share of the channels there; her roll is not flown, so a box is taken
+as seen from every side about her axis alike. Bow on she hides her drive, astern she bares it.
+Folded wings are not hit. The shooter's own aim leans on top: an Incapacitator's channels find a
+drive four times as often (`[rules.damage.spread]`, est.). Stations are the canon's where a class
+gives them and est. where not; a class with no shape of its own takes the rules', drawn out to her
+length. `python tools/where_hits.py ID` prints the shares.
+
+| PHALAENA, % of the channels | before, any bearing | ahead | abeam | astern |
+|---|---|---|---|---|
+| on her citadel: drive | 20 | 0 | 0 | 52 |
+| on her citadel: batteries | 20 | 1 | 29 | 0 |
+| on her hull: drive | 0 | 0 | 9 | 0 |
+| on her hull: radiators | 15 | 0 | 17 | 1 |
+| on her hull: sensors | 8 | 1 | 8 | 1 |
+
+| Venus, 72 h, mean of six starts | ours out, before | after | raiders out, before | after |
+|---|---|---|---|---|
+| LF-1 (11) | 1.2 | 0.3 | 9.7 | 10.0 |
+| TF-2 (44) | 3.5 | 3.0 | 9.2 | 9.0 |
 
 **The spine's reach.** A stack fires out to its farthest rated reach (TELVM §3.7: a LINE stack
 100,000 km, a PICKET 49,800), where a few channels in a hundred still land and ruin what they land
@@ -375,10 +396,9 @@ the field or only at a base, and what a towed ship's own drive may do.
 
 The owner's to give (each also in `docs/OPEN-ITEMS.md`, with the answers given):
 
-- Where a hit lands: her silhouette and her attitude (basic shapes, as a class's layout gives
-  them), in place of the shares by kind; her crew (§8.2: a beam kills the people it crosses long
-  before it opens the hull) and prompt upset (§8.5). The hit points, the shares, the citadel's
-  factor are TEMPORARY; radiators are her class's ([damage.systems.radiator] count).
+- Her crew (§8.2: a beam kills the people it crosses long before it opens the hull) and prompt
+  upset (§8.5), with C8; light on her radiators by her angle. The hit points, the est. stations and
+  sizes (`data/ships/shapes.toml`), the citadel's factor are TEMPORARY; radiators are her class's ([damage.systems.radiator] count).
 - What a hit does is her class's (data/ships/README.md, `[damage]`), read by the simulation: her
   hit points and citadel factor; per kind of system, the fluence each state is reached at, how many
   channels take it (hits), whether damaged is out or degraded (her drive at half thrust, a radiator
@@ -388,8 +408,7 @@ The owner's to give (each also in `docs/OPEN-ITEMS.md`, with the answers given):
   fractal copper fins) take eight hits, and their crews bring them back even from disabled.
   Destroyed is not hers to repair, nor anything of a wreck's: salvage and a tender's, to come. A
   silenced ship her side passed over is a target again once her crew has a battery back. Still in
-  the data and not yet read: the shooter's spread and the silhouette's shares (the rules' stand),
-  the crew tiers' detection threshold and morale.
+  the data and not yet read: the crew tiers' detection threshold and morale.
 - The wreck rule (blind and no radiators is out) with a heated window counting as blind.
 - An attack-move flies one of two profiles. Standing orders (keep station): turn-to-fire, slewing
   onto the target for a shot off the aim without dropping her course (Reckless Ahead: the stack held

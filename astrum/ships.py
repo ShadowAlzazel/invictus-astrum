@@ -8,12 +8,14 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import shape
 from .armoury import PD_RANGES_KM, Armoury
 from .drives import Catalogue, block_figures, store_figures
 from .model import Finding
 
 BLANK = "—"
 PROTOTYPE = "prototype.toml"      # figures to play with, not canon: laid under the class files and the rules
+SHAPES = "shapes.toml"            # where each class's parts lie, laid under them too
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 TIER_ORDER = ("green", "rated", "experienced", "veteran", "exceptional")       # worst aim to best
 
@@ -678,23 +680,21 @@ def _drive(sc: ShipClass, doc: dict, rules: ShipRules, cat: Catalogue, f: list[F
     sc.drive = out
 
 
-def _damage(d: dict, rules: ShipRules, where: str, f: list[Finding]) -> None:
+def _damage(doc: dict, rules: ShipRules, where: str, f: list[Finding]) -> None:
+    d = doc["damage"]
     w = f"{where} [damage]"
-    for k in set(d) - {"hp_mj", "citadel_factor", "spread", "share", "systems"}:
+    for k in set(d) - {"hp_mj", "citadel_factor", "spread", "shape", "systems"}:
         f.append(Finding("error", w, f"unknown key {k!r}"))
     quantity(d.get("hp_mj"), f"{w} hp_mj", f)
     quantity(d.get("citadel_factor"), f"{w} citadel_factor", f)
     spreads = (rules.damage.get("spread") or {})
     if "spread" in d and d["spread"] not in spreads:
-        f.append(Finding("error", w, f"spread is one of {list(spreads)} (rules.toml [damage.spread])"))
+        f.append(Finding("error", w, f"spread is one of {list(spreads)} (shapes.toml [rules.damage.spread])"))
     num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
-    for part, sh in (d.get("share") or {}).items():
-        kinds = {k: v for k, v in sh.items() if k not in META}
-        if part not in ("hull", "citadel"):
-            f.append(Finding("error", w, f"share: {part!r} is not hull or citadel"))
-        bad = [k for k, v in kinds.items() if k not in DAMAGE_KINDS or not num(v) or v < 0]
-        if bad or sum(v for v in kinds.values() if num(v)) > 1:
-            f.append(Finding("error", w, f"share.{part}: a share (0 to 1, together at most 1) of each of {list(DAMAGE_KINDS)}"))
+    if "shape" in d:
+        length = quantity((doc.get("hull") or {}).get("length_m"), where, [])
+        guns = {str(b.get("id") or n) for n, b in enumerate(doc.get("battery") or ()) if "sensor" not in b}
+        f += [Finding("error", w, x) for x in shape.check(d["shape"], length.hi if isinstance(length, Q) else None, guns)]
     for kind, s in (d.get("systems") or {}).items():
         at = f"{w} systems.{kind}"
         if kind not in DAMAGE_KINDS:
@@ -727,7 +727,7 @@ def build_class(doc: dict, rules: ShipRules, arm: Armoury, source: str = "",
     for k in set(c) - CLASS_KEYS:
         f.append(Finding("error", where, f"[class] {k!r} is now {MOVED[k]}" if k in MOVED else f"[class] unknown key {k!r}"))
     if "damage" in doc:
-        _damage(doc["damage"], rules, where, f)
+        _damage(doc, rules, where, f)
     terms = c.get("terms")
     if terms is not None and not (isinstance(terms, list) and all(isinstance(x, str) for x in terms)):
         f.append(Finding("error", where, '[class] terms is a list of what she is called: ["heavy frigate", "multi-role destroyer"]'))
@@ -873,22 +873,27 @@ class ShipRegistry:
     drives: Catalogue
     classes: dict[str, ShipClass]
     findings: list[Finding]
-    prototype: dict = field(default_factory=dict)   # what came from PROTOTYPE: {file, rules: [paths], classes: {id: [paths]}}
+    prototype: dict = field(default_factory=dict)   # what came from PROTOTYPE and SHAPES: {file, rules: [paths], classes: {id: [paths]}}
 
     @staticmethod
     def load(folder: str | Path) -> "ShipRegistry":
         folder = Path(folder)
         findings: list[Finding] = []
-        proto = {}
-        if (folder / PROTOTYPE).exists():
+        proto, laid = {}, []
+        for name in (PROTOTYPE, SHAPES):
+            if not (folder / name).exists():
+                continue
             try:
-                with (folder / PROTOTYPE).open("rb") as f:
-                    proto = tomllib.load(f)
+                with (folder / name).open("rb") as f:
+                    got = tomllib.load(f)
             except tomllib.TOMLDecodeError as e:
-                findings.append(Finding("error", PROTOTYPE, str(e)))
-        for k in set(proto) - {"rules", "class"}:
-            findings.append(Finding("error", PROTOTYPE, f"unknown section [{k}]: [rules...] or [class.ID...]"))
-        taken = {"file": f"data/ships/{PROTOTYPE}" if proto else None, "rules": [], "classes": {}}
+                findings.append(Finding("error", name, str(e)))
+                continue
+            for k in set(got) - {"rules", "class"}:
+                findings.append(Finding("error", name, f"unknown section [{k}]: [rules...] or [class.ID...]"))
+            proto = _under(got, proto, "", [])
+            laid.append(f"data/ships/{name}")
+        taken = {"file": ", ".join(laid) or None, "rules": [], "classes": {}}
         rules = ShipRules.load(folder / "rules.toml", proto.get("rules"), taken["rules"])
         try:
             armoury = Armoury.load(folder)
@@ -926,7 +931,7 @@ class ShipRegistry:
                 sc.findings.append(Finding("error", sc.id, f"successor_of names unknown class {succ!r}"))
             findings += sc.findings
         for cid in set(proto.get("class") or {}) - set(classes):
-            findings.append(Finding("error", PROTOTYPE, f"[class.{cid}]: no such class"))
+            findings.append(Finding("error", taken["file"], f"[class.{cid}]: no such class"))
         return ShipRegistry(rules, armoury, drives, classes, findings, taken)
 
     @property

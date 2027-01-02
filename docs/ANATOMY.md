@@ -69,7 +69,7 @@ Each block has one way in and one way out, so any can move to a process of its o
 | **Sensing** | `signature`, `detect` (`Sweeper`), `relay` | the timeline's minute samples | each side's sightings, as they reach its flagship |
 | **Pictures** | `picture`, `pictures` (`SidePicture`), `encode`, `switches` | the timeline and a side's sightings | a side's picture: for the map (JSON), for the AI (arrays) |
 | **Ship AI** | `ai`, `shipai/overseer`, `shipai/captain`, `shipai/minerva`, `shipai/view` | a side's picture at the flight's front edge | orders, through the order book (source `ai`) |
-| **Combat** | `combat` (`CombatBook`), `salvo`, `optics`, `damage`, `systems`, `known` | fire orders at their moment | the log of shots; each ship's systems by state; wrecks |
+| **Combat** | `combat` (`CombatBook`), `salvo`, `optics`, `damage`, `systems`, `shape`, `known` | fire orders at their moment | the log of shots; each ship's systems by state; wrecks |
 | **Server** | `app`, `accounts`, `lobby`, `gate`, `simhost`, `display`, `workshop` | HTTP and sockets | pictures, answers |
 
 The flight waits on nothing added after it. The AI runs *as* a step of the flight (the front
@@ -101,7 +101,7 @@ them.
 | `factions` | Who a unit belongs to, its head and owner, and what classes its side can make out. |
 | `level` | A level (a clock and its systems) and its `Clock`. |
 | `profiles` | Combat profiles: the shared ones and each commander's own. |
-| `ships` | The ship registry: class files laid over `prototype.toml`, quantities, derived figures, findings. |
+| `ships` | The ship registry: class files laid over `prototype.toml` and `shapes.toml`, quantities, derived figures, findings. |
 | `armoury` | What an assembly does, from its parts (TORMENTA's parts, TELVM's assemblies). |
 | `drives` | From a drive pattern to the four figures the flight reads. |
 | `entity` | `ShipSpec` (what the flight reads of a class), `Ship` and the rocket's arithmetic. |
@@ -146,6 +146,7 @@ them.
 | `combat` | The combat book: each ship's weapons, the log of shots, fire resolved by mount (`RESOLVE`), repair as the fleet flies (`mend`). |
 | `salvo` | A stack's salvo: each channel's spot (TORMENTA §4.7), the pattern about her aim (TELVM §1.3), hits on the presented silhouette. |
 | `optics` | An optical battery's dwell (TORMENTA §6): spot, dilution on a hull, closed loop on hot structure, dazzle. |
+| `shape` | Her parts as boxes, and the share of the channels each takes from where the shooter stands. |
 | `damage` | What a hit does: hit points, the citadel's factor, which system a channel lands on and to what state. |
 | `systems` | A ship's systems in lists by state; care by kind (hits, degrades, repair); every change a dated record a re-fly undoes. |
 
@@ -181,8 +182,8 @@ What the code computes from the canon, in one place.
 - **Light** (`optics`): powers add, each spot its own; on a hull the beam wanders over θR, so its
   power spreads over max(d, θR); on hot structure or a sensor looking back, the loop closes.
 - **Damage** (`damage`): a hit takes off the energy it put on her at the share of what opens a
-  woven hull (82.7 MJ/m²) its fluence reaches; a channel lands on a system by the share of her each
-  kind takes, to the state its fluence reaches (`[damage.systems]`).
+  woven hull (82.7 MJ/m²) its fluence reaches; a channel lands on a part by what it shows of
+  itself to the shooter (`shape`: boxes, `data/ships/shapes.toml`), to the state its fluence reaches (`[damage.systems]`).
 - **The relay** (`relay`): between leaders, and from a Vigil to the flagship, at `fast`·c; any
   other ship to her leader at `slow`·c, or through the nearest Vigil if sooner.
 
@@ -227,7 +228,7 @@ web/src/              the browser
                       .menu-rail, .rise (docs/UI.md); lib/Backdrop.svelte and lib/scramble.js the menus'
 data/
   systems/            stellar systems (README)
-  ships/              rules, parts, assemblies, drives, prototype.toml, classes/ (README)
+  ships/              rules, parts, assemblies, drives, prototype.toml, shapes.toml (where her parts lie), classes/ (README)
   fleets/             fleets and their units (README)
   scenarios/          a system, its fleets placed, its orders
   levels/             a clock and its systems; preview.toml is the guests'
@@ -238,7 +239,7 @@ data/
   players.toml        players and their bullseyes
   users.toml          who may sign in (local network only)
 docs/                 SIMULATION, COMBAT, ANATOMY, ROADMAP, OPEN-ITEMS, REFACTORS, DEVOPS, NOTES, canon/
-tools/                check.py (the first check), bench_flight, bench_tactical, bench_combat, bench_swing,
+tools/                check.py (the first check), where_hits.py (each part's share), bench_flight, bench_tactical, bench_combat, bench_swing,
                       drive_bench, fetch_horizons, fleet_maker and formation_tf2/tf3 (fleet generators)
 tests/                pytest, one file a part; web/tests: node tests of the map's arithmetic
 ```

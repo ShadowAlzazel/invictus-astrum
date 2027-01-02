@@ -118,12 +118,12 @@ compacted, motion. Nothing of the simulation moves; it runs beside the tracks ab
 |---|---|---|---|---|
 | C1 | **Shots in a batch** (done 30 December): same-moment `FIRE` orders resolved in one kinematics pass (`CombatBook.fire_batch`) with CDF `searchsorted` system rolls (`Damage._lands`). | | M | |
 | C2 | **Projectiles as rows** (23): a round coasting, a missile under burn and seeker; then point defence. | C1; owner 8 (figures) | L | Slate 4. |
-| C3 | **Where a hit lands** (24): silhouette and attitude from the class's layout; the shooter's spread and the shares read. | owner 2 | M | |
+| C3 | **Where a hit lands** (24, done 2 January, `astrum/shape.py`, `data/ships/shapes.toml`): her parts as boxes, by where the shooter stands; the shooter's spread read. Light on radiators by angle is left. | | M | |
 | C4 | **A wreck known by sight** (done 2 January, `astrum/known.py`): silenced, a wreck or destroyed, by what the side sees of her. | | M | Salvage needs it. |
 | C5 | **Holding on a unit, flown** (done 30 December): `kernels._track` / `_steer_flyer` feed forward target thrust acceleration when holding near standoff and propagate quadratically across step mismatches. | | M | |
 | C6 | **Wings folded when lit** (done 30 December, TORMENTA §6.7.1): CAPTAIN folds wings onto thermal store when optical fire threatens radiators (`Systems.mark_lit` / `Captain.wings`), unfolds when safe or exiting, and respects manual `cold` orders. | | S | |
 | C7 | **A degraded sensor's reach.** It sweeps at full reach now. | owner (the figure) | S | |
-| C8 | **Crew points, morale, detection** (NOTES "HP", "VETERANCY"): UREB wears a crew down, surrender_at, detect_k read. | C3; owner 3 | M | |
+| C8 | **Crew points, morale, detection** (NOTES "HP", "VETERANCY"): UREB wears a crew down, surrender_at, detect_k read; her crew under a beam (§8.2) and prompt upset (§8.5). | owner 3 | M | |
 | | The salvo's simplifications: aim walk-in, her roll, a Galilean lead, the citadel an ellipse. A map's fire order into the past reads a heading up to a minute old. | | S each | Taken when a fight shows them. |
 
 ## After the fight

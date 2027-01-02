@@ -191,7 +191,7 @@ threshold = { mane_mjm2 = 0.8, radiator_mjm2 = 1.2, mast_mjm2 = 2.91, ir_window_
 
 # ---- battle damage (astrum/damage.py) --------------------------------------------------------------
 # A hit takes off the energy it put on her, at the share of the opening fluence its own reaches (her
-# hit points, the citadel's factor and the shares: prototype.toml).
+# hit points, the citadel's factor: prototype.toml; where a hit lands: shapes.toml).
 [damage]
 open_mjm2 = 82.7                     # TORMENTA §8: a woven hull opened
 
