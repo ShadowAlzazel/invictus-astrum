@@ -123,7 +123,7 @@ compacted, motion. Nothing of the simulation moves; it runs beside the tracks ab
 | C5 | **Holding on a unit, flown** (done 30 December): `kernels._track` / `_steer_flyer` feed forward target thrust acceleration when holding near standoff and propagate quadratically across step mismatches. | | M | |
 | C6 | **Wings folded when lit** (done 30 December, TORMENTA §6.7.1): CAPTAIN folds wings onto thermal store when optical fire threatens radiators (`Systems.mark_lit` / `Captain.wings`), unfolds when safe or exiting, and respects manual `cold` orders. | | S | |
 | C7 | **A degraded sensor's reach.** It sweeps at full reach now. | owner (the figure) | S | |
-| C8 | **Crew points, morale, detection** (NOTES "HP", "VETERANCY"): UREB wears a crew down, surrender_at, detect_k read; her crew under a beam (§8.2) and prompt upset (§8.5). | owner 3 | M | |
+| C8 | **Crew, morale, detection** (done 2 January, `astrum/crew.py`, `data/ships/battle.toml`): a beam wears a crew down, she surrenders by her crew's tier, detect_k read, electronics scrambled. | | M | |
 | | The salvo's simplifications: aim walk-in, her roll, a Galilean lead, the citadel an ellipse. A map's fire order into the past reads a heading up to a minute old. | | S each | Taken when a fight shows them. |
 
 ## After the fight

@@ -409,13 +409,14 @@
             {#each profiles as p}<option value={p.id}>{p.name}</option>{/each}</select></dd>
           {#if eng.minerva}<dt class="sub" title="Her ship AI: out of combat at her ReadyStance, or engaged in her profile's map (Fleet command, Combat profiles)">MINERVA</dt>
             <dd class="sub" class:gq={eng.minerva.engaged}>{eng.minerva.engaged ? eng.minerva.label : 'ready'} · after: {eng.after}</dd>{/if}
-          {#if eng.combat?.hp}<dt title="Her hull: the hull-opening energy she has taken, of what destroys her (TEMPORARY hit points, by her rate)">Hull</dt>
-            <dd class:gq={eng.combat.destroyed || eng.combat.disabled}>{eng.combat.destroyed ? 'destroyed' : `${eng.combat.disabled ? 'disabled · ' : ''}${Math.round(eng.combat.damage).toLocaleString()} of ${eng.combat.hp.toLocaleString()} MJ taken`}</dd>{/if}
+          {#if eng.combat?.hp}<dt title="Her hull: the hull-opening energy she has taken, of what destroys her (hit points by her rate)">Hull</dt>
+            <dd class:gq={eng.combat.destroyed || eng.combat.disabled || eng.combat.surrendered}>{eng.combat.destroyed ? 'destroyed' : `${eng.combat.disabled ? 'disabled · ' : eng.combat.surrendered ? 'surrendered · ' : ''}${Math.round(eng.combat.damage).toLocaleString()} of ${eng.combat.hp.toLocaleString()} MJ taken`}</dd>{/if}
           {#if eng.combat?.systems && Object.keys(eng.combat.systems).length}<dt title="Her systems: of each kind, how many are operational of all she has (the rest damaged, disabled or destroyed)">Systems</dt>
             <dd>{Object.entries(eng.combat.systems).filter(([, v]) => sysAll(v)).map(([k, v]) => `${k}s ${v.operational}/${sysAll(v)}`).join(' · ')}</dd>{/if}
           {#if eng.combat?.last}{@const l = eng.combat.last}<dt class="sub" title="Her last shot, as the combat book resolved it: a salvo's channels on her target's presented silhouette, and of those on her citadel; light held on her for the tick; and what it took off her">Last shot</dt>
             <dd class="sub">{eng.combat.weapons.find((w) => w.id === l.weapon)?.label ?? l.weapon} · {l.what === 'fired' && l.channels ? `${l.hits}/${l.channels} hit, ${l.citadel} citadel` : l.what === 'fired' && l.effects ? `held${l.effects.length ? ` (${l.effects.join(', ')})` : ''}` : l.what}{l.range_km ? ` at ${km(l.range_km)}` : ''}{l.lost_mj ? `, ${Math.round(l.lost_mj).toLocaleString()} MJ` : ''}{l.took?.length ? `, ${l.took.map(([, name, st]) => `${name} ${st}`).join(', ')}` : ''}{state ? ` · ${age(state.t - l.t)} ago` : ''}</dd>{/if}
-          <dt title="Her crew's tier">Crew</dt><dd>{eng.veterancy ?? 'rated'}</dd>
+          <dt title="Her crew's tier, and how many of them are down: at half she is out of the fight">Crew</dt>
+            <dd class:gq={eng.combat?.crew_down >= 0.25}>{eng.veterancy ?? 'rated'}{eng.combat?.crew_down >= 0.005 ? ` · ${Math.round(100 * eng.combat.crew_down)}% down` : ''}</dd>
         </dl>
         {/if}
         {#if shut.engage_open && arms.length}

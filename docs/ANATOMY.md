@@ -69,7 +69,7 @@ Each block has one way in and one way out, so any can move to a process of its o
 | **Sensing** | `signature`, `detect` (`Sweeper`), `relay` | the timeline's minute samples | each side's sightings, as they reach its flagship |
 | **Pictures** | `picture`, `pictures` (`SidePicture`), `encode`, `switches` | the timeline and a side's sightings | a side's picture: for the map (JSON), for the AI (arrays) |
 | **Ship AI** | `ai`, `shipai/overseer`, `shipai/captain`, `shipai/minerva`, `shipai/view` | a side's picture at the flight's front edge | orders, through the order book (source `ai`) |
-| **Combat** | `combat` (`CombatBook`), `salvo`, `optics`, `damage`, `systems`, `shape`, `known` | fire orders at their moment | the log of shots; each ship's systems by state; wrecks |
+| **Combat** | `combat` (`CombatBook`), `salvo`, `optics`, `damage`, `systems`, `shape`, `crew`, `known` | fire orders at their moment | the log of shots; each ship's systems by state; wrecks |
 | **Server** | `app`, `accounts`, `lobby`, `gate`, `simhost`, `display`, `workshop` | HTTP and sockets | pictures, answers |
 
 The flight waits on nothing added after it. The AI runs *as* a step of the flight (the front
@@ -101,7 +101,7 @@ them.
 | `factions` | Who a unit belongs to, its head and owner, and what classes its side can make out. |
 | `level` | A level (a clock and its systems) and its `Clock`. |
 | `profiles` | Combat profiles: the shared ones and each commander's own. |
-| `ships` | The ship registry: class files laid over `prototype.toml` and `shapes.toml`, quantities, derived figures, findings. |
+| `ships` | The ship registry: class files laid over `prototype.toml`, `battle.toml` and `shapes.toml`, quantities, derived figures, findings. |
 | `armoury` | What an assembly does, from its parts (TORMENTA's parts, TELVM's assemblies). |
 | `drives` | From a drive pattern to the four figures the flight reads. |
 | `entity` | `ShipSpec` (what the flight reads of a class), `Ship` and the rocket's arithmetic. |
@@ -147,6 +147,7 @@ them.
 | `salvo` | A stack's salvo: each channel's spot (TORMENTA §4.7), the pattern about her aim (TELVM §1.3), hits on the presented silhouette. |
 | `optics` | An optical battery's dwell (TORMENTA §6): spot, dilution on a hull, closed loop on hot structure, dazzle. |
 | `shape` | Her parts as boxes, and the share of the channels each takes from where the shooter stands. |
+| `crew` | Who of her crew is down, by when, under the beams that struck her citadel. |
 | `damage` | What a hit does: hit points, the citadel's factor, which system a channel lands on and to what state. |
 | `systems` | A ship's systems in lists by state; care by kind (hits, degrades, repair); every change a dated record a re-fly undoes. |
 
@@ -228,7 +229,7 @@ web/src/              the browser
                       .menu-rail, .rise (docs/UI.md); lib/Backdrop.svelte and lib/scramble.js the menus'
 data/
   systems/            stellar systems (README)
-  ships/              rules, parts, assemblies, drives, prototype.toml, shapes.toml (where her parts lie), classes/ (README)
+  ships/              rules, parts, assemblies, drives, prototype.toml, battle.toml (what a fight does to her), shapes.toml (where her parts lie), classes/ (README)
   fleets/             fleets and their units (README)
   scenarios/          a system, its fleets placed, its orders
   levels/             a clock and its systems; preview.toml is the guests'

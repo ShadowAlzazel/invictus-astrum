@@ -473,13 +473,14 @@ class CombatBook:
         return self.harm.destroyed(fleet, j)
 
     def out(self, fleet, j: int) -> bool:
-        """Out of the fight: destroyed, or disabled (her drive and every battery out)."""
-        return self.harm.destroyed(fleet, j) or (j < len(self.weapons) and self.systems.disabled(j))
+        """Out of the fight: destroyed, disabled (her drive and every battery out, or her crew down), or surrendered."""
+        return self.harm.destroyed(fleet, j) or (j < len(self.weapons) and (self.systems.disabled(j) or j in self.systems.yielded))
 
     def out_rows(self, fleet, n: int) -> np.ndarray:
         out = fleet.c.damage[:n] >= self.harm.hp[:n]
         d = self.systems.disabled_rows()
         out[: min(n, len(d))] |= d[:n]
+        out[[i for i in self.systems.yielded if i < n]] = True
         return out
 
     def destroyed_rows(self, fleet, n: int) -> np.ndarray:
@@ -507,6 +508,13 @@ class CombatBook:
         if self.systems.mend(fleet, t, None if rows is None else set(int(x) for x in rows)):
             self.changed()
 
+    def drop(self, fleet, t: float, rows=None) -> list[tuple[int, str]]:
+        """The crews that have given out by t (Damage.drop)."""
+        got = self.harm.drop(fleet, t, None if rows is None else set(int(x) for x in rows))
+        if got:
+            self.changed()
+        return got
+
     def forget(self, t: float, rows=None) -> None:
         """What happened from t on goes (it is flown again)."""
         rows = None if rows is None else set(int(x) for x in rows)
@@ -514,6 +522,7 @@ class CombatBook:
         tail = self.log[k:]
         keep = [e for e in tail if rows is not None and e.ship not in rows and not rows & set(e.targets)]
         self.systems.forget(t, rows)
+        self.harm.crews.forget(t, rows)
         self.blown = {j: at for j, at in self.blown.items() if at < t - 1e-9 or (rows is not None and j not in rows)}
         self.flashes.clear()
         if len(keep) == len(tail):
@@ -558,7 +567,8 @@ class CombatBook:
         hp = float(self.harm.hp[i]) if i < len(self.harm.hp) else float("inf")
         return {"quarters": q, "quarters_name": QUARTERS.get(q, ""), "state": label, "damage": float(c.damage[i]),
                 "hp": hp if np.isfinite(hp) else None, "destroyed": bool(self.harm.destroyed(fleet, i)),
-                "disabled": bool(i < len(self.weapons) and self.systems.disabled(i)), "weapons": weapons,
+                "disabled": bool(i < len(self.weapons) and self.systems.disabled(i)),
+                "surrendered": i in self.systems.yielded, "crew_down": self.harm.crews.down(i, fleet.t if t is None else t), "weapons": weapons,
                 "systems": self.systems.state(i) if i < len(self.weapons) else {}, "last": last}
 
 

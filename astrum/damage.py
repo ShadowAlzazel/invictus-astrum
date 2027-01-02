@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import salvo
+from . import crew, salvo
 from .shape import DEFAULT_LENGTH_M, Shape
 from .systems import DAMAGED, DESTROYED, DISABLED, Care
 
 TIERS = (DESTROYED, DISABLED, DAMAGED)
+SURRENDERED = "surrendered"
 
 
 def _num(x, default: float) -> float:
@@ -94,6 +95,15 @@ class Damage:
         self.shape: list[Shape | None] = []              # by row: her class's parts
         self.lean: list[tuple] = []                      # by row: how her own aim leans among a target's
         made: dict = {}
+        men, upset, tiers = d.get("crew") or {}, d.get("upset") or {}, getattr(rules, "crew", {}) or {}
+        self.hulls = hulls
+        self.crew_k, self.crew_dose = _num(men.get("strength"), 0.0), _num(men.get("fluence_mjm2"), np.inf)
+        self.crew_out = _num(men.get("out_at"), np.inf)
+        self.crews = crew.Crews(_num(men.get("fade_s"), 0.0))
+        systems.fit = lambda i, t: 1.0 - self.crews.down(i, t)
+        self.upset_dose, self.upset_aim, self.upset_s = _num(upset.get("fluence_mjm2"), np.inf), _num(upset.get("aim"), 1.0), _num(upset.get("for_s"), 0.0)
+        at = [_num((tiers.get(getattr(contacts.get(s), "veterancy", None) or "rated") or {}).get("surrender_at"), 1.0) for s in fleet.c.ids[: fleet.c.n]]
+        self.yields_at = [x if x < 1.0 else np.inf for x in at]          # by row: the share out at which she strikes (inf: never)
         light = d.get("light") or {}
         self.dazzle_aim = _num(light.get("dazzle_aim"), 1.25)
         self.radiator_held = _num(light.get("radiator_mjm2"), 1.2)
@@ -110,7 +120,24 @@ class Damage:
 
     def aim_factor(self, i: int, t: float) -> float:
         """What her aim error is multiplied by at t."""
-        return self.dazzle_aim if self.systems.dazzled_at(i, t) else 1.0
+        S = self.systems
+        return max(self.dazzle_aim if S.dazzled_at(i, t) else 1.0, self.upset_aim if S.upset_at(i, t) else 1.0)
+
+    def drop(self, fleet, t: float, rows=None) -> list[tuple[int, str]]:
+        """The crews that have given out by t: each ship's row, and whether she is disabled or strikes."""
+        S, got = self.systems, []
+        for i, standing in self.crews.standing.items():
+            level = min(self.crew_out, self.yields_at[i])
+            if 1.0 - standing < level or i in S.gone or (rows is not None and i not in rows):
+                continue
+            down = self.crews.down(i, t)
+            if down >= self.crew_out:
+                S.take_all(fleet, i, DISABLED, t, "her crew down")
+                got.append((i, DISABLED))
+            elif down >= self.yields_at[i] and i not in S.yielded:
+                S.surrender(fleet, i, t)
+                got.append((i, SURRENDERED))
+        return got
 
     def destroyed(self, fleet, j: int) -> bool:
         return bool(j < len(self.hp) and fleet.c.damage[j] >= self.hp[j])
@@ -125,7 +152,7 @@ class Damage:
         """A shot that landed on her."""
         r, c, S = ev.result or {}, fleet.c, self.systems
         if j >= len(S.weapons) or self.destroyed(fleet, j):
-            return {"lost_mj": 0.0, "systems": [], "destroyed": False, "disabled": False}
+            return {"lost_mj": 0.0, "systems": [], "destroyed": False, "disabled": False, "surrendered": False}
         rng = None
 
         def get_rng():
@@ -135,13 +162,17 @@ class Damage:
                                                        f"{ev.t:.3f}", c.ids[j], "harm"))
             return rng
 
-        by, took, was = None, [], S.disabled(j)
+        by, took, was = None, [], S.disabled(j) or j in S.gone
         lost = 0.0
         if "hits" in r:
             F = r["fluence_mjm2"]
             lost = salvo_lost(r, self.open_mjm2, self.citadel[j])
             nh, nc = r["hits"] - r["citadel"], r["citadel"]
             if nh > 0 or nc > 0:
+                if F >= self.upset_dose and self.upset_s > 0:
+                    S.scramble(j, t, t + self.upset_s)
+                if nc > 0 and F >= self.crew_dose and self.hulls[j] is not None:
+                    self.crews.strike(j, t, crew.struck(r, self.hulls[j], self.crew_k))
                 shares = self.shares(ev.ship, j, r.get("off_bow_deg", 90.0), bool(c.cold[j]))
                 for part, n in (("hull", nh), ("citadel", nc)):
                     if n <= 0:
@@ -176,8 +207,11 @@ class Damage:
         if destroyed or disabled:
             by = by or f"{c.ids[ev.ship]} {ev.weapon} @{ev.t:.0f}"
             took += S.take_all(fleet, j, DESTROYED if destroyed else DISABLED, t, by)
+        surrendered = bool(took) and j not in S.gone and j not in S.yielded and S.share_out(j) >= self.yields_at[j]
+        if surrendered:
+            S.surrender(fleet, j, t)
         return {"lost_mj": lost, "systems": [(o.kind, _name(o), o.state) for o in took], "destroyed": destroyed,
-                "disabled": disabled}
+                "disabled": disabled, "surrendered": surrendered}
 
     def shares(self, i: int, j: int, off_bow_deg: float, cold: bool) -> dict:
         """Where i's channels land on j, seen from off_bow_deg off her bow (Shape.shares)."""

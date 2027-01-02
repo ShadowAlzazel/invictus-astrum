@@ -8,13 +8,14 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import shape
+from . import crew, shape
 from .armoury import PD_RANGES_KM, Armoury
 from .drives import Catalogue, block_figures, store_figures
 from .model import Finding
 
 BLANK = "—"
 PROTOTYPE = "prototype.toml"      # figures to play with, not canon: laid under the class files and the rules
+BATTLE = "battle.toml"            # what a fight does to a ship and her crew, laid under them too
 SHAPES = "shapes.toml"            # where each class's parts lie, laid under them too
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 TIER_ORDER = ("green", "rated", "experienced", "veteran", "exceptional")       # worst aim to best
@@ -680,6 +681,27 @@ def _drive(sc: ShipClass, doc: dict, rules: ShipRules, cat: Catalogue, f: list[F
     sc.drive = out
 
 
+def _battle(rules: ShipRules, f: list[Finding]) -> None:
+    """The rules' figures of a fight (BATTLE), each in its range."""
+    def figure(v, at: str, lo: float, hi: float) -> None:
+        q = quantity(v, at, f)
+        if not (isinstance(q, Q) and q.lo is not None and lo <= q.lo <= hi):
+            f.append(Finding("error", at, f"a number from {lo:g} to {hi:g}" if hi < math.inf else f"a number, {lo:g} or more"))
+    d = rules.damage
+    for name, keys in (("crew", crew.KEYS), ("upset", {"fluence_mjm2": (0.0, math.inf), "aim": (1.0, math.inf), "for_s": (0.0, math.inf)})):
+        t = d.get(name)
+        if t is None:
+            continue
+        for k in set(t) ^ set(keys):
+            f.append(Finding("error", f"{BATTLE} damage.{name}", f"{'missing' if k in keys else 'unknown'} key {k!r} (its keys: {sorted(keys)})"))
+        for k in set(t) & set(keys):
+            figure(t[k], f"{BATTLE} damage.{name}.{k}", *keys[k])
+    for tier, t in rules.crew.items():
+        for k, lo, hi in (("detect_k", 0.01, math.inf), ("repair_k", 0.0, math.inf), ("surrender_at", 0.01, 1.0)):
+            if k in t:
+                figure(t[k], f"{BATTLE} crew.{tier}.{k}", lo, hi)
+
+
 def _damage(doc: dict, rules: ShipRules, where: str, f: list[Finding]) -> None:
     d = doc["damage"]
     w = f"{where} [damage]"
@@ -873,14 +895,14 @@ class ShipRegistry:
     drives: Catalogue
     classes: dict[str, ShipClass]
     findings: list[Finding]
-    prototype: dict = field(default_factory=dict)   # what came from PROTOTYPE and SHAPES: {file, rules: [paths], classes: {id: [paths]}}
+    prototype: dict = field(default_factory=dict)   # what came from PROTOTYPE, BATTLE and SHAPES: {file, rules: [paths], classes: {id: [paths]}}
 
     @staticmethod
     def load(folder: str | Path) -> "ShipRegistry":
         folder = Path(folder)
         findings: list[Finding] = []
         proto, laid = {}, []
-        for name in (PROTOTYPE, SHAPES):
+        for name in (PROTOTYPE, BATTLE, SHAPES):
             if not (folder / name).exists():
                 continue
             try:
@@ -907,6 +929,7 @@ class ShipRegistry:
             findings.append(Finding("error", "drives.toml", str(e)))
             drives = Catalogue()
         findings += drives.findings
+        _battle(rules, findings)
         classes: dict[str, ShipClass] = {}
         for p in sorted((folder / "classes").glob("*.toml")):
             try:

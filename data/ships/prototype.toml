@@ -7,49 +7,14 @@
 #   [class.ID...]       laid under data/ships/classes/ID.toml
 #
 # A class's [damage] (what a hit does to her):
-#   hp_mj           her hull points: hull-opening energy she takes before she is destroyed
-#   citadel_factor  how many times a channel on her citadel counts
+#   hp_mj, citadel_factor  battle.toml's, by rate, unless stated here
 #   spread          where her own hits lean among a target's systems (shapes.toml); a ship may name another
 #   [damage.systems.KIND]  weapon, sensor, drive, radiator: count; fluence (MJ/m² one channel takes one to
 #       each state); hits (channels at that fluence before it goes); damaged ("out", or "degraded": working
 #       at degraded_share); repairable (what her damage control brings back) and repair_s (a rated crew's)
 
-# ---- the crew tiers: detect_k (her sensors' threshold, times this), repair_k (repair times, times this),
-# surrender_at (the share of her systems out at which she strikes; 1.0: never) -------------------------
-[rules.crew.green]
-detect_k = { value = 1.25, est = true }
-repair_k = { value = 1.5, est = true }
-surrender_at = { value = 0.6, est = true }
-
-[rules.crew.rated]
-detect_k = { value = 1.0, est = true }
-repair_k = { value = 1.0, est = true }
-surrender_at = { value = 0.75, est = true }
-
-[rules.crew.experienced]
-detect_k = { value = 0.9, est = true }
-repair_k = { value = 0.85, est = true }
-surrender_at = { value = 0.85, est = true }
-
-[rules.crew.veteran]
-detect_k = { value = 0.8, est = true }
-repair_k = { value = 0.7, est = true }
-surrender_at = { value = 0.95, est = true }
-
-[rules.crew.exceptional]
-detect_k = { value = 0.7, est = true }
-repair_k = { value = 0.6, est = true }
-surrender_at = { value = 1.0, est = true }
-
-# ---- damage, the rules' (each class's own wins) ---------------------------------------------------
-[rules.damage]
-hp_mj = { line = 15000, frigate = 5000, auxiliary = 3000, unrated = 2000, default = 5000, est = true, note = "TEMPORARY: hit points by rate, MJ of hull-opening energy, until survivability is the owner's (docs/COMBAT.md)" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
-
 # ---- AESHNA --------------------------------------------------------------------------------------
 [class.aeshna.damage]
-hp_mj = { value = 15000, est = true, note = "TEMPORARY: the line rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.aeshna.damage.systems.weapon]
@@ -85,8 +50,6 @@ repair_s = { value = 1800, est = true }
 
 # ---- BACILLUS ------------------------------------------------------------------------------------
 [class.bacillus.damage]
-hp_mj = { value = 2000, est = true, note = "TEMPORARY: the unrated rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.bacillus.damage.systems.weapon]
@@ -122,8 +85,6 @@ repair_s = { value = 1800, est = true }
 
 # ---- CARABIDAE -----------------------------------------------------------------------------------
 [class.carabidae.damage]
-hp_mj = { value = 2000, est = true, note = "TEMPORARY: the unrated rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.carabidae.damage.systems.weapon]
@@ -160,8 +121,6 @@ repair_s = { value = 3600, est = true }
 
 # ---- COCCINELLA ----------------------------------------------------------------------------------
 [class.coccinella.damage]
-hp_mj = { value = 3000, est = true, note = "TEMPORARY: the auxiliary rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.coccinella.damage.systems.weapon]
@@ -198,8 +157,6 @@ repair_s = { value = 900, est = true, note = "a layer swapped for one of her own
 
 # ---- DRYAD ---------------------------------------------------------------------------------------
 [class.dryad.damage]
-hp_mj = { value = 5000, est = true, note = "TEMPORARY: the frigate rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.dryad.damage.systems.weapon]
@@ -236,8 +193,6 @@ repair_s = { value = 3600, est = true }
 
 # ---- FORMICINAE ----------------------------------------------------------------------------------
 [class.formicinae.damage]
-hp_mj = { value = 2000, est = true, note = "TEMPORARY: the unrated rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.formicinae.damage.systems.weapon]
@@ -274,8 +229,6 @@ repair_s = { value = 3600, est = true }
 
 # ---- HOLZWEIBER ----------------------------------------------------------------------------------
 [class.holzweiber.damage]
-hp_mj = { value = 15000, est = true, note = "TEMPORARY: the line rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.holzweiber.damage.systems.weapon]
@@ -312,8 +265,6 @@ repair_s = { value = 3600, est = true }
 
 # ---- KODAMA --------------------------------------------------------------------------------------
 [class.kodama.damage]
-hp_mj = { value = 5000, est = true, note = "TEMPORARY: the frigate rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.kodama.damage.systems.weapon]
@@ -350,8 +301,6 @@ repair_s = { value = 3600, est = true }
 
 # ---- PAPILION ------------------------------------------------------------------------------------
 [class.papilion.damage]
-hp_mj = { value = 15000, est = true, note = "TEMPORARY: the line rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.papilion.damage.systems.weapon]
@@ -388,8 +337,6 @@ repair_s = { value = 1800, est = true }
 
 # ---- PHALAENA ------------------------------------------------------------------------------------
 [class.phalaena.damage]
-hp_mj = { value = 5000, est = true, note = "TEMPORARY: the frigate rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.phalaena.damage.systems.weapon]
@@ -426,8 +373,6 @@ repair_s = { value = 1800, est = true }
 
 # ---- POPOCATEPETL --------------------------------------------------------------------------------
 [class.popocatepetl.damage]
-hp_mj = { value = 2000, est = true, note = "TEMPORARY: the unrated rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.popocatepetl.damage.systems.weapon]
@@ -464,8 +409,6 @@ repair_s = { value = 3600, est = true }
 
 # ---- SALTICIDAE ----------------------------------------------------------------------------------
 [class.salticidae.damage]
-hp_mj = { value = 5000, est = true, note = "TEMPORARY: the frigate rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.salticidae.damage.systems.weapon]
@@ -501,8 +444,6 @@ repair_s = { value = 1800, est = true }
 
 # ---- TARANTULAE ----------------------------------------------------------------------------------
 [class.tarantulae.damage]
-hp_mj = { value = 3000, est = true, note = "TEMPORARY: the auxiliary rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.tarantulae.damage.systems.weapon]
@@ -539,8 +480,6 @@ repair_s = { value = 3600, est = true }
 
 # ---- YGGDRASIL -----------------------------------------------------------------------------------
 [class.yggdrasil.damage]
-hp_mj = { value = 15000, est = true, note = "TEMPORARY: the line rate's" }
-citadel_factor = { value = 2.0, est = true, note = "TEMPORARY: a channel on her citadel counts twice" }
 spread = "regular"
 
 [class.yggdrasil.damage.systems.weapon]

@@ -30,6 +30,14 @@ class Care:
 NO_CARE = Care()
 
 
+def _within(got: list | None, t: float) -> bool:
+    """Whether t is inside one of these stretches (from, until), in time order."""
+    if not got:
+        return False
+    k = bisect_left(got, (t + 1e-9, math.inf))
+    return any(s <= t + 1e-9 < u for s, u in got[max(k - 2, 0):k])
+
+
 @dataclass(frozen=True)
 class Out:
     """A system taken out (or degraded, or back again)."""
@@ -65,6 +73,7 @@ class Systems:
         self.had = np.array([self.drive[i] or bool(weapons[i]) for i in range(n)])   # a drive or a battery to lose
         self.armed = np.array([bool(weapons[i]) for i in range(n)])                  # a battery to lose
         self.saw = np.array([bool(self.sensors[i]) and bool(self.radiators[i]) for i in range(n)])   # masts and radiators to lose
+        self.count = [sum(len(self.operational(i, k)) for k in KINDS) for i in range(n)]   # all she has
         self.gone: dict[int, tuple] = {}              # a wreck's row: when she went out, and as what
         self.dazzled: dict[int, list] = {}            # a row: when light dazzled her, and until when, in time order
         self.heated: dict[int, list] = {}             # a row: light on her radiators (from, until, fluence held so far), in time order
@@ -72,6 +81,9 @@ class Systems:
         self.worn: dict[tuple, list] = {}             # (row, kind, key): when channels reached it, in time order
         self._repaired: dict[tuple, list] = {}        # (row, kind, key): when damage control restored it, in time order
         self.degraded: dict[tuple, Out] = {}          # (row, kind, key): damaged and still working
+        self.upset: dict[int, list] = {}              # a row: her electronics scrambled (from, until), in time order
+        self.yielded: dict[int, float] = {}           # a row: when she struck her colours
+        self.fit = lambda i, t: 1.0                   # the share of her crew on their feet: her repairs go by it
         self.lists = {s: [] for s in OUT}
         self.log: list[Out] = []
         self._disabled = None                         # (every row's, made when asked, kept until a change)
@@ -107,7 +119,7 @@ class Systems:
         if cur is not None and state == DAMAGED:
             return None
         degrade = state == DAMAGED and cr.degrades and i not in self.gone
-        back = t + cr.fix_s if state in cr.repairable and i not in self.gone else math.inf
+        back = t + cr.fix_s / max(self.fit(i, t), 0.01) if state in cr.repairable and i not in self.gone else math.inf
         o = Out(t, i, kind, key, state, by, back, degrade, cur)
         if cur is not None:
             self.lists[DAMAGED] = [x for x in self.lists[DAMAGED] if x is not cur]
@@ -151,7 +163,7 @@ class Systems:
         c = fleet.c
         if kind == "drive":
             d = self.degraded.get((i, "drive", "drive"))
-            c.fmax[i] = 0.0 if not self.drive[i] else self.fmax[i] * (self.care_of(i, "drive").share if d else 1.0)
+            c.fmax[i] = 0.0 if not self.drive[i] or i in self.yielded else self.fmax[i] * (self.care_of(i, "drive").share if d else 1.0)
         elif kind == "radiator" and self.rads[i]:
             sh = self.care_of(i, "radiator").share
             c.shed[i] = sum(sh if (i, "radiator", k) in self.degraded else 1.0 for k in self.radiators[i]) / self.rads[i]
@@ -190,6 +202,16 @@ class Systems:
         return [o for kind in KINDS for key in list(self.operational(i, kind))
                 if (o := self.take(fleet, i, kind, key, state, t, by)) is not None]
 
+    def share_out(self, i: int) -> float:
+        """The share of her systems out (one degraded still works)."""
+        had = self.count[i]
+        return 1.0 - sum(len(self.operational(i, k)) for k in KINDS) / had if had else 0.0
+
+    def surrender(self, fleet, i: int, t: float) -> None:
+        """She strikes: no more shots, her drive cut."""
+        self.yielded[i] = t
+        self._show(fleet, i, "drive")
+
     def disabled(self, i: int) -> bool:
         """Mission-killed: her drive and every battery out, or every sensor mast and radiator
         (blind, and nothing to shed the heat of firing), whatever else still works."""
@@ -206,6 +228,9 @@ class Systems:
         for o in self.log:
             if o.of is not None and o.row < n and o.of.t <= t + 1e-6 < o.t:
                 out[o.row] = 1
+        for i, s in self.yielded.items():
+            if i < n and s <= t + 1e-6:
+                out[i] = HARM[DISABLED]
         for i, (s, state) in self.gone.items():
             if i < n and s <= t + 1e-6:
                 out[i] = HARM[state]
@@ -247,11 +272,14 @@ class Systems:
         got.append((t, t - 1.0, 0.0))
 
     def dazzled_at(self, i: int, t: float) -> bool:
-        got = self.dazzled.get(i)
-        if not got:
-            return False
-        k = bisect_left(got, (t + 1e-9, float("inf")))
-        return any(s <= t + 1e-9 < u for s, u in got[max(k - 2, 0):k])
+        return _within(self.dazzled.get(i), t)
+
+    def scramble(self, i: int, t: float, until: float) -> None:
+        """A channel's dose upsets her electronics from t to until."""
+        insort(self.upset.setdefault(i, []), (t, until))
+
+    def upset_at(self, i: int, t: float) -> bool:
+        return _within(self.upset.get(i), t)
 
     def disarmed_rows(self) -> np.ndarray:
         """Silenced: every battery she had out, whatever else still works."""
@@ -269,7 +297,8 @@ class Systems:
         undo = [o for o in self.log[k:] if rows is None or o.row in rows]
         keep = lambda i, s: s < t - 1e-9 or (rows is not None and i not in rows)
         self.gone = {i: g for i, g in self.gone.items() if keep(i, g[0])}
-        for book in (self.dazzled, self.heated, self.lit):
+        self.yielded = {i: s for i, s in self.yielded.items() if keep(i, s)}
+        for book in (self.dazzled, self.upset, self.heated, self.lit):
             for i, got in book.items():
                 if rows is None or i in rows:
                     got[:] = [x for x in got if x[0] < t - 1e-9]

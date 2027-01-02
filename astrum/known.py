@@ -64,6 +64,9 @@ def known(fleet, view: str, own: np.ndarray, t: float, lag: np.ndarray, relayed:
             if math.isfinite(began) and until <= then - signs.silent_s and \
                     _hit(shots, own, since, then - signs.silent_s, B.reach_km[j]):
                 out[j] = SILENT
+    for j, at in B.systems.yielded.items():                  # (she says so herself, in clear)
+        if j < len(own) and not own[j] and at <= t - float(lag[j]):
+            out[j] = max(out[j], WRECK)
     return out
 
 

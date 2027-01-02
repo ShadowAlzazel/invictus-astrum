@@ -42,6 +42,13 @@ class SidePicture:
         return self.standing >= known.WRECK
 
     @cached_property
+    def yielded(self) -> np.ndarray:
+        """Known to have surrendered."""
+        out = np.zeros(len(self.standing), dtype=bool)
+        out[[j for j in self.fleet.combat.systems.yielded if j < len(out)]] = True
+        return out & self.wrecked
+
+    @cached_property
     def destroyed(self) -> np.ndarray:
         """Her end seen."""
         return self.standing == known.DESTROYED

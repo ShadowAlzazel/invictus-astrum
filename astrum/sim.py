@@ -898,6 +898,10 @@ class Fleet:
     def _combat_step(self, T0: float, T1: float, scope: np.ndarray | None = None) -> None:
         c, B = self.c, self.book
         self.combat.mend(self, T1, scope)
+        for i, how in self.combat.drop(self, T1, scope):
+            self._now = T1
+            self._coast(i)
+            self.findings.append(f"{c.ids[i]}: {how}, her crew down, at {T1:.0f}")
         if scope is not None:
             sc = scope[scope < c.n]
             rows = sc[c.goal[sc] & (c.order[sc] >= 0)]
@@ -1694,10 +1698,11 @@ class Fleet:
         self._touch(i)
 
     def _wreck(self, i: int, harm: dict) -> None:
-        if any(kind == "drive" for kind, _, _ in harm["systems"]):
+        if harm["surrendered"] or any(kind == "drive" for kind, _, _ in harm["systems"]):
             self._coast(i)
-        if harm["destroyed"] or harm["disabled"]:
-            self.findings.append(f"{self.c.ids[i]}: {'destroyed' if harm['destroyed'] else 'disabled'} at {self._now:.0f}")
+        for x in ("destroyed", "disabled", "surrendered"):
+            if harm[x]:
+                self.findings.append(f"{self.c.ids[i]}: {x} at {self._now:.0f}")
 
     def _apply_fires(self, events: list[int]) -> None:
         B = self.book

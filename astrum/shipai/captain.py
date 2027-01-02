@@ -131,7 +131,8 @@ class Captain:
         if sp.t - m.at.since < max(node.wait_s, 1e-6):
             return w_out
         holds = self._holds(sp, node, rs, prof)
-        go = m.next(sp.t, node, holds)
+        quarter = m.at.target >= 0 and bool(sp.yielded[m.at.target]) and not prof.scuttle     # (none but a destroy order fires on)
+        go = EXIT if quarter else m.next(sp.t, node, holds)
         if go is None:
             return w_out
         if go == EXIT:

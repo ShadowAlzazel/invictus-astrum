@@ -47,10 +47,10 @@ def test_a_flotilla_sent_at_the_venus_raiders_fights_them(tmp_path, tick):
     k_now = fleet.sweeper.flown_minute()
     for s in _down(fleet, RAIDERS) | _down(fleet, ours):
         j = C.row[s]
-        gone = next(e.t for e in log if e.harm and (e.harm["destroyed"] or e.harm["disabled"]) and j in e.targets)
-        assert C.fmax[j] == 0 and all(st["operational"] == 0 for st in S.state(j).values())
+        gone = S.gone[j][0] if j in S.gone else S.yielded[j]
+        assert C.fmax[j] == 0 and (j not in S.gone or all(st["operational"] == 0 for st in S.state(j).values()))
         assert not any(e.ship == j and e.t > gone for e in log)
-        assert not np.isin(fleet.sensors.view(k_now).row, [j]).any()
+        assert j not in S.gone or not np.isin(fleet.sensors.view(k_now).row, [j]).any()
     spinal = [e for e in log if e.weapon == "spinal" and e.what == "fired"]
     assert max(e.result["range_km"] for e in spinal) > 20000
     fr = json.loads(c.app.state.sim.host.frame({"system": "sol", "t": t + 84 * 3600, "view": "master", "scenario": "sol-demo"}, conn=1))
@@ -89,7 +89,7 @@ def test_destroy_orders_finish_what_the_fight_left(tmp_path):
                                        if not fleet.combat.out(fleet, fleet.c.row[k]))
     ov = c.app.state.sim.host.ai.overseer(world.scenarios["sol-demo"], fleet)
     assert ov.profile(fleet.c.row[ours[0]], {"attack": True, "destroy": True}, None).id == world.minerva.attack_destroy == "destroy"
-    fleet.reach(T + 14 * 3600)
+    fleet.reach(T + 20 * 3600)                             # (wrecks adrift are chased down one by one)
     assert dead().all()
 
 

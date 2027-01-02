@@ -123,6 +123,10 @@ files and `rules.toml` (`[class.ID...]`, `[rules...]`): whatever a class file st
 registry marks the rest *Prototype* (and lists it on the Open tab), and deleting the file leaves
 canon only. Its own header says what each `[damage]` key is.
 
+What a fight does to her is `battle.toml`: hit points by rate, the citadel's factor, how a beam wears
+a crew down, scrambled electronics, and each crew tier's repairs, eyes and nerve. Change a figure and
+restart the server.
+
 Where a hit lands is `shapes.toml`, laid under them the same way: each class's parts as boxes
 (stations, sizes) and how a shooter's aim leans (the Incapacitator's 4 times on drives). Change a
 figure, run `python tools/where_hits.py ID` to see each part's share from ahead, abeam and astern,

@@ -67,7 +67,7 @@ def test_the_spinal_loop_closes_firing_until_her_target_is_seen_to_go(tmp_path):
     assert fleet.combat.weapon(i, "spinal").reach_km == 49800
     assert {e.weapon for e in light} == {"domes", "strips"} and max(e.result["range_km"] for e in light) <= 40000
     S = fleet.combat.systems
-    gone = fleet.combat.blown[j]                     # (GHOST 1 never fires: silenced, she could not be told from one holding her fire)
+    gone = S.gone[j][0] + 120 + 60     # (her crew down, she goes dark, and is taken for a wreck once watched two minutes)
     assert S.state(j)["weapon"]["operational"] == 0 and not cap.passed_over.get("arcvs")
     assert cap.captains[i].m.at.node == "ready" and max(e.t for e in shots) <= gone + 1
     assert len(_ai(fleet, ("fire",))) == len(shots)

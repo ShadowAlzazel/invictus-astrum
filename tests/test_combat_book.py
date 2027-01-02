@@ -146,7 +146,7 @@ def test_a_hit_takes_off_what_it_put_on_her_at_the_share_that_opens_a_hull():
     _, f = _fleet()
     j = f.c.row["tf3-lf4-ls-1"]
     H = f.combat.harm
-    H.shares = lambda *_: {}
+    H.shares, H.crew_k = (lambda *_: {}), 0.0
     assert H.hp[j] == 5000 and H.open_mjm2 == 82.7 and H.citadel[j] == 2.0
     salvo = lambda hits, cit, F: {"hits": hits, "citadel": cit, "pulse_mj": 91.2, "fluence_mjm2": F}
     got = H.hit(f, _shot(f, "tf3-lf4-bs-1", "tf3-lf4-ls-1", salvo(8, 3, 833.0)), j, 0.0)
@@ -210,6 +210,7 @@ def test_her_systems_go_out_by_what_lands_on_them_and_a_re_fly_brings_them_back(
     assert H.tier("weapon", 100.0) == DESTROYED and H.tier("weapon", 30.0) == DISABLED and H.tier("weapon", 0.1) == DAMAGED
     assert H.tier("sensor", 3.0) == DESTROYED and H.tier("sensor", 0.1) == DAMAGED and H.tier("weapon", 0.05) is None
     assert H.tier("drive", 0.1) is None and H.tier("drive", 30.0) == DAMAGED
+    H.crew_k = 0.0
     H.shares = lambda *_: {"citadel": {("drive", None): 1.0}, "hull": {("weapon", None): 1.0}}
     got = H.hit(f, _shot(f, "tf3-lf4-bs-1", "tf3-lf4-ls-1", {"hits": 2, "citadel": 1, "pulse_mj": 91.2, "fluence_mjm2": 833.0}), j, t)
     assert ("drive", "drive", DESTROYED) in got["systems"] and f.c.fmax[j] == 0 and not S.drive[j]

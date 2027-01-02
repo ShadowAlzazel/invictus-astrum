@@ -1,0 +1,55 @@
+# Source: est. throughout, but for the fluences TORMENTA gives.
+# What a fight does to a ship and her crew: this is the file to tweak. Change a figure and restart the
+# server; `python tools/check.py` says if one is out of range, `python tools/bench_swing.py` flies the
+# Venus fight with it. Like prototype.toml it is laid under the class files and rules.toml: a class
+# that should differ says so for itself, under [class.ID.damage] here or in her own file.
+
+# ---- her hull --------------------------------------------------------------------------------------
+[rules.damage]
+hp_mj = { line = 15000, frigate = 5000, auxiliary = 3000, unrated = 2000, default = 2000, est = true, note = "hit points by rate, MJ of hull-opening energy she takes before she is destroyed (owner, 2 January); default: a class with no rate" }
+citadel_factor = { value = 2.0, est = true, note = "a channel on her citadel counts this many times on her hit points (owner, 2 January)" }
+
+# ---- her crew (astrum/crew.py) ----------------------------------------------------------------------
+# A channel on her citadel takes the people inside its streak, not the whole crew: the streak's share of
+# her citadel as the shooter sees it. Nothing she carries shields them.
+[rules.damage.crew]
+strength = { value = 1.0, est = true, note = "times that share: 1 is the canon's, 0.5 half as hard, 0 never" }
+fluence_mjm2 = { value = 0.0375, note = "TORMENTA §8: incapacitated in minutes to hours, ~50 Gy; a fainter channel takes no one in a battle's time" }
+fade_s = { value = 1800, est = true, note = "those struck drop out evenly over this long (§8: minutes to hours)" }
+out_at = { value = 0.5, est = true, note = "with this share of her crew down she is out of the fight (disabled); until then her repairs slow as they drop" }
+
+# ---- scrambled electronics (TORMENTA §8.5: prompt upset) ---------------------------------------------
+[rules.damage.upset]
+fluence_mjm2 = { value = 0.00075, note = "TORMENTA §8: ~1 Gy, prompt: ~60,000 km at 15 GeV, ~100,000 km at 19 GeV" }
+aim = { value = 1.25, est = true, note = "her aim error times this while she reboots: as dazzle (they do not stack)" }
+for_s = { value = 60, est = true, note = "how long, from each salvo that lands (§8.5.1: seconds to minutes)" }
+
+# ---- the crew tiers ---------------------------------------------------------------------------------
+#   detect_k      the signal her sensors need, times this (below 1: she sees fainter things)
+#   repair_k      her repair times, times this
+#   surrender_at  the share of her systems, or of her crew, out at which she strikes: she stops firing and
+#                 cuts her drive, and is left alone but for destroy orders; 1.0: never
+[rules.crew.green]
+detect_k = { value = 1.25, est = true }
+repair_k = { value = 1.5, est = true }
+surrender_at = { value = 0.6, est = true }
+
+[rules.crew.rated]
+detect_k = { value = 1.0, est = true }
+repair_k = { value = 1.0, est = true }
+surrender_at = { value = 0.75, est = true }
+
+[rules.crew.experienced]
+detect_k = { value = 0.9, est = true }
+repair_k = { value = 0.85, est = true }
+surrender_at = { value = 0.85, est = true }
+
+[rules.crew.veteran]
+detect_k = { value = 0.8, est = true }
+repair_k = { value = 0.7, est = true }
+surrender_at = { value = 0.95, est = true }
+
+[rules.crew.exceptional]
+detect_k = { value = 0.7, est = true }
+repair_k = { value = 0.6, est = true }
+surrender_at = { value = 1.0, est = true }

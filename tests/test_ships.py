@@ -364,16 +364,16 @@ def test_a_bad_damage_table_is_found(reg):
 def test_prototype_figures_lie_under_the_canon(tmp_path):
     """data/ships/prototype.toml and shapes.toml."""
     import shutil
-    from astrum.ships import PROTOTYPE, SHAPES, class_detail
+    from astrum.ships import BATTLE, PROTOTYPE, SHAPES, class_detail
     reg = ShipRegistry.load(ROOT / "data" / "ships")
-    assert reg.prototype["file"] == f"data/ships/{PROTOTYPE}, data/ships/{SHAPES}" and "damage.hp_mj" in reg.prototype["rules"]
+    assert reg.prototype["file"] == ", ".join(f"data/ships/{x}" for x in (PROTOTYPE, BATTLE, SHAPES)) and "damage.hp_mj" in reg.prototype["rules"]
     assert reg.classes["salticidae"].doc["damage"]["systems"]["radiator"]["count"] == 8
     assert "damage.systems.radiator.hits" in reg.prototype["classes"]["salticidae"]
     assert "damage.systems.radiator.count" not in reg.prototype["classes"]["salticidae"]
     assert class_detail(reg, reg.classes["phalaena"])["prototype"] == ["damage"]
     shutil.copytree(ROOT / "data" / "ships", tmp_path / "ships")
-    (tmp_path / "ships" / PROTOTYPE).unlink()
-    (tmp_path / "ships" / SHAPES).unlink()
+    for x in (PROTOTYPE, BATTLE, SHAPES):
+        (tmp_path / "ships" / x).unlink()
     bare = ShipRegistry.load(tmp_path / "ships")
     assert bare.ok and bare.prototype["file"] is None and "damage" not in bare.classes["phalaena"].doc
     assert bare.classes["salticidae"].doc["damage"]["systems"]["radiator"]["count"] == 8

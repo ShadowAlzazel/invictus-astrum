@@ -256,9 +256,9 @@ does; it starts again after a gap, or on the next radiator.
 
 **3, damage** (`astrum/damage.py`, `[damage]` in `data/ships/rules.toml`): its own module, so the
 model can grow without the rest changing. Two things. Her hit points: the hull-opening energy she
-takes before she is destroyed, by her rate (TEMPORARY: line 15,000 MJ, frigate 5,000); a hit takes
+takes before she is destroyed, by her rate (line 15,000 MJ, frigate 5,000: `data/ships/battle.toml`); a hit takes
 off the energy it put on her at the share of what opens a woven hull (82.7 MJ/m², §8) its fluence
-reaches, a citadel hit twice (TEMPORARY), light its energy on her hull at its open-loop fluence.
+reaches, a citadel hit twice, light its energy on her hull at its open-loop fluence.
 And her systems (`astrum/systems.py`): her batteries, her sensor mounts, her drive, her radiators
 (two, est.). Each channel on her lands on one of her parts, or on none, by how much of her that part shows
 to the shooter (3a, below); the battery there, or one of that kind, drawn, goes to the
@@ -307,6 +307,29 @@ length. `python tools/where_hits.py ID` prints the shares.
 |---|---|---|---|---|
 | LF-1 (11) | 1.2 | 0.3 | 9.7 | 10.0 |
 | TF-2 (44) | 3.5 | 3.0 | 9.2 | 9.0 |
+
+**3b, her crew, their nerve, their eyes** (`astrum/crew.py`, `data/ships/battle.toml`; the owner's figures,
+2 January). Each channel on her citadel takes the people inside its streak: the streak's share of the
+citadel as the shooter sees it, if its fluence is the ~50 Gy that incapacitates (§8). They drop out
+evenly over 30 minutes; her repairs slow as they do, and with half of them down she is out of the
+fight, her hull perhaps whole. With so much of her systems (or crew) out that her crew's tier gives up
+(green 60%, rated 75, experienced 85, veteran 95, exceptional never), she surrenders: no more shots,
+her drive cut; the other side knows it as her light arrives, and only a destroy order fires on her.
+Her tier sets the signal her sensors need, too (`detect_k`). Any channel on her at ~1 Gy scrambles her
+electronics (§8.5): her aim a quarter worse for a minute, as dazzle, not on top of it.
+
+`strength` is the dial: 1 is the canon's. Venus, 72 h, mean of six starts, out of the fight:
+
+| strength | LF-1's 11 | of them by crew | raiders (10) | of them by crew | TF-2's 44 |
+|---|---|---|---|---|---|
+| 0 (never) | 0.7 | 0 | 9.2 | 0 | 2.5 |
+| 0.02 | 0.8 | 0.5 | 9.5 | 0.7 | |
+| 0.05 | 3.2 | 3.0 | 9.7 | 6.7 | |
+| 0.1 | 4.0 | 4.0 | 10 | 8.2 | |
+| 0.5 | 5.0 | 5.0 | 10 | 9.8 | |
+| **1 (the canon's, as it stands)** | **5.3** | **5.3** | **10** | **10** | **7.5** |
+
+At the canon's strength crews give out long before hulls: nearly every ship lost is a crew lost.
 
 **The spine's reach.** A stack fires out to its farthest rated reach (TELVM §3.7: a LINE stack
 100,000 km, a PICKET 49,800), where a few channels in a hundred still land and ruin what they land
@@ -396,9 +419,8 @@ the field or only at a base, and what a towed ship's own drive may do.
 
 The owner's to give (each also in `docs/OPEN-ITEMS.md`, with the answers given):
 
-- Her crew (§8.2: a beam kills the people it crosses long before it opens the hull) and prompt
-  upset (§8.5), with C8; light on her radiators by her angle. The hit points, the est. stations and
-  sizes (`data/ships/shapes.toml`), the citadel's factor are TEMPORARY; radiators are her class's ([damage.systems.radiator] count).
+- Light on her radiators by her angle; crews escaping (with salvage). The est. stations and sizes
+  (`data/ships/shapes.toml`) are TEMPORARY; radiators are her class's ([damage.systems.radiator] count).
 - What a hit does is her class's (data/ships/README.md, `[damage]`), read by the simulation: her
   hit points and citadel factor; per kind of system, the fluence each state is reached at, how many
   channels take it (hits), whether damaged is out or degraded (her drive at half thrust, a radiator
@@ -407,8 +429,7 @@ The owner's to give (each also in `docs/OPEN-ITEMS.md`, with the answers given):
   repair_k: a rated PHALAENA's battery 30 min, a green crew's 45). ARCVS radiators (liquid lithium,
   fractal copper fins) take eight hits, and their crews bring them back even from disabled.
   Destroyed is not hers to repair, nor anything of a wreck's: salvage and a tender's, to come. A
-  silenced ship her side passed over is a target again once her crew has a battery back. Still in
-  the data and not yet read: the crew tiers' detection threshold and morale.
+  silenced ship her side passed over is a target again once her crew has a battery back.
 - The wreck rule (blind and no radiators is out) with a heated window counting as blind.
 - An attack-move flies one of two profiles. Standing orders (keep station): turn-to-fire, slewing
   onto the target for a shot off the aim without dropping her course (Reckless Ahead: the stack held

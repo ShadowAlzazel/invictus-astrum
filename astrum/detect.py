@@ -111,11 +111,15 @@ class Sensors:
         rows, body, cosr, thr, period, phase, what, active, reach_m, mount = [], [], [], [], [], [], [], [], [], []
         self.emit = np.zeros(len(c.row))
         self.mounts: list[tuple[int, str, float]] = []      # (ship, part, what its pings give off, W): a sensor as a system
+        contacts = getattr(getattr(fleet, "scenario", None), "contacts", {}) or {}
+        crews = getattr(getattr(registry, "rules", None), "crew", None) or {}
+        keen = {t: num(x, "detect_k") or 1.0 for t, x in crews.items()}
         for i in range(len(c.row)):
             spec = c.spec[i]
             sc = registry.classes.get(spec.class_id) if spec is not None and hasattr(registry, "classes") else None
             if sc is None:
                 continue
+            k_crew = keen.get(getattr(contacts.get(c.ids[i]), "veterancy", None) or "rated", 1.0)     # the signal her crew needs
             for m, (sid, count, _, faces) in enumerate(mounts(registry, sc)):
                 p = parts.get(sid or "", {})
                 if not all(k in p for k in SENSOR_KEYS):
@@ -129,7 +133,7 @@ class Sensors:
                     rows.append(i)
                     body.append(d)
                     cosr.append(math.cos(math.radians(min(float(p["cone_deg"]), 180.0))))
-                    thr.append(float(p["ref_mw"]) * 1e6 / (4 * math.pi * reach * reach))
+                    thr.append(k_crew * float(p["ref_mw"]) * 1e6 / (4 * math.pi * reach * reach))
                     period.append(T)
                     phase.append((zlib.crc32(f"{c.ids[i]}:{sid}:{k}".encode()) % int(T // SAMPLE_S)) * SAMPLE_S)
                     what.append(sid)
