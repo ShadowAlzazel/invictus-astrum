@@ -113,6 +113,10 @@ What is left of the plan (D, E) and the tables below that were here, numbered as
   so `ship_columns` and `flown` dict construction run outside the lock, added `RunAhead.wake()`
   on orders/level clock changes, and skipped redundant `catch_up()` lock acquisition when caught
   up.
+  NOTE (2 January): what the `796.0 ms` was measured against is not recorded. Run again on a 4-core
+  cloud machine, 2,000 synthetic ships over 60 minutes: brute force `904–918 ms`, the sweep before
+  F7 and F8 (`0eeb9e0`) `99–125 ms`, now `16–35 ms` (4–6× over the sweep before, 26–46× over brute force),
+  the same sightings as brute force.
 - **AI & OrderBook compute reduction plus C1 / C5 / C6 combat upgrades** (INVA-5, 30 December):
   compiled `Fleet.past` (`kernels.timeline_past`), made `SideSweep.summary` fold incrementally
   from `_kept[m - 1]` with sorted `_snap_keys` bisect, trimmed `side_picture` to its 4 used
