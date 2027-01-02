@@ -318,18 +318,20 @@ her drive cut; the other side knows it as her light arrives, and only a destroy 
 Her tier sets the signal her sensors need, too (`detect_k`). Any channel on her at ~1 Gy scrambles her
 electronics (§8.5): her aim a quarter worse for a minute, as dazzle, not on top of it.
 
-`strength` is the dial: 1 is the canon's. Venus, 72 h, mean of six starts, out of the fight:
+`strength` is the dial: 1 is the canon's, and there crews give out long before hulls, so nearly every
+ship lost is a crew lost. It stands at 0.04, for balance: crews about half of all losses (the owner, 2
+January: much more important, not that skewed). Venus, 72 h, mean of six starts, out of the fight:
 
-| strength | LF-1's 11 | of them by crew | raiders (10) | of them by crew | TF-2's 44 |
+| strength | LF-1's 11 (by crew) | raiders, of 10 (by crew) | TF-2's 44 (by crew) | raiders, of 10 (by crew) | crew's share of all losses |
 |---|---|---|---|---|---|
-| 0 (never) | 0.7 | 0 | 9.2 | 0 | 2.5 |
-| 0.02 | 0.8 | 0.5 | 9.5 | 0.7 | |
-| 0.05 | 3.2 | 3.0 | 9.7 | 6.7 | |
-| 0.1 | 4.0 | 4.0 | 10 | 8.2 | |
-| 0.5 | 5.0 | 5.0 | 10 | 9.8 | |
-| **1 (the canon's, as it stands)** | **5.3** | **5.3** | **10** | **10** | **7.5** |
+| 0 (never) | 0.7 (0) | 9.2 (0) | 2.5 (0) | 9.5 (0) | 0% |
+| 0.02 | 0.8 (0.5) | 9.5 (0.7) | 2.2 (1.2) | 9.8 (1.2) | 16% |
+| 0.03 | 3.3 (2.8) | 9.7 (2.7) | 3.2 (1.5) | 9.5 (1.5) | 33% |
+| **0.04 (as it stands)** | **3.3 (3.0)** | **9.3 (5.2)** | **3.3 (1.8)** | **10.0 (2.3)** | **47%** |
+| 0.05 | 3.2 (3.0) | 9.7 (6.7) | 3.2 (2.7) | 9.8 (3.3) | 61% |
+| 1 (the canon's) | 5.3 (5.3) | 10 (10) | 7.5 (7.5) | 10 (9.3) | 98% |
 
-At the canon's strength crews give out long before hulls: nearly every ship lost is a crew lost.
+A PAPILION still goes by her crew first: three times a PHALAENA's hit points, and a crew no harder to wear down.
 
 **The spine's reach.** A stack fires out to its farthest rated reach (TELVM §3.7: a LINE stack
 100,000 km, a PICKET 49,800), where a few channels in a hundred still land and ruin what they land

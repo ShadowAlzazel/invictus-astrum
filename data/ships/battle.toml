@@ -11,9 +11,10 @@ citadel_factor = { value = 2.0, est = true, note = "a channel on her citadel cou
 
 # ---- her crew (astrum/crew.py) ----------------------------------------------------------------------
 # A channel on her citadel takes the people inside its streak, not the whole crew: the streak's share of
-# her citadel as the shooter sees it. Nothing she carries shields them.
+# her citadel as the shooter sees it. By the canon nothing she carries shields
+# them; strength is set below that for balance.
 [rules.damage.crew]
-strength = { value = 1.0, est = true, note = "times that share: 1 is the canon's, 0.5 half as hard, 0 never" }
+strength = { value = 0.04, est = true, note = "times that share: about half of all ships lost go by their crews (owner, 2 January: crew much more important, not that skewed); 1 is the canon's, nearly every one; 0 never" }
 fluence_mjm2 = { value = 0.0375, note = "TORMENTA §8: incapacitated in minutes to hours, ~50 Gy; a fainter channel takes no one in a battle's time" }
 fade_s = { value = 1800, est = true, note = "those struck drop out evenly over this long (§8: minutes to hours)" }
 out_at = { value = 0.5, est = true, note = "with this share of her crew down she is out of the fight (disabled); until then her repairs slow as they drop" }
