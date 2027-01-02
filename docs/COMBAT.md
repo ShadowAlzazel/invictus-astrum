@@ -326,7 +326,7 @@ Her tier sets the signal her sensors need, too (`detect_k`). Any channel on her 
 electronics (§8.5): her aim a quarter worse for a minute, as dazzle, not on top of it.
 
 `strength` is the dial, by rate: 1 is the canon's, where nearly every ship lost (98%) is a crew lost.
-For balance it stands at 0.04, and 0.02 for a line ship (the owner, 2 January: crew much more
+For balance it stands at 0.08, and 0.04 for a line ship (the owner, 2 January: crew much more
 important, not that skewed; bigger ships are tougher, as many hits are no crew kill). Venus, 72 h,
 mean of six starts, out of the fight (by crew or MINERVA):
 
@@ -336,9 +336,9 @@ mean of six starts, out of the fight (by crew or MINERVA):
 | 0.04 for all, out at half the crew | 3.3 (3.0) | 9.3 (5.2) | 3.3 (1.8) | 10.0 (2.3) | 47% |
 | 0.04 for all, the MINERVA half | 2.0 (1.8) | 9.8 (5.5) | 3.8 (3.0) | 9.8 (4.3) | 57% |
 | line 0.02, others 0.04, the MINERVA half | 1.5 (1.3) | 10.0 (5.3) | 2.2 (1.5) | 10.0 (3.0) | 47% |
-| **the same, the MINERVA in her soup, reached 0.33 (as it stands)** | **1.0 (0.5)** | **9.8 (1.8)** | **2.8 (1.2)** | **9.8 (0.8)** | **18%** |
+| the same, the MINERVA in her soup, reached 0.33 | 1.0 (0.5) | 9.8 (1.8) | 2.8 (1.2) | 9.8 (0.8) | 18% |
 | ... reached 0.15 | 0.7 (0.2) | 9.8 (1.5) | 3.2 (0.7) | 9.8 (0.3) | 11% |
-| ... reached 0.33, strength doubled (0.04, 0.08) | 1.0 (0.8) | 9.8 (3.7) | 2.5 (1.0) | 9.7 (1.5) | 30% |
+| **... reached 0.33, strength doubled: line 0.04, others 0.08 (as it stands)** | **1.0 (0.8)** | **9.8 (3.7)** | **2.5 (1.0)** | **9.7 (1.5)** | **30%** |
 | ... reached 0.33, strength trebled (0.06, 0.12) | 1.7 (1.3) | 9.8 (5.2) | 2.2 (1.3) | 9.8 (3.2) | 47% |
 
 All of them went by their MINERVA: the others would have to be down to the last.

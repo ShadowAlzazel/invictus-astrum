@@ -14,7 +14,7 @@ citadel_factor = { value = 2.0, est = true, note = "a channel on her citadel cou
 # her citadel as the shooter sees it. By the canon nothing she carries shields
 # them; strength is set below that for balance.
 [rules.damage.crew]
-strength = { line = 0.02, default = 0.04, est = true, note = "times that share, by rate: on a bigger ship more hits are no crew kill (owner, 2 January); 1 is the canon's, 0 never" }
+strength = { line = 0.04, default = 0.08, est = true, note = "times that share, by rate: on a bigger ship more hits are no crew kill (owner, 2 January); 1 is the canon's, 0 never" }
 minerva = { value = 0.5, est = true, note = "her MINERVA's part of what her crew is worth to her; the rest of them are the other part (owner, 2 January: 50% at least)." }
 minerva_reached = { value = 0.33, est = true, note = "how often a streak that would take one of the others takes her: she lies at the core of the citadel, in her own soup (owner, 2 January). A metre of it round her, taken as water (2.8 radiation lengths), would leave a ninth of the gammas with no shower behind them, and all of a 19 GeV shower at its height (§4.9: nothing a ship carries stops it): a third is between the two. 1: as any of them; 0: never" }
 fluence_mjm2 = { value = 0.0375, note = "TORMENTA §8: incapacitated in minutes to hours, ~50 Gy; a fainter channel takes no one in a battle's time" }
