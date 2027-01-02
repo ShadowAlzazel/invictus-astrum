@@ -314,8 +314,12 @@ citadel as the shooter sees it, if its fluence is the ~50 Gy that incapacitates 
 evenly over 30 minutes. Her MINERVA, the one who wears the ship, is half of what the crew is worth to
 her (`minerva`; the owner: at least 50%), the rest of them the other half; her repairs slow as it
 drops, and with half of it down she is out of the fight, her hull perhaps whole: by her MINERVA alone,
-or by all the others. The canon does not say where a MINERVA is, so she is taken as one of those
-aboard the citadel, as likely under a streak as any (est.), and drops somewhere in the same 30 minutes. With so much of her systems (or crew) out that her crew's tier gives up
+or by all the others. She lies at the core of the citadel in her own soup, which shields her as best
+it can (the owner): a streak that would take one of the others takes her a third as often
+(`minerva_reached` 0.33, est.). A metre of soup taken as water, 2.8 radiation lengths, leaves e^(-7/9 x
+2.8), a ninth, of gammas with no shower behind them, and does nothing to a 19 GeV shower at its height
+(TORMENTA §4.9: nothing a ship carries stops one); a third is between. She drops somewhere in the same
+30 minutes. With so much of her systems (or crew) out that her crew's tier gives up
 (green 60%, rated 75, experienced 85, veteran 95, exceptional never), she surrenders: no more shots,
 her drive cut; the other side knows it as her light arrives, and only a destroy order fires on her.
 Her tier sets the signal her sensors need, too (`detect_k`). Any channel on her at ~1 Gy scrambles her
@@ -331,7 +335,11 @@ mean of six starts, out of the fight (by crew or MINERVA):
 | no crew losses | 0.7 (0) | 9.2 (0) | 2.5 (0) | 9.5 (0) | 0% |
 | 0.04 for all, out at half the crew | 3.3 (3.0) | 9.3 (5.2) | 3.3 (1.8) | 10.0 (2.3) | 47% |
 | 0.04 for all, the MINERVA half | 2.0 (1.8) | 9.8 (5.5) | 3.8 (3.0) | 9.8 (4.3) | 57% |
-| **line 0.02, others 0.04, the MINERVA half (as it stands)** | **1.5 (1.3)** | **10.0 (5.3)** | **2.2 (1.5)** | **10.0 (3.0)** | **47%** |
+| line 0.02, others 0.04, the MINERVA half | 1.5 (1.3) | 10.0 (5.3) | 2.2 (1.5) | 10.0 (3.0) | 47% |
+| **the same, the MINERVA in her soup, reached 0.33 (as it stands)** | **1.0 (0.5)** | **9.8 (1.8)** | **2.8 (1.2)** | **9.8 (0.8)** | **18%** |
+| ... reached 0.15 | 0.7 (0.2) | 9.8 (1.5) | 3.2 (0.7) | 9.8 (0.3) | 11% |
+| ... reached 0.33, strength doubled (0.04, 0.08) | 1.0 (0.8) | 9.8 (3.7) | 2.5 (1.0) | 9.7 (1.5) | 30% |
+| ... reached 0.33, strength trebled (0.06, 0.12) | 1.7 (1.3) | 9.8 (5.2) | 2.2 (1.3) | 9.8 (3.2) | 47% |
 
 All of them went by their MINERVA: the others would have to be down to the last.
 

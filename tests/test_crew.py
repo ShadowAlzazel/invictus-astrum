@@ -74,6 +74,19 @@ def test_her_minerva_is_half_of_what_her_crew_is_worth():
     assert not C.minerva_down(3, 9999.0) and C.to_come(3) == pytest.approx(0.2)
 
 
+def test_her_minerva_in_her_soup_is_reached_less_often_than_the_others():
+    """[rules.damage.crew] minerva_reached: the same streaks, the same draws."""
+    bare, soup, rng = Crews(1800.0, 0.5), Crews(1800.0, 0.5, 0.33), np.random.default_rng(1)
+    for i in range(4000):
+        u = (float(rng.random()), 0.0)
+        bare.strike(i, 0.0, 0.3, Draw(*u))
+        soup.strike(i, 0.0, 0.3, Draw(*u))
+    assert len(soup.pilot) / len(bare.pilot) == pytest.approx(0.33, abs=0.05)
+    assert soup.others_down(0, 9999.0) == bare.others_down(0, 9999.0) == pytest.approx(0.3)
+    _, f = _fleet()
+    assert 0 < f.combat.harm.crews.reached < 1
+
+
 @pytest.mark.parametrize("who", ["minerva", "others"])
 def test_without_her_minerva_or_all_the_others_she_is_out_with_her_hull_whole(who):
     _, f = _fleet()

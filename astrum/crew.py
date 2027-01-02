@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from bisect import insort
 
-KEYS = {"strength": (0.0, math.inf), "minerva": (0.0, 1.0), "fluence_mjm2": (0.0, math.inf), "fade_s": (0.0, math.inf), "out_at": (0.0, 1.0)}
+KEYS = {"strength": (0.0, math.inf), "minerva": (0.0, 1.0), "minerva_reached": (0.0, 1.0), "fluence_mjm2": (0.0, math.inf), "fade_s": (0.0, math.inf), "out_at": (0.0, 1.0)}
 
 
 def strength_of(men: dict, rate: str | None) -> float:
@@ -29,10 +29,11 @@ def struck(r: dict, hull, strength: float) -> float:
 
 class Crews:
     """A fleet's crews, by row: when each was struck, what share of those standing it took, and when
-    it took her MINERVA (minerva: her part of what the crew is worth to the ship)."""
+    it took her MINERVA (minerva: her part of what the crew is worth to the ship; reached: how often a
+    streak that takes one of them in her place takes her, in her soup)."""
 
-    def __init__(self, fade_s: float, minerva: float = 0.0):
-        self.fade_s, self.minerva = fade_s, minerva
+    def __init__(self, fade_s: float, minerva: float = 0.0, reached: float = 1.0):
+        self.fade_s, self.minerva, self.reached = fade_s, minerva, reached
         self.hits: dict[int, list[tuple[float, float]]] = {}
         self.standing: dict[int, float] = {}              # once all those struck so far have dropped
         self.pilot: dict[int, list[tuple[float, float]]] = {}      # her MINERVA struck: when, and when she drops
@@ -43,7 +44,7 @@ class Crews:
             return
         insort(self.hits.setdefault(i, []), (t, share))
         self.standing[i] = self.standing.get(i, 1.0) * (1.0 - share)
-        if rng is not None and rng.random() < share:
+        if rng is not None and rng.random() < share * self.reached:
             insort(self.pilot.setdefault(i, []), (t, t + self.fade_s * rng.random()))
 
     def others_down(self, i: int, t: float) -> float:

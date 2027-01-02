@@ -100,7 +100,7 @@ class Damage:
         self.crew_dose = _num(men.get("fluence_mjm2"), np.inf)
         self.crew_k = np.zeros(len(fleet.c.ids))                       # by row: how hard a streak bites, by her rate
         self.crew_out = _num(men.get("out_at"), np.inf)
-        self.crews = crew.Crews(_num(men.get("fade_s"), 0.0), _num(men.get("minerva"), 0.0))
+        self.crews = crew.Crews(_num(men.get("fade_s"), 0.0), _num(men.get("minerva"), 0.0), _num(men.get("minerva_reached"), 1.0))
         systems.fit = lambda i, t: 1.0 - self.crews.down(i, t)
         self.upset_dose, self.upset_aim, self.upset_s = _num(upset.get("fluence_mjm2"), np.inf), _num(upset.get("aim"), 1.0), _num(upset.get("for_s"), 0.0)
         at = [_num((tiers.get(getattr(contacts.get(s), "veterancy", None) or "rated") or {}).get("surrender_at"), 1.0) for s in fleet.c.ids[: fleet.c.n]]
